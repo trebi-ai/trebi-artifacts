@@ -87,10 +87,45 @@ describe("t-card", () => {
 			`<t-card heading="A" image="https://example.com/a.png" image-source="https://example.com/b.png"></t-card>`,
 		);
 		expect(inside(https, "img")?.getAttribute("src")).toBe("https://example.com/a.png");
+		expect(inside(https, "a")).toBeNull();
 		const rel = await card(
 			`<t-card heading="B" image="assets/car-1.jpg" image-source="https://example.com/c.jpg"></t-card>`,
 		);
 		expect(inside(rel, "img")?.getAttribute("src")).toBe("assets/car-1.jpg");
+	});
+
+	it("links the picture and shows it at 140 px with no crop", async () => {
+		const el = await card(
+			`<t-card heading="A" href="https://example.com/x" image="https://example.com/a.png"></t-card>`,
+		);
+		const link = inside(el, "a[href]") as HTMLAnchorElement;
+		const img = inside(el, "a[href] img") as HTMLImageElement;
+		expect(img).toBeInstanceOf(HTMLImageElement);
+		expect(img.getAttribute("src")).toBe("https://example.com/a.png");
+		expect(img.alt).toBe("A");
+		expect(link.target).toBe("_blank");
+		expect(link.rel).toBe("noopener noreferrer");
+		expect(getComputedStyle(img).objectFit).toBe("fill");
+		expect(getComputedStyle(img).width).toBe("140px");
+		expect(["flex-start", "flow-start"]).toContain(getComputedStyle(link).alignSelf);
+		const sheet = (inside(el, "style") as HTMLStyleElement).sheet as CSSStyleSheet;
+		const rule = Array.from(sheet.cssRules).find(
+			(r): r is CSSStyleRule => (r as CSSStyleRule).selectorText === '[part="image"]',
+		) as CSSStyleRule;
+		expect(rule.style.height).toBe("auto");
+		expect(rule.style.width).toBe("140px");
+		expect(rule.style.objectFit).toBe("");
+	});
+
+	it("shows the image-source picture when image is empty", async () => {
+		const el = await card(
+			`<t-card heading="A" image="" image-source="https://example.com/b.png"></t-card>`,
+		);
+		expect(inside(el, "img")?.getAttribute("src")).toBe("https://example.com/b.png");
+		el.setAttribute("image-source", "https://example.com/c.png");
+		await expect
+			.poll(() => inside(el, "img")?.getAttribute("src"))
+			.toBe("https://example.com/c.png");
 	});
 
 	it("shows the error state for bad facts", async () => {

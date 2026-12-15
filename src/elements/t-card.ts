@@ -5,7 +5,8 @@ const STYLE = `
 :host { display: block; }
 [part="card"] { --tone: var(--t-muted-foreground); display: flex; flex-wrap: wrap; gap: 14px; padding: 12px 14px; border: 1px solid var(--t-border); border-left: 3px solid var(--tone); border-radius: 10px; background: var(--t-panel); }
 ${toneRules('[part="card"]', "--tone")}
-[part="image"] { flex: none; width: 120px; height: 90px; object-fit: cover; border-radius: 6px; background: var(--t-muted); }
+[part="image"] { flex: none; display: block; width: 140px; max-width: 100%; height: auto; align-self: flex-start; border-radius: 6px; background: var(--t-muted); }
+[part="image-link"] { flex: none; display: block; width: 140px; max-width: 100%; align-self: flex-start; }
 [part="main"] { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 [part="head"] { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 [part="heading"] { flex: 1 1 auto; min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.35; }
@@ -105,7 +106,7 @@ function dedent(text: string): string {
  * One item of a list: a car, a deal, a repository. Attributes: heading, href (http or https),
  * subtitle, badge, tag, tone (good, warn, bad, info, neutral), facts (a JSON array of text or
  * {label, value}), image (an https URL or a relative path). The element text is a Markdown body.
- * The viewer ignores image-source: it keeps the original URL of a copied image for mail.
+ * The viewer shows image-source when image is empty.
  */
 export class TCard extends TElement {
 	static observedAttributes = [
@@ -117,6 +118,7 @@ export class TCard extends TElement {
 		"subtitle",
 		"facts",
 		"image",
+		"image-source",
 	];
 
 	#text = new MutationObserver(() => this.schedule());
@@ -163,18 +165,26 @@ export class TCard extends TElement {
 		const card = part("article", "card");
 		card.setAttribute("data-tone", toneOf(this.getAttribute("tone")) ?? "neutral");
 
-		const src = safeImage(this.getAttribute("image"));
+		const href = safeHref(this.getAttribute("href"));
+		const image = attr("image");
+		const src = image ? safeImage(image) : safeImage(this.getAttribute("image-source"));
 		if (src) {
 			const img = part("img", "image") as HTMLImageElement;
-			img.alt = "";
+			img.alt = href ? attr("heading") || href : "";
 			img.src = src;
-			card.append(img);
+			if (href) {
+				const a = part("a", "image-link") as HTMLAnchorElement;
+				a.href = href;
+				a.target = "_blank";
+				a.rel = "noopener noreferrer";
+				a.append(img);
+				card.append(a);
+			} else card.append(img);
 		}
 
 		const main = part("div", "main");
 		const head = part("div", "head");
 		const heading = part("div", "heading");
-		const href = safeHref(this.getAttribute("href"));
 		if (href) {
 			const a = document.createElement("a");
 			a.href = href;
