@@ -98,8 +98,8 @@ describe("t-card", () => {
 		const el = await card(
 			`<t-card heading="A" href="https://example.com/x" image="https://example.com/a.png"></t-card>`,
 		);
-		const link = inside(el, "a[href]") as HTMLAnchorElement;
-		const img = inside(el, "a[href] img") as HTMLImageElement;
+		const link = inside(el, '[part="image-link"]') as HTMLAnchorElement;
+		const img = inside(el, '[part="image-link"] img') as HTMLImageElement;
 		expect(img).toBeInstanceOf(HTMLImageElement);
 		expect(img.getAttribute("src")).toBe("https://example.com/a.png");
 		expect(img.alt).toBe("A");
