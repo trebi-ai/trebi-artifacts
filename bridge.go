@@ -122,12 +122,14 @@ func (b *Bridge) open(ctx context.Context, token string) (Page, error) {
 // downloads.
 func (b *Bridge) capabilities(p Page) []Capability {
 	var out []Capability
+	declared := p.declared()
 	for _, c := range bridgeCaps {
-		if !p.declared()[c] {
+		if c == CapDownloads {
+			// The host saves a file itself, so downloads needs no handler.
+			out = append(out, c)
 			continue
 		}
-		if c == CapDownloads {
-			out = append(out, c)
+		if !declared[c] {
 			continue
 		}
 		if _, ok := b.host.opts.Handlers[c]; ok {

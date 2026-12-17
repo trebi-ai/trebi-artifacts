@@ -1,0 +1,95 @@
+// The public host page of the test: the same host.html and host.js that the module serves, but
+// on the origin of the test runner, so a test can reach into the page. The pack server stays
+// the origin of the runtime, the artifact page, and the bridge.
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import type { Plugin } from "vite";
+
+const root = path.resolve(import.meta.dirname, "../..");
+
+function escapeJson(text: string): string {
+	return text
+		.replaceAll("<", "\\u003c")
+		.replaceAll(">", "\\u003e")
+		.replaceAll("&", "\\u0026")
+		.replaceAll("\u2028", "\\u2028")
+		.replaceAll("\u2029", "\\u2029");
+}
+
+interface HostTestConfig {
+	/** The origin of the pack server of the project. Each project has its own. */
+	pack: string;
+	page: string;
+	cap: string;
+	bridge?: string;
+	reload?: string;
+	ready?: unknown;
+	title?: string;
+	type?: string;
+	frames?: boolean;
+	popups?: boolean;
+}
+
+/** Mirrors artifacts.hostCSP with absolute routes. */
+function hostCSP(cfg: HostTestConfig): string {
+	const connect = [cfg.bridge ?? "", `${cfg.bridge ?? ""}/confirm`];
+	if (cfg.reload) connect.push(cfg.reload);
+	return [
+		"default-src 'none'",
+		`script-src ${cfg.pack}/_t/`,
+		`style-src ${cfg.pack}/_t/ 'unsafe-inline'`,
+		`connect-src ${connect.join(" ")}`,
+		`frame-src ${cfg.pack}/a/${cfg.cap}/`,
+		"img-src data:",
+		"base-uri 'none'",
+		"form-action 'none'",
+	].join("; ");
+}
+
+/** POST /__hosts {config} → an id; GET /h/<id>/ → the host page with that config. */
+export function hostPagesPlugin(): Plugin {
+	const hosts = new Map<string, HostTestConfig>();
+	let serial = 0;
+	return {
+		name: "trebi-test-hosts",
+		configureServer(server) {
+			server.middlewares.use((req, res, next) => {
+				const url = new URL(req.url ?? "/", "http://x");
+				if (req.method === "POST" && url.pathname === "/__hosts") {
+					const chunks: Buffer[] = [];
+					req.on("data", (c: Buffer) => chunks.push(c));
+					req.on("end", () => {
+						const id = `h${++serial}`;
+						hosts.set(id, JSON.parse(Buffer.concat(chunks).toString("utf8")) as HostTestConfig);
+						res.writeHead(200, { "Content-Type": "text/plain" });
+						res.end(id);
+					});
+					return;
+				}
+				const m = /^\/h\/([^/]+)\/$/.exec(url.pathname);
+				if (!m) return next();
+				const cfg = hosts.get(m[1] as string);
+				if (!cfg) {
+					res.writeHead(404, { "Content-Type": "text/plain" });
+					res.end("no host page");
+					return;
+				}
+				let html = readFileSync(path.join(root, "dist/host.html"), "utf8");
+				html = html.replace(
+					'src="/_t/elements@1/host.js"',
+					`src="${cfg.pack}/_t/elements@1/host.js"`,
+				);
+				const script = `<script type="application/json" id="trebi-host">${escapeJson(JSON.stringify(cfg))}</script>`;
+				html = html.replace("<!--trebi:host-->", script);
+				res.writeHead(200, {
+					"Content-Type": "text/html; charset=utf-8",
+					"Content-Security-Policy": hostCSP(cfg),
+					"X-Content-Type-Options": "nosniff",
+					"Referrer-Policy": "no-referrer",
+					"Cache-Control": "no-store",
+				});
+				res.end(html);
+			});
+		},
+	};
+}

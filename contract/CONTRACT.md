@@ -2,6 +2,8 @@
 
 This document is the published contract between the page of an artifact (`trebi.js`, in a sandboxed frame), the host shell that shows it (`ArtifactHost` in `trebi-ui`, the share page), and `trebid` (`internal/artifacts/bridge.go`). The fixtures in this directory define the exact JSON. `TestContractFixtures` in `bridge_test.go` decodes each fixture into its Go type and writes the same JSON back. A change is a coordinated release: change `trebi` first, then copy the fixtures byte-identical to `trebi-cloud`.
 
+The public host page of `trebi-artifacts` has its own contract in `HOST.md`: the config at the marker, the bridge routes that it may call, and the page isolation rule.
+
 The page never reaches `/v1`. The page posts frames to the host with `postMessage`. The host calls the daemon and posts the answer back. The daemon never talks to the page.
 
 ## Frames

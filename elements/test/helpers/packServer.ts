@@ -1,9 +1,10 @@
 // A small stand-in for the trebi daemon. It serves the packed elements and react trees at
 // /_t/<lib>@<major>/ and the pages of a test at /a/<id>/, with the headers of trebi.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { buildSync } from "esbuild";
@@ -11,7 +12,7 @@ import { buildSync } from "esbuild";
 const root = path.resolve(import.meta.dirname, "../..");
 
 /** The dataset that the server offers at /a/<id>/data/deals/. It is the fixture of trebi. */
-const datasetDir = path.join(root, "contract/dataset");
+const datasetDir = path.join(root, "../contract/dataset");
 
 interface Manifest {
 	files: Record<string, { sha256: string; encoding?: string; immutable: boolean }>;
@@ -125,6 +126,9 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 	let origin = "";
 
 	const log: DataRequest[] = [];
+	// The calls that the stand-in bridge got, by cap. A test reads them at /__bridge.
+	const bridgeLog: { cap: string; body: Record<string, unknown> }[] = [];
+	const pendingConfirms = new Map<string, string>();
 
 	const send = (
 		res: ServerResponse,
@@ -266,6 +270,72 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 		});
 	};
 
+	// The stand-in bridge of the public host page. It answers hello with Ready, a write with a
+	// 409 confirm_required, ask with 202 held, and any other call with an echo.
+	const bridge = (req: IncomingMessage, res: ServerResponse, confirm: boolean) => {
+		const chunks: Buffer[] = [];
+		req.on("data", (c: Buffer) => chunks.push(c));
+		req.on("end", () => {
+			let body: Record<string, unknown> = {};
+			try {
+				body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}") as Record<
+					string,
+					unknown
+				>;
+			} catch {
+				body = {};
+			}
+			const cap = typeof body.cap === "string" ? body.cap : "";
+			bridgeLog.push({ cap, body });
+			const json = (status: number, value: unknown) =>
+				send(res, status, JSON.stringify(value), { "Content-Type": "application/json" });
+			if (confirm) {
+				const confirmId = typeof body.confirm_id === "string" ? body.confirm_id : "";
+				const requestId = pendingConfirms.get(confirmId) ?? "r1";
+				if (body.decision === "deny") return json(200, { decision: "deny" });
+				return json(200, {
+					v: "trebi-artifact/1",
+					type: "response",
+					id: requestId,
+					result: { confirmed: true },
+				});
+			}
+			if (body.hello) {
+				return json(200, {
+					v: "trebi-artifact/1",
+					type: "ready",
+					artifact: { id: cap, version: 1, title: "Test", type: "app" },
+					capabilities: ["downloads", "db", "ask"],
+					viewer: { kind: "owner", id: "owner" },
+				});
+			}
+			const request = (body.request ?? {}) as Record<string, unknown>;
+			if (request.capability === "db" && request.method === "put") {
+				pendingConfirms.set("cf_test", String(request.id ?? "r1"));
+				return json(409, {
+					error: {
+						code: "confirm_required",
+						message: "the operation needs the confirmation of the user",
+						details: {
+							confirm_id: "cf_test",
+							title: "Update a deal",
+							summary: "Set the stage of deal 5521 to won",
+							operation: "deals.update",
+							operation_label: "Update a deal",
+						},
+					},
+				});
+			}
+			if (request.capability === "ask") return json(202, { status: "held" });
+			return json(200, {
+				v: "trebi-artifact/1",
+				type: "response",
+				id: request.id,
+				result: { echo: request.args ?? null },
+			});
+		});
+	};
+
 	const server: Server = createServer((req, res) => {
 		const url = new URL(req.url ?? "/", "http://x");
 		if (req.method === "OPTIONS") {
@@ -302,6 +372,15 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 					"Content-Type": "application/json",
 				},
 			);
+		if (url.pathname === "/bridge" && req.method === "POST") return bridge(req, res, false);
+		if (url.pathname === "/bridge/confirm" && req.method === "POST") return bridge(req, res, true);
+		if (url.pathname === "/__bridge")
+			return send(
+				res,
+				200,
+				JSON.stringify(bridgeLog.filter((b) => b.cap === url.searchParams.get("id"))),
+				{ "Content-Type": "application/json" },
+			);
 		if (url.pathname === "/__log/reset") {
 			for (let i = log.length - 1; i >= 0; i--) if (log[i]?.id === logId) log.splice(i, 1);
 			return send(res, 200, "ok");
@@ -334,8 +413,14 @@ export function buildPacks(dir: string): void {
 		stdio: "inherit",
 		env: { ...process.env, NODE_ENV: "production" },
 	});
-	execFileSync(process.execPath, ["scripts/pack.mjs", "--out", dir], {
-		cwd: root,
-		stdio: "inherit",
-	});
+	// The packs go to dir; the release tarball goes to a temp folder and is thrown away.
+	const out = mkdtempSync(path.join(tmpdir(), "trebi-pack-out-"));
+	try {
+		execFileSync(process.execPath, ["scripts/pack.mjs", "--packs", dir, "--out", out], {
+			cwd: root,
+			stdio: "inherit",
+		});
+	} finally {
+		rmSync(out, { recursive: true, force: true });
+	}
 }

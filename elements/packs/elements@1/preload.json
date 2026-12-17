@@ -11,15 +11,22 @@
 			"doc.js",
 			"index.js",
 			"chunks/registry-BWO-glrF.js",
-			"trebi.js"
+			"trebi.js",
+			"chunks/protocol-Beqd64te.js"
+		],
+		"host.js": [
+			"host.js",
+			"chunks/protocol-Beqd64te.js"
 		],
 		"index.js": [
 			"index.js",
 			"chunks/registry-BWO-glrF.js",
-			"trebi.js"
+			"trebi.js",
+			"chunks/protocol-Beqd64te.js"
 		],
 		"trebi.js": [
-			"trebi.js"
+			"trebi.js",
+			"chunks/protocol-Beqd64te.js"
 		]
 	},
 	"lazy": {

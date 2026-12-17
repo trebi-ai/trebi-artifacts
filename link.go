@@ -145,6 +145,7 @@ func LoadLinkKey(path string) ([]byte, error) {
 // Link is a content link that a viewer opens. URL is a path on the daemon.
 type Link struct {
 	URL       string    `json:"url"`
+	HostURL   string    `json:"host_url"`
 	Entry     string    `json:"entry"`
 	ExpiresAt time.Time `json:"expires_at"`
 }
@@ -259,7 +260,16 @@ func (h *Host) Link(ctx context.Context, id string, n int, viewer string, ttl ti
 		ttl = DefaultLinkTTL
 	}
 	exp := h.linker.now().Add(ttl).Truncate(time.Second)
-	u := "/a/" + h.linker.Mint(Cap{ArtifactID: id, N: v.N, Viewer: viewer, Expires: exp}) + "/"
+	token := h.linker.Mint(Cap{ArtifactID: id, N: v.N, Viewer: viewer, Expires: exp})
+	u := linkURL(token, v)
+	return Link{URL: u, HostURL: "/h/" + token + "/", Entry: v.Entry, ExpiresAt: exp}, nil
+}
+
+// linkURL is the path of the page of the content link token: /a/<cap>/,
+// plus the entry path when the entry is in a folder and the version has no
+// viewer, so the relative paths of the page resolve.
+func linkURL(token string, v Version) string {
+	u := "/a/" + token + "/"
 	// The shell page of a React page and the viewer of a doc or a canvas are at the root.
 	if _, isViewer := viewers[v.Kind]; strings.Contains(v.Entry, "/") && !isViewer {
 		segs := strings.Split(v.Entry, "/")
@@ -268,7 +278,7 @@ func (h *Host) Link(ctx context.Context, id string, n int, viewer string, ttl ti
 		}
 		u += strings.Join(segs, "/")
 	}
-	return Link{URL: u, Entry: v.Entry, ExpiresAt: exp}, nil
+	return u
 }
 
 // OpenLink returns one file of the version that token names. An empty path
@@ -627,6 +637,7 @@ func (h *Host) ServeContent(w http.ResponseWriter, r *http.Request, token, path 
 func (h *Host) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/a/", h.serveA)
+	mux.HandleFunc("/h/", h.serveH)
 	mux.HandleFunc("/_t/", h.serveT)
 	mux.HandleFunc("/bridge", h.serveBridge)
 	mux.HandleFunc("/bridge/confirm", h.serveBridgeConfirm)

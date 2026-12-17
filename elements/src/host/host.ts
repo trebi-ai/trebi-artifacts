@@ -1,0 +1,514 @@
+import {
+	type ErrorFrame,
+	type EventFrame,
+	PROTOCOL,
+	type ReadyFrame,
+	type RequestFrame,
+	type ResponseFrame,
+} from "../runtime/protocol";
+
+/** The config that the server puts at the marker of host.html. */
+interface HostConfig {
+	v: number;
+	page: string;
+	cap: string;
+	bridge?: string;
+	ready?: ReadyFrame;
+	title: string;
+	type: string;
+	frames: boolean;
+	popups: boolean;
+	reload?: string;
+}
+
+type Frame = Record<string, unknown> & { type: string };
+type Load = "wait" | "loaded" | "hello" | "done";
+type Signal = "load" | "hello" | "ready" | "timeout";
+
+const MAX_DOWNLOAD = 64 * 1024 * 1024;
+const HELLO_TIMEOUT_MS = 10_000;
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+	return typeof v === "object" && v !== null;
+}
+
+const configEl = document.getElementById("trebi-host");
+if (!configEl) throw new Error("host.html has no #trebi-host config");
+const cfg = JSON.parse(configEl.textContent ?? "{}") as HostConfig;
+
+const shell = document.getElementById("shell") as HTMLDivElement;
+const progress = document.getElementById("progress") as HTMLDivElement;
+const banner = document.getElementById("banner") as HTMLDivElement;
+const confirmEl = document.getElementById("confirm") as HTMLDialogElement;
+const confirmText = document.getElementById("confirm-text") as HTMLParagraphElement;
+const confirmOnce = document.getElementById("confirm-once") as HTMLButtonElement;
+const play = document.getElementById("play") as HTMLButtonElement;
+let frame = document.getElementById("page") as HTMLIFrameElement;
+
+const canvas = cfg.type === "canvas";
+if (canvas) play.hidden = false;
+if (cfg.title) {
+	document.title = cfg.title;
+	const title = document.getElementById("title");
+	if (title) title.textContent = cfg.title;
+}
+
+const sandbox = ["allow-scripts"];
+if (cfg.popups) sandbox.push("allow-popups", "allow-popups-to-escape-sandbox");
+frame.setAttribute("sandbox", sandbox.join(" "));
+play.disabled = true;
+
+function post(data: unknown): void {
+	frame.contentWindow?.postMessage(data, "*");
+}
+
+function event(name: string, data?: unknown): EventFrame {
+	return { v: PROTOCOL, type: "event", name, data };
+}
+
+function errorFrame(
+	id: string,
+	code: string,
+	message: string,
+	details?: Record<string, unknown>,
+): ErrorFrame {
+	return {
+		v: PROTOCOL,
+		type: "error",
+		id,
+		error: details ? { code, message, details } : { code, message },
+	};
+}
+
+let bannerTimer: ReturnType<typeof setTimeout> | null = null;
+function showBanner(text: string): void {
+	banner.textContent = text;
+	banner.hidden = false;
+	if (bannerTimer !== null) clearTimeout(bannerTimer);
+	bannerTimer = setTimeout(() => {
+		banner.hidden = true;
+		bannerTimer = null;
+	}, HELLO_TIMEOUT_MS);
+}
+
+// The plain hash of the address, without the leading #; any other hash is ignored.
+function plainHash(hash: string): string | undefined {
+	const clean = hash.startsWith("#") ? hash.slice(1) : hash;
+	return /^[A-Za-z0-9_.-]{1,128}$/.test(clean) ? clean : undefined;
+}
+
+/** The src of the page frame: the content link plus the theme and the hash of the host page. */
+function pageSrc(): string {
+	const u = new URL(cfg.page, location.href);
+	const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+	u.searchParams.set("theme", dark ? "dark" : "light");
+	const hash = plainHash(location.hash);
+	if (hash !== undefined) u.hash = hash;
+	return u.href;
+}
+
+function theme(): void {
+	const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+	post(event("theme", { mode: dark ? "dark" : "light" }));
+}
+
+// The loading state of the page frame. wait: no sign yet. loaded: the frame fired load
+// with no hello. hello: the page has a runtime. done: the page is drawn, or the wait ended.
+let loading: Load = "wait";
+let loadTimer: ReturnType<typeof setTimeout> | null = null;
+
+function loadStep(state: Load, signal: Signal): { state: Load; after: number } {
+	if (state === "done" || signal === "ready") return { state: "done", after: 0 };
+	if (signal === "timeout") return { state: state === "wait" ? "wait" : "done", after: 0 };
+	if (signal === "hello")
+		return state === "loaded"
+			? { state: "hello", after: HELLO_TIMEOUT_MS }
+			: { state: "hello", after: 0 };
+	if (signal === "load") {
+		if (state === "wait") return { state: "loaded", after: 500 };
+		if (state === "hello") return { state: "hello", after: HELLO_TIMEOUT_MS };
+	}
+	return { state, after: 0 };
+}
+
+function loadSignal(signal: Signal): void {
+	if (loading === "done") return;
+	const next = loadStep(loading, signal);
+	loading = next.state;
+	if (next.after > 0 || loading === "done") {
+		if (loadTimer !== null) clearTimeout(loadTimer);
+		loadTimer = null;
+	}
+	if (next.after > 0) {
+		loadTimer = setTimeout(() => {
+			loadTimer = null;
+			loadSignal("timeout");
+		}, next.after);
+	}
+	if (loading !== "done") return;
+	progress.hidden = true;
+	shell.setAttribute("aria-busy", "false");
+}
+
+/** Makes a new frame, so a reload adds no entry to the history. */
+function mountFrame(): void {
+	const fresh = frame.cloneNode(false) as HTMLIFrameElement;
+	fresh.addEventListener("load", () => loadSignal("load"));
+	fresh.src = pageSrc();
+	frame.replaceWith(fresh);
+	frame = fresh;
+	loading = "wait";
+	if (loadTimer !== null) clearTimeout(loadTimer);
+	loadTimer = null;
+	progress.hidden = false;
+	shell.setAttribute("aria-busy", "true");
+}
+
+let readyPromise: Promise<ReadyFrame> | null = null;
+let readyNow = false;
+
+function fetchReady(hello: Frame): Promise<ReadyFrame> {
+	if (!cfg.bridge) return Promise.reject(new Error("the page has no bridge"));
+	readyPromise ??= fetch(cfg.bridge, {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({ cap: cfg.cap, hello }),
+	})
+		.then(async (res) => {
+			const body = await res.json().catch(() => null);
+			if (!res.ok || !isRecord(body) || body.type !== "ready") {
+				throw new Error(errorText(res.status, body));
+			}
+			return body as unknown as ReadyFrame;
+		})
+		.catch((err: unknown) => {
+			readyPromise = null;
+			throw err;
+		});
+	return readyPromise;
+}
+
+async function onHello(f: Frame): Promise<void> {
+	loadSignal("hello");
+	try {
+		let ready: ReadyFrame;
+		if (cfg.ready) ready = cfg.ready;
+		else if (cfg.bridge) ready = await fetchReady(f);
+		else return;
+		post(ready);
+		theme();
+		if (canvas) {
+			readyNow = true;
+			play.disabled = false;
+			fromAddress();
+		}
+	} catch (err) {
+		showBanner(err instanceof Error ? err.message : String(err));
+	}
+}
+
+const cancelled = new Set<string>();
+
+function errorText(status: number, body: unknown): string {
+	const e = isRecord(body) && isRecord(body.error) ? body.error : {};
+	return typeof e.message === "string" && e.message !== ""
+		? e.message
+		: `the bridge answered ${status}`;
+}
+
+function errorFromBody(id: string, status: number, body: unknown): ErrorFrame {
+	const e = isRecord(body) && isRecord(body.error) ? body.error : {};
+	const code =
+		typeof e.code === "string" && e.code !== ""
+			? e.code
+			: status === 401
+				? "unauthorized"
+				: status === 429
+					? "rate_limited"
+					: "unavailable";
+	const details = isRecord(e.details) ? e.details : undefined;
+	return errorFrame(id, code, errorText(status, body), details);
+}
+
+async function ask(text: string, onceLabel: string): Promise<boolean> {
+	confirmText.textContent = text;
+	confirmOnce.textContent = onceLabel;
+	confirmEl.returnValue = "";
+	confirmEl.showModal();
+	return new Promise((resolve) => {
+		confirmEl.addEventListener(
+			"close",
+			() => {
+				resolve(confirmEl.returnValue === "once");
+			},
+			{ once: true },
+		);
+	});
+}
+
+function describeConfirm(details: Record<string, unknown>): string {
+	const title = typeof details.title === "string" ? details.title : "";
+	const summary = typeof details.summary === "string" ? details.summary : "";
+	const display = isRecord(details.display) ? details.display : {};
+	const subject = typeof display.subject === "string" ? display.subject : "";
+	const operation =
+		typeof details.operation_label === "string"
+			? details.operation_label
+			: typeof details.operation === "string"
+				? details.operation
+				: "";
+	const parts = [title, summary, subject].filter((p) => p !== "");
+	return parts.length > 0 ? parts.join("\n") : `The page wants to run ${operation}.`;
+}
+
+async function confirmCall(
+	id: string,
+	details: Record<string, unknown>,
+): Promise<ResponseFrame | ErrorFrame> {
+	const confirmId = typeof details.confirm_id === "string" ? details.confirm_id : "";
+	if (confirmId === "") return errorFrame(id, "invalid", "The confirm has no id.");
+	let res: Response;
+	try {
+		res = await fetch(`${cfg.bridge}/confirm`, {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ cap: cfg.cap, confirm_id: confirmId, decision: "once" }),
+		});
+	} catch {
+		return errorFrame(id, "unavailable", "The call did not reach the host.");
+	}
+	const body = await res.json().catch(() => null);
+	if (res.ok && isRecord(body) && body.type === "response") return body as unknown as ResponseFrame;
+	if (res.ok && isRecord(body) && body.decision === "deny") {
+		return errorFrame(id, "denied", "The person did not allow this change.");
+	}
+	return errorFromBody(id, res.status, body);
+}
+
+async function onRequest(f: RequestFrame): Promise<void> {
+	const id = f.id;
+	if (id === "" || typeof f.capability !== "string" || typeof f.method !== "string") return;
+	if (f.capability === "downloads") {
+		const answer = await save(f);
+		if (!cancelled.has(id)) post(answer);
+		return;
+	}
+	if (!cfg.bridge) {
+		post(errorFrame(id, "not_allowed", "This page has no bridge."));
+		return;
+	}
+	let res: Response;
+	try {
+		res = await fetch(cfg.bridge, {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ cap: cfg.cap, request: f }),
+		});
+	} catch {
+		if (!cancelled.has(id)) post(errorFrame(id, "unavailable", "The call did not reach the host."));
+		return;
+	}
+	const body = await res.json().catch(() => null);
+	if (cancelled.has(id)) return;
+	if (res.status === 202) {
+		const e = isRecord(body) && isRecord(body.error) ? body.error : {};
+		post(
+			errorFrame(
+				id,
+				"held",
+				typeof e.message === "string" && e.message !== "" ? e.message : "The call is held.",
+				isRecord(body) ? body : undefined,
+			),
+		);
+		return;
+	}
+	if (
+		res.status === 409 &&
+		isRecord(body) &&
+		isRecord(body.error) &&
+		body.error.code === "confirm_required"
+	) {
+		const details = isRecord(body.error.details) ? body.error.details : {};
+		const allowed = await ask(describeConfirm(details), "Allow once");
+		if (!allowed) {
+			post(errorFrame(id, "denied", "The person did not allow this change."));
+			return;
+		}
+		const answer = await confirmCall(id, details);
+		if (!cancelled.has(id)) post(answer);
+		return;
+	}
+	if (res.ok && isRecord(body) && body.type === "response") {
+		post(body as unknown as ResponseFrame);
+		return;
+	}
+	post(errorFromBody(id, res.status, body));
+}
+
+function base64Size(b64: string): number {
+	const pad = b64.endsWith("==") ? 2 : b64.endsWith("=") ? 1 : 0;
+	return Math.max(0, Math.floor((b64.length * 3) / 4) - pad);
+}
+
+function decodeBase64(b64: string): Uint8Array {
+	const raw = atob(b64);
+	const out = new Uint8Array(raw.length);
+	for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+	return out;
+}
+
+/** A file name that is safe to save: no path parts, no control characters. */
+function safeName(name: string): string {
+	// biome-ignore lint/suspicious/noControlCharactersInRegex: this removes them
+	const clean = (name.split(/[\\/]/).pop() ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim();
+	return /^\.*$/.test(clean) ? "download" : clean;
+}
+
+const saves: number[] = [];
+
+/** Records one save. False means that the host must ask the person first. */
+function takeSave(now: number): boolean {
+	while (saves.length > 0 && now - (saves[0] ?? now) >= 60_000) saves.shift();
+	const ok = saves.length < 3;
+	saves.push(now);
+	return ok;
+}
+
+async function save(f: RequestFrame): Promise<ResponseFrame | ErrorFrame> {
+	const id = f.id;
+	if (f.method !== "save") return errorFrame(id, "invalid", `downloads has no method ${f.method}`);
+	const args = isRecord(f.args) ? f.args : {};
+	const name = typeof args.name === "string" ? args.name : "download";
+	const mime = typeof args.mime === "string" ? args.mime : "application/octet-stream";
+	const b64 = typeof args.content_base64 === "string" ? args.content_base64 : null;
+	if (b64 === null) {
+		return errorFrame(id, "invalid", "content_base64 is required", {
+			fields: [{ field: "content_base64", message: "is required" }],
+		});
+	}
+	if (base64Size(b64) > MAX_DOWNLOAD) {
+		return errorFrame(id, "too_large", "the file is over 64 MiB", {
+			what: "download",
+			limit: MAX_DOWNLOAD,
+		});
+	}
+	const allowed =
+		takeSave(Date.now()) ||
+		(await ask("This page saves many files. Allow it to save another?", "Allow"));
+	if (!allowed) return errorFrame(id, "denied", "The person did not allow the download.");
+	let bytes: Uint8Array;
+	try {
+		bytes = decodeBase64(b64);
+	} catch {
+		return errorFrame(id, "invalid", "content_base64 is not valid");
+	}
+	const file = safeName(name);
+	const url = URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer], { type: mime }));
+	const a = document.createElement("a");
+	a.href = url;
+	a.download = file;
+	document.body.appendChild(a);
+	a.click();
+	a.remove();
+	setTimeout(() => URL.revokeObjectURL(url), 1000);
+	return { v: PROTOCOL, type: "response", id, result: { name: file, bytes: bytes.length } };
+}
+
+function isBoardPath(board: string | null): board is string {
+	if (
+		typeof board !== "string" ||
+		board === "" ||
+		board.length > 256 ||
+		board.startsWith("/") ||
+		board.includes("\\")
+	)
+		return false;
+	return board.split("/").every((p) => p !== "" && p !== "." && p !== "..");
+}
+
+function boardOfAddress(): string | null {
+	return new URL(location.href).searchParams.get("board");
+}
+
+function address(path: string | null, replace: boolean): void {
+	const u = new URL(location.href);
+	if (path === null) u.searchParams.delete("board");
+	else u.searchParams.set("board", path);
+	const next = u.pathname + u.search;
+	if (replace) history.replaceState(null, "", next);
+	else history.pushState(null, "", next);
+}
+
+function fromAddress(): void {
+	if (!readyNow) return;
+	const board = boardOfAddress();
+	if (isBoardPath(board)) post(event("canvas.play", { board }));
+	else post(event("canvas.stop"));
+}
+
+function onPageEvent(f: EventFrame): void {
+	switch (f.name) {
+		case "page.ready":
+			loadSignal("ready");
+			return;
+		case "page.error": {
+			const d = isRecord(f.data) ? f.data : {};
+			if (typeof d.message === "string") showBanner(d.message);
+			return;
+		}
+		case "canvas.open": {
+			const board = isRecord(f.data) && typeof f.data.board === "string" ? f.data.board : "";
+			const cur = boardOfAddress();
+			if (canvas && isBoardPath(board) && cur !== board) address(board, cur !== null);
+			return;
+		}
+		case "canvas.close":
+			if (canvas && boardOfAddress() !== null) address(null, false);
+			return;
+	}
+}
+
+play.addEventListener("click", () => {
+	if (readyNow) post(event("canvas.play", {}));
+});
+document.addEventListener("keydown", (ev) => {
+	if (ev.key !== "Escape" || ev.defaultPrevented || confirmEl.open || boardOfAddress() === null)
+		return;
+	post(event("canvas.stop"));
+});
+window.addEventListener("popstate", fromAddress);
+
+window.addEventListener("message", (ev: MessageEvent) => {
+	if (!frame.contentWindow || ev.source !== frame.contentWindow) return;
+	const data = ev.data;
+	if (!isRecord(data) || data.v !== PROTOCOL || typeof data.type !== "string") return;
+	const f = data as Frame;
+	switch (f.type) {
+		case "hello":
+			if (typeof f.runtime === "string") void onHello(f);
+			return;
+		case "request":
+			void onRequest(f as unknown as RequestFrame);
+			return;
+		case "event":
+			onPageEvent(f as unknown as EventFrame);
+			return;
+		case "cancel":
+			if (typeof f.id === "string") cancelled.add(f.id);
+			return;
+	}
+});
+
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", theme);
+
+if (cfg.reload) {
+	const source = new EventSource(cfg.reload);
+	source.onmessage = () => {
+		readyPromise = null;
+		readyNow = false;
+		play.disabled = true;
+		mountFrame();
+	};
+}
+
+mountFrame();

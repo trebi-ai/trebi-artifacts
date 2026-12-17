@@ -160,7 +160,7 @@ func TestCommandsMount(t *testing.T) {
 	for _, c := range cmds {
 		names = append(names, c.Name)
 	}
-	if strings.Join(names, ",") != "check,build" {
+	if strings.Join(names, ",") != "check,build,serve" {
 		t.Fatalf("commands %v", names)
 	}
 }

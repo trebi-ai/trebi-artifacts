@@ -7,6 +7,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -340,4 +342,162 @@ type confirmHandler struct{}
 
 func (confirmHandler) Handle(context.Context, artifacts.Page, artifacts.Request) (any, error) {
 	return nil, &artifacts.ConfirmRequiredError{Confirm: artifacts.Confirm{ConfirmID: "cf_1", Connection: "c", Operation: "o"}}
+}
+
+func TestServeHost(t *testing.T) {
+	t.Parallel()
+	h, _ := bundleHost(t, map[string]string{"index.html": "<!doctype html><html><body>plain</body></html>"}, artifacts.HostOptions{})
+	token := linkToken(t, h)
+	serve := func(reload string) *httptest.ResponseRecorder {
+		t.Helper()
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/h/"+token+"/", nil)
+		if err := h.ServeHost(w, req, token, artifacts.HostPageOptions{Reload: reload}); err != nil {
+			t.Fatal(err)
+		}
+		return w
+	}
+	const marker = `<script type="application/json" id="trebi-host">`
+	configOf := func(body string) artifacts.HostConfig {
+		t.Helper()
+		i := strings.Index(body, marker)
+		if i < 0 {
+			t.Fatalf("body has no config marker:\n%s", body)
+		}
+		end := strings.Index(body[i:], "</script>")
+		if end < 0 {
+			t.Fatalf("config script does not end:\n%s", body)
+		}
+		var cfg artifacts.HostConfig
+		if err := json.Unmarshal([]byte(body[i+len(marker):i+end]), &cfg); err != nil {
+			t.Fatalf("config: %v", err)
+		}
+		return cfg
+	}
+
+	w := serve("")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", w.Code, w.Body)
+	}
+	cfg := configOf(w.Body.String())
+	if cfg.V != 1 || cfg.Page != "/a/"+token+"/" || cfg.Cap != token || cfg.Bridge != "/bridge" || cfg.Reload != "" {
+		t.Fatalf("config %+v", cfg)
+	}
+	if cfg.Type != artifacts.KindHTML || cfg.Title != "art_1" || cfg.Frames || cfg.Popups {
+		t.Fatalf("config %+v", cfg)
+	}
+	csp := w.Header().Get("Content-Security-Policy")
+	if !strings.Contains(csp, "frame-src http://example.com/a/"+token+"/") {
+		t.Errorf("csp has no frame-src: %q", csp)
+	}
+	if connect := cspDirective(csp, "connect-src"); connect != "http://example.com/bridge http://example.com/bridge/confirm" {
+		t.Errorf("connect-src = %q", connect)
+	}
+	for _, bad := range []string{"'self'", "*"} {
+		if strings.Contains(cspDirective(csp, "connect-src"), bad) {
+			t.Errorf("connect-src has %s: %q", bad, csp)
+		}
+	}
+	if w.Header().Get("X-Content-Type-Options") != "nosniff" || w.Header().Get("Referrer-Policy") != "no-referrer" || w.Header().Get("X-Frame-Options") != "DENY" {
+		t.Errorf("isolation headers: %v", w.Header())
+	}
+
+	w = serve("/_reload")
+	if connect := cspDirective(w.Header().Get("Content-Security-Policy"), "connect-src"); connect != "http://example.com/bridge http://example.com/bridge/confirm http://example.com/_reload" {
+		t.Errorf("connect-src with reload = %q", connect)
+	}
+
+	// Handler serves the same page at /h/<cap>/.
+	w = get(h, "/h/"+token+"/", nil)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), marker) {
+		t.Fatalf("handler: status %d body %s", w.Code, w.Body)
+	}
+
+	if err := h.ServeHost(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/h/bad/", nil), "bad.cap", artifacts.HostPageOptions{}); !errors.Is(err, artifacts.ErrBadCap) {
+		t.Errorf("bad cap: %v", err)
+	}
+}
+
+func TestServeHostEscapesConfig(t *testing.T) {
+	t.Parallel()
+	title := "</script><script>alert(1)</script>"
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte("<!doctype html><html><body>plain</body></html>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	lib, err := elements.New(elements.FS())
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := artifacts.NewHost(dirstore.NewBundle(dir, title), bytes.Repeat([]byte{7}, 32), artifacts.HostOptions{Elements: lib})
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := h.Link(context.Background(), title, 1, "ui", time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := strings.Split(strings.TrimPrefix(l.URL, "/a/"), "/")[0]
+	w := httptest.NewRecorder()
+	if err := h.ServeHost(w, httptest.NewRequest(http.MethodGet, "/h/"+token+"/", nil), token, artifacts.HostPageOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	body := w.Body.String()
+	if strings.Contains(body, "</script><script>") {
+		t.Fatalf("the body holds the title as HTML:\n%s", body)
+	}
+	const marker = `<script type="application/json" id="trebi-host">`
+	i := strings.Index(body, marker)
+	end := strings.Index(body[i:], "</script>")
+	var cfg artifacts.HostConfig
+	if err := json.Unmarshal([]byte(body[i+len(marker):i+end]), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Title != title {
+		t.Fatalf("title %q", cfg.Title)
+	}
+}
+
+func TestLinkHostURL(t *testing.T) {
+	t.Parallel()
+	h, _ := bundleHost(t, map[string]string{"index.html": "<p>x</p>"}, artifacts.HostOptions{})
+	l, err := h.Link(context.Background(), "art_1", 0, "ui", time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := strings.Split(strings.TrimPrefix(l.URL, "/a/"), "/")[0]
+	if l.HostURL != "/h/"+token+"/" {
+		t.Fatalf("host url %q, cap %q", l.HostURL, token)
+	}
+}
+
+func TestServeLatest(t *testing.T) {
+	t.Parallel()
+	h, _ := bundleHost(t, map[string]string{"index.html": "<p>x</p>"}, artifacts.HostOptions{})
+	w := httptest.NewRecorder()
+	if err := h.ServeLatest(w, httptest.NewRequest(http.MethodGet, "/h/id/art_1", nil), "art_1", artifacts.HostPageOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if w.Code != http.StatusSeeOther || !strings.HasPrefix(w.Header().Get("Location"), "/h/") || !strings.HasSuffix(w.Header().Get("Location"), "/") {
+		t.Fatalf("status %d location %q", w.Code, w.Header().Get("Location"))
+	}
+	loc := w.Header().Get("Location")
+	token := strings.Trim(strings.TrimPrefix(loc, "/h/"), "/")
+	w2 := httptest.NewRecorder()
+	if err := h.ServeHost(w2, httptest.NewRequest(http.MethodGet, loc, nil), token, artifacts.HostPageOptions{}); err != nil {
+		t.Fatal("the cap of the redirect does not open")
+	}
+	if err := h.ServeLatest(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/h/id/nope", nil), "nope", artifacts.HostPageOptions{}); !errors.Is(err, artifacts.ErrNotFound) {
+		t.Errorf("unknown id: %v", err)
+	}
+}
+
+// cspDirective gives the value of one directive of a CSP.
+func cspDirective(csp, name string) string {
+	for _, d := range strings.Split(csp, "; ") {
+		if strings.HasPrefix(d, name+" ") {
+			return strings.TrimPrefix(d, name+" ")
+		}
+	}
+	return ""
 }

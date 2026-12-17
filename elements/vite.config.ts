@@ -14,13 +14,15 @@ const schema: Plugin = {
 };
 
 // The viewer pages of a doc and of a canvas are static files. The daemon serves each one at
-// the root of the content link of its type.
+// the root of the content link of its type. The host page is a static file too; the daemon
+// puts the config at its marker.
 const viewer: Plugin = {
 	name: "trebi-viewers",
 	generateBundle() {
 		for (const [fileName, src] of [
 			["doc.html", "src/doc/doc.html"],
 			["canvas.html", "src/canvas/canvas.html"],
+			["host.html", "src/host/host.html"],
 		] as const) {
 			this.emitFile({ type: "asset", fileName, source: readFileSync(src) });
 		}
@@ -45,6 +47,7 @@ export default defineConfig({
 				doc: "src/doc/doc.ts",
 				canvas: "src/canvas/canvas.ts",
 				board: "src/canvas/board.ts",
+				host: "src/host/host.ts",
 			},
 			formats: ["es"],
 			fileName: (_format, name) => `${name}.js`,

@@ -15,6 +15,8 @@ const budgets = {
 	"doc.js": 60 * 1024,
 	// The canvas viewer imports no elements. It holds Play.
 	"canvas.js": 10 * 1024,
+	// The public host page. It imports the protocol and speaks to the frame.
+	"host.js": 12 * 1024,
 	// Each board page of a canvas loads it.
 	"board.js": 1024,
 };

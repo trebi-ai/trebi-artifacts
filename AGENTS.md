@@ -7,11 +7,13 @@ Instructions for humans and coding agents who work in `trebi-artifacts`.
 `trebi-artifacts` is the public page-host core of Trebi artifacts. It is public and has the MIT license. It has three parts:
 
 - The Go module at the root. `protocol.go` holds the wire types of `trebi-artifact/1`, `contract/` holds the fixtures and `CONTRACT.md`, and `elements/elements.go` embeds the committed packs. The module also holds the page host core: the bundle rules, `Check`, the viewers, the content links, the bridge routes, the report, the export, and `NewHost`.
-- The page library in `elements/`. The runtime `trebi.js` sets `window.trebi` and speaks the bridge with the host of the page. The web components (`t-*` elements) in `index.js` read datasets, call connectors, and draw charts. `elements/` also holds the React pack `react@1`, the SSR pack `ssr@1`, and the canvas and doc viewers.
+- The page library in `elements/`. The runtime `trebi.js` sets `window.trebi` and speaks the bridge with the host of the page. The web components (`t-*` elements) in `index.js` read datasets, call connectors, and draw charts. `elements/` also holds the public host page (`host.html` with its module `host.js`), the React pack `react@1`, the SSR pack `ssr@1`, and the canvas and doc viewers.
 - The committed packs in `elements/packs/`. They are the output of `elements/scripts/pack.mjs`.
-- The stateless CLI in `cli/` and `cmd/trebi-artifacts/`: `check <dir>` and `build <dir> --portable -o <out>`. It reads a folder and writes a folder. It has no store, no accounts, and no connectors. trebi mounts the commands under `trebi artifact`.
+- The stateless CLI in `cli/` and `cmd/trebi-artifacts/`: `check <dir>`, `build <dir> --portable -o <out>`, and `serve <dir>`. It reads a folder and writes a folder. It has no store, no accounts, and no connectors. trebi mounts the commands under `trebi artifact`.
 
 A page runs in a sandboxed frame with an opaque origin. The page never reaches `/v1`. It posts frames to the host, and the host calls the daemon.
+
+A host shows a page through the public host page at `/h/<cap>/`. The host page is the only page on the origin of the host. Its CSP allows scripts from `/_t/` only, `connect-src` only the bridge, its `/confirm` route, and the reload URL, and `frame-src` only `/a/<cap>/`. It also sets `X-Frame-Options: DENY`. So the page in the frame never reaches `/v1`, and a site that frames the host page gets nothing. `contract/HOST.md` has the config and the rule.
 
 Trebi embeds a release of this repository and serves it at `/_t/<lib>@<major>/…`. For example, `/_t/elements@1/index.js`. A page pins the major in its manifest (`"elements": "1"`).
 
@@ -27,14 +29,15 @@ This repository may name Trebi. `trebi` owns the contract. This repository follo
 | `manifest.go` | `Manifest`, `ReportSpec`, `DatasetSpec`, `Param`, `OpRef`, `Theme`, `ColumnType`, `ParseManifest`, `ParseRefresh`, and the readers of a manifest: `DatasetSpecs`, `ParamList`, `Collections`, `ConnectorOps`, `Ops`, `RequiredOps`, `ResolveEntry`, `CheckPaths`, `FileMIME`, and `ParamInputs`. |
 | `check.go` | `Check` runs on a file tree and gives a `Report` with the `Tier` and the `Uses`. `CheckOptions` has the limits and the skip. `IsJSXEntry` and `IsBuildInput` tell the files of a React build. |
 | `store.go` | `Version`, `File`, `Store`, `BuildCache`, and the errors of a store: `ErrNotFound`, `LimitError`, and `NotDeclaredError`. |
-| `link.go` | `Linker` mints and verifies a content link (`Cap`). `Host` serves a version under `/a/<cap>/` and the runtime under `/_t/`, and each reply carries the sandbox CSP. `HostOptions` has the library, the build cache, the comments, the handlers of the capabilities, and the clock. |
+| `link.go` | `Linker` mints and verifies a content link (`Cap`). `Host` serves a version under `/a/<cap>/` and the runtime under `/_t/`, and each reply carries the sandbox CSP. `Handler()` also mounts the host page at `/h/<cap>/`. `Link` gives the URL and the `host_url` of a version. `HostOptions` has the library, the build cache, the comments, the handlers of the capabilities, and the clock. |
+| `host.go` | The public host page. `ServeHost` writes `host.html` of the pack with the config at the marker and the host CSP. `ServeLatest` redirects a stable id to a short cap. `HostPageOptions` has the `Bridge` and the `Reload` URL. |
 | `open.go` | `Host.Open` opens one file of a version by id, with no content link. `OpenPage`, `OpenViewer`, and `OpenBoard` are its three steps. `SetElements` gives the library to a host that had none at `NewHost`. |
 | `bridge.go` | `Bridge` routes `POST /bridge` and `POST /bridge/confirm` to the handlers of the capabilities. `ConfirmRequiredError` is the error of a call that needs a confirm. |
 | `doc.go`, `canvas.go`, `jsx.go` | The doc viewer, the canvas board page, and the React build of a JSX entry (`Build`). |
 | `report.go`, `reportlib.md.tmpl`, `export.go`, `docx.go`, `sanitize.go` | `ReportTemplate` loads, checks, fills, and renders a report. `Export` gives HTML, Markdown, or DOCX. `sanitize.go` holds the HTML policy of a doc. |
 | `dirstore/` | A `Store` of a folder. `New(root)` reads and writes `<root>/<id>/<n>/`. `NewBundle(dir, id)` is a read-only store of one folder. |
 | `portable.go` | `BuildPortable` makes a copy of a bundle that opens from a folder with no host: a plain page copies its files, a doc and a report become one `index.html`, and a canvas, a React page, or a page that needs the host give an error. |
-| `cli/` | The commands of the CLI: `Command(Options)` is the root for the binary, and `Commands(Options)` are the subcommands that trebi mounts. |
+| `cli/` | The commands of the CLI: `check`, `build`, and `serve`. `Command(Options)` is the root for the binary, and `Commands(Options)` are the subcommands that trebi mounts. |
 | `cmd/trebi-artifacts/` | The binary `trebi-artifacts`. |
 | `elements/` | The JS package: `package.json`, the configs, `src/`, `scripts/`, `test/`, `examples/`, `kits/`, `schema/`, and `packs/`. |
 | `elements/src/runtime/` | The bridge (`bridge.ts`), the frame types and the codec (`protocol.ts`), the capabilities (`capabilities.ts`), the theme (`theme.ts`), and the entry `trebi.ts`. |
@@ -44,6 +47,7 @@ This repository may name Trebi. `trebi` owns the contract. This repository follo
 | `elements/src/markdown/` | `markdown.ts` (marked, the fence rules) and `sanitize.ts` load lazily, as the chunk `markdown-*.js`. `anchor.ts` (static) finds a comment quote in the rendered text and wraps it in `mark`. |
 | `elements/src/doc/` | `doc.html` is the viewer page of a doc. `doc.ts` is its module `doc.js`: it answers the host event `snapshot` with `snapshot.result`. |
 | `elements/src/canvas/` | `canvas.html` is the viewer page of a canvas. `canvas.ts` is its module `canvas.js` (`CanvasViewer`). `camera.ts` holds the camera math with no DOM, so the unit tests run it in node. |
+| `elements/src/host/` | The public host page: `host.html` and its module `host.js`. The page reads the config at `#trebi-host`, frames the artifact page, and speaks the bridge for it: hello and ready, the requests and the confirm dialog, the local downloads, the `?board=` of a canvas, the theme events, and the reload events. It uses `fetch` only with the bridge, the `/confirm` route, and the reload URL of the config. |
 | `elements/src/data/` | The data layer. `types.ts` has the shapes. `hyparquet.ts` is the default reader: range reads, pruning by `min`/`max` and by month, filters, and aggregates. `duckdb.ts` runs SQL for `t-query`; it loads on the first query only. `store.ts` has `DatasetStore` and `QueryStore`: one result for each distinct query, and the filters of `t-param`. `registry.ts` has one `DataRegistry` for each document. `prune.ts`, `query.ts`, `aggregate.ts`, `expr.ts`, `schema.ts`, `csv.ts`, and `errors.ts` hold the pure parts. |
 | `elements/kits/react/` | The pack `react@1`: React pages. `src/` has one entry file for each library (`react.ts`, `recharts.ts`, ...), `src/ui/` the shadcn/ui components, `src/lib/utils.ts` the `cn` helper. `boot.ts` mounts the page. `importmap.json` maps each bare name to a file in the pack or to a pinned CDN URL. `entries.ts` lists the build entries. `theme.css` and `tailwind-config.js` map the shadcn variables to the `--t-*` tokens. `vendor/` has the Tailwind v3 browser build, as it comes from `cdn.tailwindcss.com`. |
 | `elements/schema/` | `trebi-chart-1.schema.json`, the JSON Schema of the chart spec, and `t-bars.schema.json`, the JSON Schema of the `t-bars` block. The build copies both to `dist/`. |
@@ -146,6 +150,7 @@ pnpm check:packs      # the committed packs equal a fresh build
 go test ./...        # the Go module at the root; run it from the repo root
 go run ./cmd/trebi-artifacts check <dir> [--json]
 go run ./cmd/trebi-artifacts build <dir> --portable -o <out> [--data f.json] [--json]
+go run ./cmd/trebi-artifacts serve <dir> [--addr 127.0.0.1:0] [--open]
 ```
 
 A command prints each field of an invalid bundle on its own line on stderr and exits 1. A usage error exits 2. The commands return the exit code in the error; `main` exits, so a test can call `Run`.
