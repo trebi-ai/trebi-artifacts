@@ -198,3 +198,29 @@ func TestBuildPortableReport(t *testing.T) {
 		}
 	})
 }
+
+// TestBuildPortableReportFromDir builds a report from a real folder. os.DirFS refuses an
+// empty path with ErrInvalid, so a report with no example must not read one.
+func TestBuildPortableReportFromDir(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	for p, body := range map[string]string{
+		"trebi.json":     `{"type":"doc","entry":"report.md","report":{}}`,
+		"report.md":      "# Cars\n",
+		"report.md.tmpl": "# Cars in {{.city}}\n",
+		"schema.json":    carSchema,
+		"data.json":      carData,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, p), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out := filepath.Join(t.TempDir(), "out")
+	p, err := BuildPortable(t.Context(), os.DirFS(dir), PortableOptions{Out: out})
+	if err != nil || !p.Static || strings.Join(p.Files, ",") != "index.html" {
+		t.Fatalf("portable = %+v, err = %v", p, err)
+	}
+	if body := readOut(t, out, "index.html"); !strings.Contains(body, "Curitiba") {
+		t.Fatalf("index.html = %q", body)
+	}
+}

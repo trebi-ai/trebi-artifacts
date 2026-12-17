@@ -72,6 +72,11 @@ func LoadReport(fsys fs.FS, spec ReportSpec) (*ReportTemplate, error) {
 		dst      *[]byte
 		required bool
 	}{{spec.Template, &b.template, true}, {spec.Schema, &b.schema, true}, {spec.Data, &b.data, false}, {spec.Example, &b.example, spec.Example != ""}} {
+		if f.path == "" {
+			// An optional file that the spec does not name. os.DirFS refuses an empty
+			// name with ErrInvalid, not ErrNotExist.
+			continue
+		}
 		raw, err := fs.ReadFile(fsys, f.path)
 		if err != nil {
 			if !f.required && errors.Is(err, fs.ErrNotExist) {
