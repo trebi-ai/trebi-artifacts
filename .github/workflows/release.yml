@@ -1,7 +1,9 @@
 name: release
 
 # A maintainer pushes a tag vX.Y.Z. CI does not make the tag.
-# The release holds the tarball of the committed packs.
+# The release holds the tarball of the committed packs, the binaries of the
+# CLI for darwin and linux, and the checksums of both. It also bumps the
+# Homebrew tap.
 on:
   push:
     tags:
@@ -9,6 +11,10 @@ on:
 
 permissions:
   contents: write
+
+env:
+  GOWORK: off
+  APP_CLIENT_ID: "Iv23liHamBzMshOMTWIG"
 
 jobs:
   release:
@@ -20,6 +26,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22.23.5"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
       - run: pnpm install --frozen-lockfile
         working-directory: elements
       - run: pnpm lint
@@ -47,9 +56,33 @@ jobs:
               if (m.version !== v) throw new Error(`${d} is ${m.version}, the tag is ${v}`);
             }
           ' "$version"
+      - name: Build the CLI
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+          for os in darwin linux; do
+            for arch in amd64 arm64; do
+              name="trebi-artifacts_${version}_${os}_${arch}"
+              mkdir -p "dist/$name"
+              CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
+                -ldflags "-s -w -X main.version=${version}" \
+                -o "dist/$name/trebi-artifacts" ./cmd/trebi-artifacts
+              tar -czf "dist/${name}.tar.gz" -C "dist/$name" trebi-artifacts
+            done
+          done
+          ./dist/trebi-artifacts_${version}_linux_amd64/trebi-artifacts --version
+      - name: The checksums of the CLI
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum trebi-artifacts_*.tar.gz >SHA256SUMS
+          cat SHA256SUMS
       - name: Pack
         run: node scripts/pack.mjs --version "${GITHUB_REF_NAME#v}" --out "$RUNNER_TEMP/pack"
         working-directory: elements
+      - name: The release has the checksums of the pack and of the CLI
+        run: cat dist/SHA256SUMS >>"$RUNNER_TEMP/pack/SHA256SUMS"
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -61,4 +94,88 @@ jobs:
             "$RUNNER_TEMP/pack/elements-1.manifest.json" \
             "$RUNNER_TEMP/pack/react-1.manifest.json" \
             "$RUNNER_TEMP/pack/ssr-1.manifest.json" \
+            dist/trebi-artifacts_${version}_darwin_amd64.tar.gz \
+            dist/trebi-artifacts_${version}_darwin_arm64.tar.gz \
+            dist/trebi-artifacts_${version}_linux_amd64.tar.gz \
+            dist/trebi-artifacts_${version}_linux_arm64.tar.gz \
             --title "$GITHUB_REF_NAME" --generate-notes
+      - name: Mint a token that can write the tap
+        id: tap
+        uses: actions/create-github-app-token@v3.2.0
+        with:
+          client-id: ${{ env.APP_CLIENT_ID }}
+          private-key: ${{ secrets.GH_APP_SECRET }}
+          owner: trebi-ai
+          repositories: homebrew-tap
+      - name: Bump the Homebrew tap
+        env:
+          GH_TOKEN: ${{ steps.tap.outputs.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          sums="$(cat dist/SHA256SUMS)"
+          sha() { awk -v n="$1" '$2==n {print $1; exit}' <<<"$sums"; }
+          darwin_arm=$(sha "trebi-artifacts_${version}_darwin_arm64.tar.gz")
+          darwin_amd=$(sha "trebi-artifacts_${version}_darwin_amd64.tar.gz")
+          linux_arm=$(sha "trebi-artifacts_${version}_linux_arm64.tar.gz")
+          linux_amd=$(sha "trebi-artifacts_${version}_linux_amd64.tar.gz")
+          for s in "$darwin_arm" "$darwin_amd" "$linux_arm" "$linux_amd"; do
+            if [[ -z "$s" ]]; then
+              echo "::error::a platform checksum is missing; not bumping the tap" >&2
+              exit 1
+            fi
+          done
+          tmp="$(mktemp -d)"
+          # An empty tap clones with no branch and no usable credential, so
+          # the remote is always set to the authenticated URL below.
+          gh repo clone trebi-ai/homebrew-tap "$tmp/tap" || git init "$tmp/tap"
+          git -C "$tmp/tap" checkout -B main
+          git -C "$tmp/tap" remote remove origin 2>/dev/null || true
+          git -C "$tmp/tap" remote add origin \
+            "https://x-access-token:${GH_TOKEN}@github.com/trebi-ai/homebrew-tap.git"
+          mkdir -p "$tmp/tap/Formula"
+          cat >"$tmp/tap/Formula/trebi-artifacts.rb" <<RUBY
+          class TrebiArtifacts < Formula
+            desc "The stateless CLI of the page host core of Trebi artifacts"
+            homepage "https://github.com/trebi-ai/trebi-artifacts"
+            version "${version}"
+            license "MIT"
+
+            on_macos do
+              if Hardware::CPU.arm?
+                url "https://github.com/trebi-ai/trebi-artifacts/releases/download/v${version}/trebi-artifacts_${version}_darwin_arm64.tar.gz"
+                sha256 "${darwin_arm}"
+              else
+                url "https://github.com/trebi-ai/trebi-artifacts/releases/download/v${version}/trebi-artifacts_${version}_darwin_amd64.tar.gz"
+                sha256 "${darwin_amd}"
+              end
+            end
+
+            on_linux do
+              if Hardware::CPU.arm?
+                url "https://github.com/trebi-ai/trebi-artifacts/releases/download/v${version}/trebi-artifacts_${version}_linux_arm64.tar.gz"
+                sha256 "${linux_arm}"
+              else
+                url "https://github.com/trebi-ai/trebi-artifacts/releases/download/v${version}/trebi-artifacts_${version}_linux_amd64.tar.gz"
+                sha256 "${linux_amd}"
+              end
+            end
+
+            def install
+              bin.install "trebi-artifacts"
+            end
+
+            test do
+              assert_match version.to_s, shell_output("#{bin}/trebi-artifacts --version")
+            end
+          end
+          RUBY
+          git -C "$tmp/tap" config user.name "trebi-releaser"
+          git -C "$tmp/tap" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$tmp/tap" add Formula/trebi-artifacts.rb
+          if git -C "$tmp/tap" diff --cached --quiet; then
+            echo "tap already at $version"
+            exit 0
+          fi
+          git -C "$tmp/tap" commit -m "trebi-artifacts ${version}"
+          git -C "$tmp/tap" push origin HEAD:main
