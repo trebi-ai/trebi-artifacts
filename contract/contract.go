@@ -6,7 +6,7 @@ import (
 	"io/fs"
 )
 
-//go:embed *.json CONTRACT.md all:dataset
+//go:embed *.json CONTRACT.md all:dataset all:manifest
 var files embed.FS
 
 // FS gives the fixture tree: one JSON file for each frame, CONTRACT.md, and
