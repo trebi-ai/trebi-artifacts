@@ -5,6 +5,7 @@ The page-host core of [Trebi](https://github.com/trebi-ai/trebi) artifacts, as a
 - `protocol.go` holds the wire types of `trebi-artifact/1`.
 - `contract/` holds the fixtures and `CONTRACT.md` of the bridge.
 - The Go files at the root hold the page host core: `Check` validates a bundle, `NewHost` serves its pages through sandboxed content links and the bridge routes, and `dirstore` keeps the versions in a folder.
+- The CLI `trebi-artifacts` in `cli/` and `cmd/trebi-artifacts/`: `check <dir>` and `build <dir> --portable -o <out>`.
 - `elements/` holds the page library: the runtime `trebi.js`, the `t-*` web components, the React pack, the canvas and doc viewers, and the committed packs `elements@1`, `react@1`, and `ssr@1`.
 
 A page loads the runtime from the host that serves it:
@@ -43,6 +44,16 @@ lib, err := elements.New(elements.FS())
 host, err := core.NewHost(store, key, core.HostOptions{Elements: lib})
 http.Handle("/", host.Handler()) // /a/, /_t/, and /bridge
 ```
+
+## The CLI
+
+```bash
+go run ./cmd/trebi-artifacts check ./my-page            # the tier, the kind, the entry
+go run ./cmd/trebi-artifacts check ./my-page --json
+go run ./cmd/trebi-artifacts build ./my-page --portable -o ./out
+```
+
+`check` runs `core.Check`. Tier A is a plain page, Tier B needs a static copy, and Tier C needs a host. `build --portable` copies a plain page, or writes one `index.html` of a doc or a report. A bundle that needs a host gives an error.
 
 ## Bars and chart images
 

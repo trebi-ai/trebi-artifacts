@@ -9,6 +9,7 @@ Instructions for humans and coding agents who work in `trebi-artifacts`.
 - The Go module at the root. `protocol.go` holds the wire types of `trebi-artifact/1`, `contract/` holds the fixtures and `CONTRACT.md`, and `elements/elements.go` embeds the committed packs. The module also holds the page host core: the bundle rules, `Check`, the viewers, the content links, the bridge routes, the report, the export, and `NewHost`.
 - The page library in `elements/`. The runtime `trebi.js` sets `window.trebi` and speaks the bridge with the host of the page. The web components (`t-*` elements) in `index.js` read datasets, call connectors, and draw charts. `elements/` also holds the React pack `react@1`, the SSR pack `ssr@1`, and the canvas and doc viewers.
 - The committed packs in `elements/packs/`. They are the output of `elements/scripts/pack.mjs`.
+- The stateless CLI in `cli/` and `cmd/trebi-artifacts/`: `check <dir>` and `build <dir> --portable -o <out>`. It reads a folder and writes a folder. It has no store, no accounts, and no connectors. trebi mounts the commands under `trebi artifact`.
 
 A page runs in a sandboxed frame with an opaque origin. The page never reaches `/v1`. It posts frames to the host, and the host calls the daemon.
 
@@ -27,10 +28,14 @@ This repository may name Trebi. `trebi` owns the contract. This repository follo
 | `check.go` | `Check` runs on a file tree and gives a `Report` with the `Tier` and the `Uses`. `CheckOptions` has the limits and the skip. `IsJSXEntry` and `IsBuildInput` tell the files of a React build. |
 | `store.go` | `Version`, `File`, `Store`, `BuildCache`, and the errors of a store: `ErrNotFound`, `LimitError`, and `NotDeclaredError`. |
 | `link.go` | `Linker` mints and verifies a content link (`Cap`). `Host` serves a version under `/a/<cap>/` and the runtime under `/_t/`, and each reply carries the sandbox CSP. `HostOptions` has the library, the build cache, the comments, the handlers of the capabilities, and the clock. |
-| `bridge.go` | `Bridge` routes `POST /bridge` and `POST /bridge/confirm` to the handlers of the capabilities. `ConfirmRequired` is the error of a call that needs a confirm. |
+| `open.go` | `Host.Open` opens one file of a version by id, with no content link. `OpenPage`, `OpenViewer`, and `OpenBoard` are its three steps. `SetElements` gives the library to a host that had none at `NewHost`. |
+| `bridge.go` | `Bridge` routes `POST /bridge` and `POST /bridge/confirm` to the handlers of the capabilities. `ConfirmRequiredError` is the error of a call that needs a confirm. |
 | `doc.go`, `canvas.go`, `jsx.go` | The doc viewer, the canvas board page, and the React build of a JSX entry (`Build`). |
 | `report.go`, `reportlib.md.tmpl`, `export.go`, `docx.go`, `sanitize.go` | `ReportTemplate` loads, checks, fills, and renders a report. `Export` gives HTML, Markdown, or DOCX. `sanitize.go` holds the HTML policy of a doc. |
 | `dirstore/` | A `Store` of a folder. `New(root)` reads and writes `<root>/<id>/<n>/`. `NewBundle(dir, id)` is a read-only store of one folder. |
+| `portable.go` | `BuildPortable` makes a copy of a bundle that opens from a folder with no host: a plain page copies its files, a doc and a report become one `index.html`, and a canvas, a React page, or a page that needs the host give an error. |
+| `cli/` | The commands of the CLI: `Command(Options)` is the root for the binary, and `Commands(Options)` are the subcommands that trebi mounts. |
+| `cmd/trebi-artifacts/` | The binary `trebi-artifacts`. |
 | `elements/` | The JS package: `package.json`, the configs, `src/`, `scripts/`, `test/`, `examples/`, `kits/`, `schema/`, and `packs/`. |
 | `elements/src/runtime/` | The bridge (`bridge.ts`), the frame types and the codec (`protocol.ts`), the capabilities (`capabilities.ts`), the theme (`theme.ts`), and the entry `trebi.ts`. |
 | `elements/src/theme/` | `defaults.css` has the dark and light `--t-*` tokens for a page with no host. `color.ts` turns `oklch()` into `rgb()` for ECharts. |
@@ -139,7 +144,11 @@ pnpm size            # the size gate; run it after a build
 pnpm check:packs      # the committed packs equal a fresh build
 
 go test ./...        # the Go module at the root; run it from the repo root
+go run ./cmd/trebi-artifacts check <dir> [--json]
+go run ./cmd/trebi-artifacts build <dir> --portable -o <out> [--data f.json] [--json]
 ```
+
+A command prints each field of an invalid bundle on its own line on stderr and exits 1. A usage error exits 2. The commands return the exit code in the error; `main` exits, so a test can call `Run`.
 
 The release has one manifest file for each build, `<lib>-<major>.manifest.json`. Trebi Cloud accepts a runtime build only when it matches that file.
 
