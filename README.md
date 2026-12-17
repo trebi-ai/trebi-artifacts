@@ -37,7 +37,7 @@ pnpm check          # lint, types, unit tests, build, SSR check, size
 pnpm test:browser   # chromium and WebKit
 ```
 
-`CLAUDE.md` has the layout, the rules, and the CI jobs.
+`AGENTS.md` has the layout, the rules, and the CI jobs.
 
 ## License
 
