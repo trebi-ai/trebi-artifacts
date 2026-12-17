@@ -4,6 +4,7 @@ The page-host core of [Trebi](https://github.com/trebi-ai/trebi) artifacts, as a
 
 - `protocol.go` holds the wire types of `trebi-artifact/1`.
 - `contract/` holds the fixtures and `CONTRACT.md` of the bridge.
+- The Go files at the root hold the page host core: `Check` validates a bundle, `NewHost` serves its pages through sandboxed content links and the bridge routes, and `dirstore` keeps the versions in a folder.
 - `elements/` holds the page library: the runtime `trebi.js`, the `t-*` web components, the React pack, the canvas and doc viewers, and the committed packs `elements@1`, `react@1`, and `ssr@1`.
 
 A page loads the runtime from the host that serves it:
@@ -35,6 +36,13 @@ lib, err := elements.New(elements.FS())
 ```
 
 `elements.Library` reads the committed packs and serves them at `/_t/<lib>@<major>/`. `contract.FS()` gives the fixture tree. `protocol.go` holds the types that a host and a page exchange.
+
+`core.Check` validates a bundle and gives its `Tier` and its `Uses`. `core.NewHost` serves the versions of a `Store` under `/a/<cap>/`: the pages, the viewers, the React build, and the bridge routes `POST /bridge` and `POST /bridge/confirm`. Each reply carries a sandbox CSP, so a page never gets the origin of the host. `dirstore.New(root)` is a `Store` of a folder.
+
+```go
+host, err := core.NewHost(store, key, core.HostOptions{Elements: lib})
+http.Handle("/", host.Handler()) // /a/, /_t/, and /bridge
+```
 
 ## Bars and chart images
 

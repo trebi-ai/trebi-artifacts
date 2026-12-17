@@ -6,7 +6,7 @@ Instructions for humans and coding agents who work in `trebi-artifacts`.
 
 `trebi-artifacts` is the public page-host core of Trebi artifacts. It is public and has the MIT license. It has three parts:
 
-- The Go module at the root. `protocol.go` holds the wire types of `trebi-artifact/1`, `contract/` holds the fixtures and `CONTRACT.md`, and `elements/elements.go` embeds the committed packs.
+- The Go module at the root. `protocol.go` holds the wire types of `trebi-artifact/1`, `contract/` holds the fixtures and `CONTRACT.md`, and `elements/elements.go` embeds the committed packs. The module also holds the page host core: the bundle rules, `Check`, the viewers, the content links, the bridge routes, the report, the export, and `NewHost`.
 - The page library in `elements/`. The runtime `trebi.js` sets `window.trebi` and speaks the bridge with the host of the page. The web components (`t-*` elements) in `index.js` read datasets, call connectors, and draw charts. `elements/` also holds the React pack `react@1`, the SSR pack `ssr@1`, and the canvas and doc viewers.
 - The committed packs in `elements/packs/`. They are the output of `elements/scripts/pack.mjs`.
 
@@ -21,7 +21,16 @@ This repository may name Trebi. `trebi` owns the contract. This repository follo
 | Folder | What it is |
 |---|---|
 | `protocol.go` | The wire types of `trebi-artifact/1`: the frames, the capabilities, the events, the error codes, the args and results, the comments, and the anchors. |
-| `contract/` | The fixtures and `CONTRACT.md` of `trebi-artifact/1`, and the dataset fixture in `contract/dataset/` (one `_dataset.json` and two Parquet files). This is the source. `trebi-cloud` vendors a byte-identical copy. `contract.go` embeds the tree. |
+| `contract/` | The fixtures and `CONTRACT.md` of `trebi-artifact/1`, the dataset fixture in `contract/dataset/` (one `_dataset.json` and two Parquet files), and the fixtures of `Check` in `contract/check/`. This is the source. `trebi-cloud` vendors a byte-identical copy. `contract.go` embeds the tree. |
+| `kind.go` | `Kind`, `DetectKind`, `MIME`, `Ext`, `Validate`, `FieldError`, `InvalidError` (`Invalid` makes one), `Draft`, and `ParseDraft`. |
+| `manifest.go` | `Manifest`, `ReportSpec`, `DatasetSpec`, `Param`, `OpRef`, `Theme`, `ColumnType`, `ParseManifest`, `ParseRefresh`, and the readers of a manifest: `DatasetSpecs`, `ParamList`, `Collections`, `ConnectorOps`, `Ops`, `RequiredOps`, `ResolveEntry`, `CheckPaths`, `FileMIME`, and `ParamInputs`. |
+| `check.go` | `Check` runs on a file tree and gives a `Report` with the `Tier` and the `Uses`. `CheckOptions` has the limits and the skip. `IsJSXEntry` and `IsBuildInput` tell the files of a React build. |
+| `store.go` | `Version`, `File`, `Store`, `BuildCache`, and the errors of a store: `ErrNotFound`, `LimitError`, and `NotDeclaredError`. |
+| `link.go` | `Linker` mints and verifies a content link (`Cap`). `Host` serves a version under `/a/<cap>/` and the runtime under `/_t/`, and each reply carries the sandbox CSP. `HostOptions` has the library, the build cache, the comments, the handlers of the capabilities, and the clock. |
+| `bridge.go` | `Bridge` routes `POST /bridge` and `POST /bridge/confirm` to the handlers of the capabilities. `ConfirmRequired` is the error of a call that needs a confirm. |
+| `doc.go`, `canvas.go`, `jsx.go` | The doc viewer, the canvas board page, and the React build of a JSX entry (`Build`). |
+| `report.go`, `reportlib.md.tmpl`, `export.go`, `docx.go`, `sanitize.go` | `ReportTemplate` loads, checks, fills, and renders a report. `Export` gives HTML, Markdown, or DOCX. `sanitize.go` holds the HTML policy of a doc. |
+| `dirstore/` | A `Store` of a folder. `New(root)` reads and writes `<root>/<id>/<n>/`. `NewBundle(dir, id)` is a read-only store of one folder. |
 | `elements/` | The JS package: `package.json`, the configs, `src/`, `scripts/`, `test/`, `examples/`, `kits/`, `schema/`, and `packs/`. |
 | `elements/src/runtime/` | The bridge (`bridge.ts`), the frame types and the codec (`protocol.ts`), the capabilities (`capabilities.ts`), the theme (`theme.ts`), and the entry `trebi.ts`. |
 | `elements/src/theme/` | `defaults.css` has the dark and light `--t-*` tokens for a page with no host. `color.ts` turns `oklch()` into `rgb()` for ECharts. |
@@ -85,6 +94,7 @@ A canvas is `canvas.json` and one HTML file for each artboard. `trebi` checks th
 
 ## Rules
 
+- Page isolation is a guarantee of the module, and `host_test.go` tests it. Each reply under `/a/` and each HTML reply under `/_t/` carries `Content-Security-Policy` with `sandbox allow-scripts` and never `allow-same-origin`, `allow-forms`, or `allow-top-navigation`. `connect-src` lists only the folder of the cap and `/_t/`, never `'self'`, `*`, or the bare origin. `ContentCSP` cannot make `allow-same-origin`. The bridge routes send no CORS headers, refuse `Origin: null` with 403, and take only `application/json`. A host can share its port with a private API because of this.
 - `contract/` is the source of the fixtures. A change starts here, with the `CONTRACT.md` and the Go wire types. `trebi-cloud` vendors a byte-identical copy. Do not edit a vendored copy in `trebi-cloud` by hand.
 - The build sets `process.env.NODE_ENV` (`define` in `vite.config.ts`). A page has no `process`, and ECharts fails without it.
 - `elements/kits/react/vendor/tailwind-3.4.17.js` is tracked. A change to the Tailwind version replaces that file.

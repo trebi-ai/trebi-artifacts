@@ -1,0 +1,243 @@
+package artifacts
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/trebi-ai/trebi-artifacts/contract"
+	"github.com/trebi-ai/trebi-artifacts/elements"
+)
+
+func TestParseRefresh(t *testing.T) {
+	t.Parallel()
+	cases := map[string]bool{
+		"@every 1m":     true,
+		"@every 30s":    false,
+		"@every 24h":    true,
+		"0 9 * * 1-5":   true,
+		"0 9 * *":       false,
+		"not a cron":    false,
+		"@every 1m x":   false,
+		"0 0 0 * * *":   false,
+	}
+	for spec, ok := range cases {
+		if err := ParseRefresh(spec); (err == nil) != ok {
+			t.Errorf("ParseRefresh(%q) = %v, want ok=%v", spec, err, ok)
+		}
+	}
+}
+
+func TestCheck(t *testing.T) {
+	t.Parallel()
+	lib, err := elements.New(elements.FS())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name  string
+		files map[string]string
+		opts  CheckOptions
+		want  Report
+		err   string
+	}{
+		{
+			name:  "single html",
+			files: map[string]string{"report.html": "<p>ok</p>"},
+			want:  Report{Kind: KindHTML, Entry: "report.html", Tier: TierA, Files: 1},
+		},
+		{
+			name: "connectors manifest",
+			files: map[string]string{
+				"index.html": "<p>ok</p>",
+				"trebi.json": `{"type":"app","entry":"index.html","capabilities":{"connectors":{"read":[{"connection":"c","operation":"o"}]}}}`,
+			},
+			want: Report{Kind: KindApp, Entry: "index.html", Tier: TierC, Uses: []string{"trebi.use"},
+				Capabilities: []Capability{CapConnectors}, Files: 2},
+		},
+		{
+			name:  "claude use",
+			files: map[string]string{"index.html": `<p>ok</p><script>window.claude.use("x")</script>`},
+			want:  Report{Kind: KindHTML, Entry: "index.html", Tier: TierC, Uses: []string{"claude.use"}, Files: 1},
+		},
+		{
+			name: "doc",
+			files: map[string]string{
+				"trebi.json": `{"type":"doc"}`,
+				"doc.md":     "# Title\n",
+			},
+			want: Report{Kind: KindDoc, Entry: DocEntry, Tier: TierB, Files: 2},
+		},
+		{
+			name:  "reserved path",
+			files: map[string]string{"_t/x": "x"},
+			err:   "path",
+		},
+		{
+			name:  "too many bytes",
+			files: map[string]string{"a": "12345"},
+			opts:  CheckOptions{MaxBytes: 1},
+			err:   "bytes",
+		},
+	}
+	for _, c := range cases {
+		fsys := fstest.MapFS{}
+		var bytes int64
+		for p, body := range c.files {
+			fsys[p] = &fstest.MapFile{Data: []byte(body)}
+			bytes += int64(len(body))
+		}
+		c.want.Bytes = bytes
+		got, err := Check(context.Background(), fsys, c.opts)
+		if c.err != "" {
+			if err == nil || !strings.Contains(err.Error(), c.err) {
+				t.Errorf("%s: err = %v, want %q", c.name, err, c.err)
+			}
+			var limit *LimitError
+			var inv *InvalidError
+			if c.err == "bytes" && !errors.As(err, &limit) {
+				t.Errorf("%s: want a LimitError, got %T", c.name, err)
+			}
+			if c.err == "path" && !errors.As(err, &inv) {
+				t.Errorf("%s: want an InvalidError, got %T", c.name, err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Errorf("%s: %v", c.name, err)
+			continue
+		}
+		c.want.Uses = sortedStrings(c.want.Uses)
+		got.Uses = sortedStrings(got.Uses)
+		if got.Kind != c.want.Kind || got.Entry != c.want.Entry || got.Tier != c.want.Tier || got.Files != c.want.Files ||
+			got.Bytes != c.want.Bytes || strings.Join(got.Uses, ",") != strings.Join(c.want.Uses, ",") ||
+			strings.Join(caps(got.Capabilities), ",") != strings.Join(caps(c.want.Capabilities), ",") {
+			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
+		}
+	}
+	// The elements major must exist when a library is set.
+	fsys := fstest.MapFS{
+		"index.html": &fstest.MapFile{Data: []byte("<p>ok</p>")},
+		"trebi.json": &fstest.MapFile{Data: []byte(`{"type":"app","entry":"index.html","elements":"9"}`)},
+	}
+	_, err = Check(context.Background(), fsys, CheckOptions{Elements: lib})
+	var inv *InvalidError
+	if !errors.As(err, &inv) || inv.Fields[0].Field != "manifest.elements" {
+		t.Fatalf("elements major: %v", err)
+	}
+}
+
+func sortedStrings(s []string) []string {
+	out := append([]string(nil), s...)
+	for i := 1; i < len(out); i++ {
+		for j := i; j > 0 && out[j] < out[j-1]; j-- {
+			out[j], out[j-1] = out[j-1], out[j]
+		}
+	}
+	return out
+}
+
+func caps(c []Capability) []string {
+	out := make([]string, len(c))
+	for i, v := range c {
+		out[i] = string(v)
+	}
+	return out
+}
+
+// TestCheckContract runs Check on each bundle fixture of the contract and
+// compares the result with the report that the fixture states.
+func TestCheckContract(t *testing.T) {
+	t.Parallel()
+	fsys := contract.FS()
+	entries, err := fs.ReadDir(fsys, "check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		name := e.Name()
+		t.Run(name, func(t *testing.T) {
+			wantRaw, err := fs.ReadFile(fsys, "check/"+name+"/want.json")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var want Report
+			if err := json.Unmarshal(wantRaw, &want); err != nil {
+				t.Fatal(err)
+			}
+			bundle, err := fs.Sub(fsys, "check/"+name+"/bundle")
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := Check(context.Background(), bundle, CheckOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want.Uses = sortedStrings(want.Uses)
+			got.Uses = sortedStrings(got.Uses)
+			if got.Kind != want.Kind || got.Entry != want.Entry || got.Tier != want.Tier || got.Files != want.Files ||
+				got.Bytes != want.Bytes || strings.Join(got.Uses, ",") != strings.Join(want.Uses, ",") {
+				t.Fatalf("got %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
+// TestSkip reports the files that stay out of a bundle.
+func TestSkip(t *testing.T) {
+	t.Parallel()
+	for p, want := range map[string]bool{
+		".git/config":          true,
+		"a/node_modules/x":     true,
+		".trebi/x":             true,
+		"a/.trebi-write-1":     true,
+		"index.html":           false,
+		"assets/logo.svg":      false,
+	} {
+		if got := Skip(p); got != want {
+			t.Errorf("Skip(%q) = %v", p, got)
+		}
+	}
+}
+
+// TestCheckNoFiles gives the error of an empty bundle.
+func TestCheckNoFiles(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	_, err := Check(context.Background(), os.DirFS(dir), CheckOptions{})
+	var inv *InvalidError
+	if !errors.As(err, &inv) || inv.Fields[0].Field != "files" {
+		t.Fatalf("empty: %v", err)
+	}
+}
+
+// TestCheckBundleDir checks a folder on disk with a subfolder.
+func TestCheckBundleDir(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "assets"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte("<p>ok</p>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "assets", "logo.svg"), []byte("<svg/>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rep, err := Check(context.Background(), os.DirFS(dir), CheckOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Files != 2 || rep.Entry != "index.html" || rep.Tier != TierA {
+	t.Fatalf("report %+v", rep)
+	}
+}

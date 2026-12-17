@@ -6,7 +6,7 @@ Instructions for humans and coding agents who work in `trebi-artifacts`.
 
 `trebi-artifacts` is the public page-host core of Trebi artifacts. It has three parts:
 
-- The Go module at the root. `protocol.go` holds the wire types of `trebi-artifact/1`; `contract/` holds the fixtures and `CONTRACT.md`; `elements/elements.go` embeds the committed packs and serves them at `/_t/<lib>@<major>/`.
+- The Go module at the root. `protocol.go` holds the wire types of `trebi-artifact/1`; `contract/` holds the fixtures and `CONTRACT.md`; `elements/elements.go` embeds the committed packs and serves them at `/_t/<lib>@<major>/`. The module also holds the page host core: the bundle rules, `Check`, the viewers, the content links, the bridge routes, the report, the export, and `NewHost`.
 - The page library in `elements/`: the runtime `trebi.js`, the `t-*` web components, the React pack `react@1`, the SSR pack `ssr@1`, the canvas and doc viewers.
 - The committed packs in `elements/packs/`: the output of `elements/scripts/pack.mjs` for `elements@1`, `react@1`, and `ssr@1`.
 
@@ -17,8 +17,17 @@ The module may name Trebi. `trebi` owns the product. A host imports the module a
 | Folder | What it is |
 | --- | --- |
 | `protocol.go` | The wire types of `trebi-artifact/1`: the frames, the capabilities, the events, the error codes, the args and results, the comments, and the anchors. |
-| `contract/` | The fixtures and `CONTRACT.md` of `trebi-artifact/1`, and the dataset fixture in `contract/dataset/`. This is the source. `trebi-cloud` vendors a byte-identical copy. |
+| `contract/` | The fixtures and `CONTRACT.md` of `trebi-artifact/1`, the dataset fixture in `contract/dataset/`, and the fixtures of `Check` in `contract/check/`. This is the source. `trebi-cloud` vendors a byte-identical copy. |
 | `contract/contract.go` | `FS()` gives the embedded fixture tree. |
+| `kind.go` | `Kind`, `DetectKind`, `MIME`, `Ext`, `Validate`, `FieldError`, `InvalidError` (`Invalid` makes one), `Draft`, and `ParseDraft`. |
+| `manifest.go` | `Manifest`, `ReportSpec`, `DatasetSpec`, `Param`, `OpRef`, `Theme`, `ColumnType`, `ParseManifest`, `ParseRefresh`, and the readers of a manifest: `DatasetSpecs`, `ParamList`, `Collections`, `ConnectorOps`, `Ops`, `RequiredOps`, `ResolveEntry`, `CheckPaths`, `FileMIME`, and `ParamInputs`. |
+| `check.go` | `Check` runs on a file tree and gives a `Report` with the `Tier` and the `Uses`. `CheckOptions` has the limits and the skip. `IsJSXEntry` and `IsBuildInput` tell the files of a React build. |
+| `store.go` | `Version`, `File`, `Store`, `BuildCache`, and the errors of a store: `ErrNotFound`, `LimitError`, and `NotDeclaredError`. |
+| `link.go` | `Linker` mints and verifies a content link (`Cap`). `Host` serves a version under `/a/<cap>/` and the runtime under `/_t/`, and each reply carries the sandbox CSP. `HostOptions` has the library, the build cache, the comments, the handlers of the capabilities, and the clock. |
+| `bridge.go` | `Bridge` routes `POST /bridge` and `POST /bridge/confirm` to the handlers of the capabilities. `ConfirmRequired` is the error of a call that needs a confirm. |
+| `doc.go`, `canvas.go`, `jsx.go` | The doc viewer, the canvas board page, and the React build of a JSX entry (`Build`). |
+| `report.go`, `reportlib.md.tmpl`, `export.go`, `docx.go`, `sanitize.go` | `ReportTemplate` loads, checks, fills, and renders a report. `Export` gives HTML, Markdown, or DOCX. `sanitize.go` holds the HTML policy of a doc. |
+| `dirstore/` | A `Store` of a folder. `New(root)` reads and writes `<root>/<id>/<n>/`. `NewBundle(dir, id)` is a read-only store of one folder. |
 | `elements/` | The JS package and its build. `package.json`, the configs, `src/`, `scripts/`, `test/`, `examples/`, `kits/`, and `schema/`. |
 | `elements/packs/` | The committed packs. Do not edit them by hand. |
 | `elements/scripts/pack.mjs` | Writes the packs and the release tarball. |
@@ -31,7 +40,7 @@ One tag `vX.Y.Z` covers the JS, the contract, and the Go module. The tag, `eleme
 
 ## Twin rule
 
-A wire type moves to the module only when `trebi` defines no method on it; `trebi` then aliases it (`type Hello = core.Hello`). A wire type that has a `trebi` method (`AskArgs`, `ColumnType`, `Schema`, `DatasetIndex`) stays in `trebi`, and the module holds a twin with the same fields and JSON tags. A test in `trebi` decodes each fixture into both and compares. `Anchor` (`Find`, `Empty`) and `CommentState` (`Valid`) moved with their methods, because the methods are pure.
+A wire type moves to the module only when `trebi` defines no method on it; `trebi` then aliases it (`type Hello = core.Hello`). A wire type that has a `trebi` method (`AskArgs`, `Schema`, `DatasetIndex`) stays in `trebi`, and the module holds a twin with the same fields and JSON tags. A test in `trebi` decodes each fixture into both and compares. `Anchor` (`Find`, `Empty`) and `CommentState` (`Valid`) moved with their methods, because the methods are pure. `ColumnType` and `ParseColumnType` moved in v1.8.0, and the module type is the real type.
 
 ## Release steps
 

@@ -181,6 +181,8 @@ type BridgeError struct {
 	Details map[string]any `json:"details,omitempty"`
 }
 
+func (e *BridgeError) Error() string { return e.Code + ": " + e.Message }
+
 // Event is a message with no answer. Data depends on Name.
 type Event struct {
 	V    string          `json:"v"`
@@ -738,20 +740,6 @@ type BlockImage struct {
 	PNG []byte `json:"png,omitempty"`
 	SVG string `json:"svg,omitempty"`
 }
-
-// ColumnType is the type of a dataset column: string, int64, float64, bool,
-// date, timestamp, or decimal(p,s) with p up to 18. This is the twin of the
-// trebi type: the same JSON, no behavior.
-type ColumnType string
-
-const (
-	TypeString    ColumnType = "string"
-	TypeInt64     ColumnType = "int64"
-	TypeFloat64   ColumnType = "float64"
-	TypeBool      ColumnType = "bool"
-	TypeDate      ColumnType = "date"
-	TypeTimestamp ColumnType = "timestamp"
-)
 
 // Column is one column of a dataset schema.
 type Column struct {

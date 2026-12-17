@@ -1,0 +1,34 @@
+{{- /*
+House partials of a report. A job template replaces one with its own define.
+Each partial starts and ends with a newline, so call it on its own line.
+*/ -}}
+{{define "card"}}
+```t-card
+{{json .}}
+```
+{{end}}
+{{define "kpi"}}
+```t-kpi
+{{json (dict "text" (print (index . "value")) "label" (index . "label") "unit" (index . "unit") "delta" (index . "delta") "tone" (index . "tone") "spark" (index . "spark") "color" (index . "color"))}}
+```
+{{end}}
+{{define "kpis"}}{{range .}}{{template "kpi" .}}{{end}}{{end}}
+{{define "bars"}}
+```t-bars
+{{barsJSON .}}
+```
+{{end}}
+{{define "chart"}}
+```t-chart
+{{chartJSON .}}
+```
+{{end}}
+{{define "table"}}{{$cols := index . "columns"}}
+{{range $cols}}| {{md (default (index . "key") (index . "label"))}} {{end}}|
+{{range $cols}}{{$a := print (index . "align")}}| {{if eq $a "right"}}---:{{else if eq $a "center"}}:---:{{else}}---{{end}} {{end}}|
+{{range index . "rows"}}{{$row := .}}{{range $cols}}| {{md (index $row (print (index . "key")))}} {{end}}|
+{{end}}{{end}}
+{{define "callout"}}{{$k := print (index . "kind")}}
+> [!{{if eq $k "tip"}}TIP{{else if eq $k "important"}}IMPORTANT{{else if eq $k "warning"}}WARNING{{else if eq $k "caution"}}CAUTION{{else}}NOTE{{end}}]
+> {{index . "text"}}
+{{end}}
