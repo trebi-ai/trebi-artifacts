@@ -154,6 +154,7 @@ type OpenOpts struct {
 	// Theme sets the theme of a plain HTML page: "light" or "dark".
 	Theme string
 }
+
 // trebiScriptSrc matches a script tag whose src ends in trebi.js. That
 // script sets the theme itself.
 var trebiScriptSrc = regexp.MustCompile(`(?i)<script\b[^>]*\bsrc\s*=\s*["']?([^\s"'>]*trebi\.js)["']?`)
@@ -281,39 +282,47 @@ func (h *Host) OpenLink(ctx context.Context, token, path string, o OpenOpts) (io
 	if err != nil {
 		return nil, File{}, Cap{}, err
 	}
+	rc, f, err := h.openVersion(ctx, v, path, o)
+	return rc, f, c, err
+}
+
+// openVersion opens one file of version v: a React page, then the viewer of
+// a doc or a canvas, then a board page, then a file of the bundle. An empty
+// path is the entry file.
+func (h *Host) openVersion(ctx context.Context, v Version, path string, o OpenOpts) (io.ReadCloser, File, error) {
 	if rc, f, ok, err := h.openPage(ctx, v, path); ok || err != nil {
-		return rc, f, c, err
+		return rc, f, err
 	}
 	if rc, f, ok, err := h.openViewer(ctx, v, path); ok || err != nil {
-		return rc, f, c, err
+		return rc, f, err
 	}
 	if rc, f, ok, err := h.openBoard(ctx, v, path); ok || err != nil {
-		return rc, f, c, err
+		return rc, f, err
 	}
 	if path == "" {
 		path = v.Entry
 	}
-	rc, f, err := h.store.OpenFile(ctx, c.ArtifactID, c.N, path)
+	rc, f, err := h.store.OpenFile(ctx, v.ArtifactID, v.N, path)
 	if err != nil {
-		return nil, File{}, Cap{}, err
+		return nil, File{}, err
 	}
 	if o.Theme != "" && strings.HasPrefix(f.MIME, "text/html") && f.SizeBytes <= maxBoardPage {
 		body, err := io.ReadAll(io.LimitReader(rc, maxBoardPage+1))
 		_ = rc.Close()
 		if err != nil {
-			return nil, File{}, Cap{}, err
+			return nil, File{}, err
 		}
 		if len(body) > maxBoardPage {
-			return io.NopCloser(bytes.NewReader(body)), f, c, nil
+			return io.NopCloser(bytes.NewReader(body)), f, nil
 		}
 		if themed, ok := themeHTML(body, o.Theme); ok {
 			body = themed
 			sum := sha256.Sum256(body)
 			f.SHA256, f.SizeBytes = hex.EncodeToString(sum[:]), int64(len(body))
 		}
-		return io.NopCloser(bytes.NewReader(body)), f, c, nil
+		return io.NopCloser(bytes.NewReader(body)), f, nil
 	}
-	return rc, f, c, nil
+	return rc, f, nil
 }
 
 // isPage reports whether version v is a React page that the host builds.
