@@ -35,7 +35,7 @@
       "maxLength": 256
     },
     "elements": {
-      "description": "The major version of the trebi-elements library.",
+      "description": "The major version of the trebi-artifacts library.",
       "type": "string",
       "pattern": "^[0-9]+$"
     },

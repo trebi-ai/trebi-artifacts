@@ -1,0 +1,14 @@
+// Package contract embeds the fixtures of trebi-artifact/1.
+package contract
+
+import (
+	"embed"
+	"io/fs"
+)
+
+//go:embed *.json CONTRACT.md all:dataset
+var files embed.FS
+
+// FS gives the fixture tree: one JSON file for each frame, CONTRACT.md, and
+// the dataset fixture.
+func FS() fs.FS { return files }

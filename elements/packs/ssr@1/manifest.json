@@ -1,0 +1,14 @@
+{
+	"lib": "ssr",
+	"major": "1",
+	"version": "1.7.0",
+	"files": {
+		"chart.js": {
+			"sha256": "847944b1c5035d0446c4710242baa2dd1cc2fdfc5e29a9957b4ad8d31a8c7eb5",
+			"size": 221583,
+			"immutable": false,
+			"raw_sha256": "17938b1d9de06e709ba60e99186771f18d73d1e9b34eb3b4f68cc67c6b37bffd",
+			"encoding": "gzip"
+		}
+	}
+}

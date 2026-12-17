@@ -1,0 +1,6 @@
+[env]
+GOTOOLCHAIN = "go1.26.5"
+
+[tools]
+golangci-lint = "2.14.0"
+node = "22.23.5"

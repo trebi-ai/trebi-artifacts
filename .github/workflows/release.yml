@@ -1,7 +1,7 @@
 name: release
 
 # A maintainer pushes a tag vX.Y.Z. CI does not make the tag.
-# The release holds the pack that trebi vendors with scripts/vendor-elements.sh.
+# The release holds the tarball of the committed packs.
 on:
   push:
     tags:
@@ -19,24 +19,44 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "22.23.5"
       - run: pnpm install --frozen-lockfile
-      # The browser tests run in check.yml, on macOS.
+        working-directory: elements
       - run: pnpm lint
+        working-directory: elements
       - run: pnpm typecheck
+        working-directory: elements
       - run: pnpm test
+        working-directory: elements
       - run: pnpm build
+        working-directory: elements
       - run: pnpm ssr:check
+        working-directory: elements
       - run: pnpm size
+        working-directory: elements
+      - name: The tag, package.json, and the pack manifests agree
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          node -e '
+            const fs = require("node:fs");
+            const v = process.argv[1];
+            const pkg = JSON.parse(fs.readFileSync("elements/package.json", "utf8")).version;
+            if (pkg !== v) throw new Error(`package.json is ${pkg}, the tag is ${v}`);
+            for (const d of fs.readdirSync("elements/packs")) {
+              const m = JSON.parse(fs.readFileSync(`elements/packs/${d}/manifest.json`, "utf8"));
+              if (m.version !== v) throw new Error(`${d} is ${m.version}, the tag is ${v}`);
+            }
+          ' "$version"
       - name: Pack
         run: node scripts/pack.mjs --version "${GITHUB_REF_NAME#v}" --out "$RUNNER_TEMP/pack"
+        working-directory: elements
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#v}"
           gh release create "$GITHUB_REF_NAME" \
-            "$RUNNER_TEMP/pack/trebi-elements_${version}.tar.gz" \
+            "$RUNNER_TEMP/pack/trebi-artifacts_${version}.tar.gz" \
             "$RUNNER_TEMP/pack/SHA256SUMS" \
             "$RUNNER_TEMP/pack/elements-1.manifest.json" \
             "$RUNNER_TEMP/pack/react-1.manifest.json" \

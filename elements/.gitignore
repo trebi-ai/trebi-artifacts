@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-react/
+dist-ssr/
+pack/
+coverage/
+.vitest-attachments/
+__screenshots__/
+test-results/

@@ -1,8 +1,12 @@
-# trebi-elements
+# trebi-artifacts
 
-The page library of [Trebi](https://github.com/trebi-ai/trebi) artifacts. It has the page runtime `trebi.js` and the `t-*` web components.
+The page-host core of [Trebi](https://github.com/trebi-ai/trebi) artifacts, as a public Go module.
 
-A page loads the runtime from the daemon that serves it:
+- `protocol.go` holds the wire types of `trebi-artifact/1`.
+- `contract/` holds the fixtures and `CONTRACT.md` of the bridge.
+- `elements/` holds the page library: the runtime `trebi.js`, the `t-*` web components, the React pack, the canvas and doc viewers, and the committed packs `elements@1`, `react@1`, and `ssr@1`.
+
+A page loads the runtime from the host that serves it:
 
 ```html
 <script type="module" src="/_t/elements@1/index.js"></script>
@@ -19,9 +23,22 @@ const note = await db?.get("notes", "deal-5521");
 
 The page talks to its host over the bridge `trebi-artifact/1`. The frames are in `contract/CONTRACT.md`. `trebi.js` tells the host with `page.ready` when the page is drawn: at the `load` event, or when the page calls `trebi.ready()` and its `<html>` has `data-trebi-ready="manual"`.
 
+## The Go module
+
+```go
+import (
+	"github.com/trebi-ai/trebi-artifacts/elements"
+	core "github.com/trebi-ai/trebi-artifacts"
+)
+
+lib, err := elements.New(elements.FS())
+```
+
+`elements.Library` reads the committed packs and serves them at `/_t/<lib>@<major>/`. `contract.FS()` gives the fixture tree. `protocol.go` holds the types that a host and a page exchange.
+
 ## Bars and chart images
 
-`t-bars` draws rows of horizontal bars, plain or stacked, with no dataset. `schema/t-bars.schema.json` has the block, and `examples/bars/` has three blocks.
+`t-bars` draws rows of horizontal bars, plain or stacked, with no dataset. `elements/schema/t-bars.schema.json` has the block, and `elements/examples/bars/` has three blocks.
 
 The pack `ssr@1` has `chart.js`, a classic script that draws a chart spec as an SVG string with no DOM: `renderChartSVG(specJSON, rowsJSON, themeJSON, width, height)`. Trebi uses it to put a chart image in a mail.
 
@@ -32,12 +49,13 @@ The canvas viewer `canvas.html` shows the boards of `canvas.json` on one surface
 ## Develop
 
 ```bash
+cd elements
 pnpm install
-pnpm check          # lint, types, unit tests, build, SSR check, size
+pnpm check          # lint, types, unit tests, build, SSR check, size, packs
 pnpm test:browser   # chromium and WebKit
 ```
 
-`AGENTS.md` has the layout, the rules, and the CI jobs.
+From the root, `go test ./...` runs the module tests. `CLAUDE.md` has the layout, the version rule, the twin rule, and the release steps.
 
 ## License
 

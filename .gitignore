@@ -1,5 +1,5 @@
-node_modules/
-dist/
+elements/node_modules/
+elements/dist/
 coverage/
 .env
 .env.*
@@ -10,6 +10,6 @@ SHA256SUMS
 __screenshots__/
 test-results/
 /vendor/
-dist-react/
-dist-ssr/
-pack/
+elements/dist-react/
+elements/dist-ssr/
+elements/pack/

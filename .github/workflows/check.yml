@@ -13,15 +13,31 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  go:
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
+      - uses: golangci/golangci-lint-action@v6
+        with:
+          version: "2.14.0"
+
+  js:
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: elements
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "22.23.5"
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
@@ -35,36 +51,43 @@ jobs:
   browser:
     runs-on: [self-hosted, macOS, ARM64]
     timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: elements
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "22.23.5"
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install chromium webkit
       - run: pnpm test:browser
 
-  # contract/ is a byte-identical copy of the trebi-artifact/1 fixtures in trebi.
-  # The source is the newest trebi release. trebi is public, so no token is needed.
-  # This job fails until the trebi release that holds the fixtures exists.
+  # The committed packs must equal a fresh build.
+  packs:
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: elements
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.23.5"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm check:packs
+
+  # The fixtures of trebi-artifact/1 live here now.
   contract:
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: Find the newest trebi release
-        id: trebi
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: echo "tag=$(gh release list -R trebi-ai/trebi --exclude-drafts -L 1 --json tagName -q '.[0].tagName')" >>"$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
         with:
-          repository: trebi-ai/trebi
-          ref: ${{ steps.trebi.outputs.tag }}
-          path: vendor/trebi
-          sparse-checkout: internal/artifacts/testdata/contract
-      - name: Compare contract/ with trebi ${{ steps.trebi.outputs.tag }}
-        env:
-          TREBI_DIR: ${{ github.workspace }}/vendor/trebi
-        run: scripts/check-contract.sh
+          go-version-file: go.mod
+      - run: go test -run TestContractFixtures .

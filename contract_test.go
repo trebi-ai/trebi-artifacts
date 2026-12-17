@@ -1,0 +1,95 @@
+package artifacts
+
+import (
+	"bytes"
+	"encoding/json"
+	"io/fs"
+	"path"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/trebi-ai/trebi-artifacts/contract"
+)
+
+// TestContractFixtures decodes each fixture of trebi-artifact/1 into its type
+// and encodes it back to the same JSON.
+func TestContractFixtures(t *testing.T) {
+	t.Parallel()
+	err := fs.WalkDir(contract.FS(), ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || !strings.HasSuffix(p, ".json") || p == "manifest.schema.json" {
+			return nil
+		}
+		raw, err := fs.ReadFile(contract.FS(), p)
+		if err != nil {
+			return err
+		}
+		var v any = &map[string]any{}
+		var head struct {
+			V string `json:"v"`
+		}
+		_ = json.Unmarshal(raw, &head)
+		switch base := path.Base(p); {
+		case base == "hello.json":
+			v = &Hello{}
+		case base == "ready.json" || base == "ready.doc.json":
+			v = &Ready{}
+		case strings.HasPrefix(base, "request."):
+			v = &Request{}
+		case strings.HasPrefix(base, "response."):
+			v = &Response{}
+		case strings.HasPrefix(base, "error.") && head.V != "":
+			v = &ErrorFrame{}
+		case strings.HasPrefix(base, "error."):
+			v = &struct {
+				Error struct {
+					Code    string          `json:"code"`
+					Message string          `json:"message"`
+					Details json.RawMessage `json:"details,omitempty"`
+				} `json:"error"`
+			}{}
+		case strings.HasPrefix(base, "event."):
+			v = &Event{}
+		case base == "cancel.json":
+			v = &Cancel{}
+		case strings.HasPrefix(base, "bridge-call."):
+			v = &BridgeCall{}
+		case base == "bridge-confirm.json":
+			v = &ConfirmCall{}
+		case base == "bridge-confirm-denied.json":
+			v = &ConfirmDenied{}
+		case base == "dataset-index.v1.json" || strings.HasSuffix(p, "_dataset.json"):
+			v = &DatasetIndex{}
+		}
+		if err := json.Unmarshal(raw, v); err != nil {
+			t.Errorf("%s: %v", p, err)
+			return nil
+		}
+		var encoded bytes.Buffer
+		enc := json.NewEncoder(&encoded)
+		enc.SetEscapeHTML(false)
+		if err := enc.Encode(v); err != nil {
+			t.Errorf("%s: %v", p, err)
+			return nil
+		}
+		var want, got any
+		if err := json.Unmarshal(raw, &want); err != nil {
+			t.Errorf("%s: %v", p, err)
+			return nil
+		}
+		if err := json.Unmarshal(encoded.Bytes(), &got); err != nil {
+			t.Errorf("%s: %v", p, err)
+			return nil
+		}
+		if !reflect.DeepEqual(want, got) {
+			t.Errorf("%s: round trip differs\n want %s\n  got %s", p, raw, encoded.String())
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
