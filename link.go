@@ -271,7 +271,7 @@ func (h *Host) Link(ctx context.Context, id string, n int, viewer string, ttl ti
 func linkURL(token string, v Version) string {
 	u := "/a/" + token + "/"
 	// The shell page of a React page and the viewer of a doc or a canvas are at the root.
-	if _, isViewer := viewers[v.Kind]; strings.Contains(v.Entry, "/") && !isViewer {
+	if _, isViewer := viewers[v.Kind]; strings.Contains(v.Entry, "/") && !isViewer && !isPage(v) {
 		segs := strings.Split(v.Entry, "/")
 		for i, seg := range segs {
 			segs[i] = url.PathEscape(seg)
@@ -371,10 +371,8 @@ func (h *Host) openViewer(ctx context.Context, v Version, p string) (rc io.ReadC
 		if body, err = h.docViewer(ctx, v, body); err != nil {
 			return nil, File{}, true, err
 		}
-	} else {
-		body = boardPage(body, major)
 	}
-	f = File{Path: p, MIME: "text/html; charset=utf-8"}
+	f = File{Path: vp.page, MIME: "text/html; charset=utf-8"}
 	f.Frames, f.Popups = vp.frames, vp.popups
 	sum := sha256.Sum256(body)
 	f.SHA256, f.SizeBytes = hex.EncodeToString(sum[:]), int64(len(body))
@@ -424,14 +422,14 @@ const maxBoardPage = 4 << 20
 // openBoard serves an HTML file of a canvas with the board script of
 // trebi-elements. It reports ok false for another kind, another file type,
 // or a larger file.
-func (h *Host) openBoard(ctx context.Context, v Version, p string) (rc io.ReadCloser, f File, ok bool, err error) {
+func (h *Host) openBoard(ctx context.Context, v Version, p string) (io.ReadCloser, File, bool, error) {
 	if p == "" {
 		return nil, File{}, false, nil
 	}
 	if v.Kind != KindCanvas {
 		return nil, File{}, false, nil
 	}
-	rc, f, err = h.store.OpenFile(ctx, v.ArtifactID, v.N, p)
+	rc, f, err := h.store.OpenFile(ctx, v.ArtifactID, v.N, p)
 	if err != nil {
 		return nil, File{}, false, err
 	}

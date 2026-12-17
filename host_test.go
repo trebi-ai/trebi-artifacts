@@ -501,3 +501,66 @@ func cspDirective(csp, name string) string {
 	}
 	return ""
 }
+
+// A React page with its entry in a folder links to its shell at the root. The link must not name
+// the JSX file, or the shell never loads.
+func TestLinkReactPageStaysAtRoot(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"trebi.json": `{"type":"app","entry":"src/App.jsx"}`, "src/App.jsx": sample}
+	h, store := bundleHost(t, files, artifacts.HostOptions{})
+	if err := store.SaveBuild(context.Background(), "art_1", 1, artifacts.Build{JS: []byte("export default 1;"), CSS: []byte("body{}")}); err != nil {
+		t.Fatal(err)
+	}
+	l, err := h.Link(context.Background(), "art_1", 0, "ui", time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := strings.Split(strings.TrimPrefix(l.URL, "/a/"), "/")[0]
+	if l.URL != "/a/"+token+"/" || l.Entry != "src/App.jsx" {
+		t.Fatalf("a React page links to %q, want /a/%s/", l.URL, token)
+	}
+	w := get(h, l.URL, nil)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "__build/app.js") {
+		t.Fatalf("shell: status %d, body %s", w.Code, w.Body)
+	}
+}
+
+// The root page of a canvas is the viewer of the elements. The board script goes on a board page
+// only.
+func TestCanvasViewerPageHasNoBoardScript(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{
+		"trebi.json":  `{"type":"canvas"}`,
+		"canvas.json": `{"boards":{"b.html":{"x":0,"y":0,"w":100,"h":100}},"order":["b.html"]}`,
+		"b.html":      "<html><head><title>b</title></head><body>board</body></html>",
+	}
+	h, _ := bundleHost(t, files, artifacts.HostOptions{})
+	token := linkToken(t, h)
+	w := get(h, "/a/"+token+"/", nil)
+	body := w.Body.String()
+	if w.Code != 200 || strings.Contains(body, "board.js") || !strings.Contains(body, "canvas.js") {
+		t.Fatalf("viewer: status %d, body %s", w.Code, body)
+	}
+	w = get(h, "/a/"+token+"/b.html", nil)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "board.js") {
+		t.Fatalf("board: status %d, body %s", w.Code, w.Body)
+	}
+}
+
+// A file of a canvas that is not a board page is a plain file. The board step must not panic
+// on it.
+func TestOpenBoardNonHTMLDoesNotPanic(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{
+		"trebi.json":  `{"type":"canvas"}`,
+		"canvas.json": `{"boards":{"b.html":{"x":0,"y":0,"w":100,"h":100}},"order":["b.html"]}`,
+		"b.html":      "<html><body>board</body></html>",
+		"notes.txt":   "notes",
+	}
+	h, _ := bundleHost(t, files, artifacts.HostOptions{})
+	token := linkToken(t, h)
+	w := get(h, "/a/"+token+"/notes.txt", nil)
+	if w.Code != 200 || w.Body.String() != "notes" {
+		t.Fatalf("plain file of a canvas: status %d, body %q", w.Code, w.Body)
+	}
+}
