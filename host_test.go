@@ -263,7 +263,7 @@ func TestBridgeRouter(t *testing.T) {
 	if !errors.Is(err, artifacts.ErrUnavailable) {
 		t.Fatalf("no handler: %v", err)
 	}
-	// ConfirmRequired gives 409 through Handler().
+	// ConfirmRequiredError gives 409 through Handler().
 	hc, _ := bundleHost(t, map[string]string{
 		"trebi.json": `{"type":"doc","capabilities":{"downloads":{}}}`,
 		"doc.md":     "# T\n",
@@ -339,5 +339,5 @@ func (downloadsHandler) Handle(context.Context, artifacts.Page, artifacts.Reques
 type confirmHandler struct{}
 
 func (confirmHandler) Handle(context.Context, artifacts.Page, artifacts.Request) (any, error) {
-	return nil, &artifacts.ConfirmRequired{Confirm: artifacts.Confirm{ConfirmID: "cf_1", Connection: "c", Operation: "o"}}
+	return nil, &artifacts.ConfirmRequiredError{Confirm: artifacts.Confirm{ConfirmID: "cf_1", Connection: "c", Operation: "o"}}
 }

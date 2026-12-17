@@ -39,14 +39,6 @@ type Comments interface {
 	Add(ctx context.Context, id string, n int, args CommentsAddArgs) (Comment, error)
 }
 
-// ConfirmRequired is a call that waits for the person. The host shows
-// Confirm in its dialog and answers the confirm route.
-type ConfirmRequired struct{ Confirm Confirm }
-
-func (e *ConfirmRequired) Error() string {
-	return fmt.Sprintf("operation %s.%s needs the confirmation of the user", e.Confirm.Connection, e.Confirm.Operation)
-}
-
 // Bridge answers the calls that the host shell makes for the page of an
 // artifact.
 type Bridge struct {
@@ -307,7 +299,7 @@ func decodeJSONBody(r *http.Request, v any) error {
 func writeBridgeError(w http.ResponseWriter, err error) {
 	var rate *RateLimitError
 	var undeclared *NotDeclaredError
-	var confirm *ConfirmRequired
+	var confirm *ConfirmRequiredError
 	var bridge *BridgeError
 	switch {
 	case errors.As(err, &bridge):
