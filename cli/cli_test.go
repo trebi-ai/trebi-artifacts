@@ -160,7 +160,100 @@ func TestCommandsMount(t *testing.T) {
 	for _, c := range cmds {
 		names = append(names, c.Name)
 	}
-	if strings.Join(names, ",") != "check,build,serve" {
+	if strings.Join(names, ",") != "check,build,export,render,serve" {
 		t.Fatalf("commands %v", names)
 	}
+}
+func TestCommandExport(t *testing.T) {
+	dir := write(t, map[string]string{"doc.md": "# Plan\n"})
+	t.Run("md", func(t *testing.T) {
+		out := filepath.Join(t.TempDir(), "plan.md")
+		code, stdout, errOut := run(t, Options{}, "export", dir, "--format", "md", "-o", out)
+		if code != 0 || errOut != "" || !strings.Contains(stdout, "wrote "+out) {
+			t.Fatalf("code %d out %q err %q", code, stdout, errOut)
+		}
+		if b, err := os.ReadFile(out); err != nil || string(b) != "# Plan\n" {
+			t.Fatalf("file %q %v", b, err)
+		}
+	})
+	t.Run("html", func(t *testing.T) {
+		out := filepath.Join(t.TempDir(), "plan.html")
+		code, _, errOut := run(t, Options{}, "export", dir, "--format", "html", "-o", out)
+		if code != 0 || errOut != "" {
+			t.Fatalf("code %d err %q", code, errOut)
+		}
+		if b, err := os.ReadFile(out); err != nil || !bytes.HasPrefix(b, []byte("<!doctype html>")) {
+			t.Fatalf("file %q %v", b, err)
+		}
+	})
+	t.Run("docx", func(t *testing.T) {
+		out := filepath.Join(t.TempDir(), "plan.docx")
+		code, _, errOut := run(t, Options{}, "export", dir, "--format", "docx", "-o", out)
+		if code != 0 || errOut != "" {
+			t.Fatalf("code %d err %q", code, errOut)
+		}
+		if b, err := os.ReadFile(out); err != nil || !bytes.HasPrefix(b, []byte("PK")) {
+			t.Fatalf("file %q %v", b, err)
+		}
+	})
+	t.Run("pdf", func(t *testing.T) {
+		bin := t.TempDir()
+		script := "#!/bin/sh\nfor a in \"$@\"; do case \"$a\" in --print-to-pdf=*) out=\"${a#--print-to-pdf=}\";; esac; done\nprintf '%%PDF-1.4 fake\\n' >\"$out\"\n"
+		if err := os.WriteFile(filepath.Join(bin, "google-chrome"), []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("PATH", bin)
+		out := filepath.Join(t.TempDir(), "plan.pdf")
+		code, _, errOut := run(t, Options{}, "export", dir, "--format", "pdf", "-o", out)
+		if code != 0 || errOut != "" {
+			t.Fatalf("code %d err %q", code, errOut)
+		}
+		if b, err := os.ReadFile(out); err != nil || !bytes.HasPrefix(b, []byte("%PDF")) {
+			t.Fatalf("file %q %v", b, err)
+		}
+	})
+	t.Run("unknown format", func(t *testing.T) {
+		code, _, errOut := run(t, Options{}, "export", dir, "--format", "rtf", "-o", "plan.rtf")
+		if code != 1 || !strings.Contains(errOut, "unknown format") {
+			t.Fatalf("code %d err %q", code, errOut)
+		}
+	})
+}
+
+func TestCommandRender(t *testing.T) {
+	dir := write(t, map[string]string{
+		"trebi.json":     `{"type":"doc","entry":"report.md","report":{"subject":"Cars in {{.city}}"}}`,
+		"report.md":      "# Cars\n",
+		"report.md.tmpl": "# Cars in {{.city}}\n",
+		"schema.json":    `{"type":"object","properties":{"city":{"type":"string"}}}`,
+	})
+	t.Run("data", func(t *testing.T) {
+		data := filepath.Join(t.TempDir(), "cars.json")
+		if err := os.WriteFile(data, []byte(`{"city":"Sé"}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		code, out, errOut := run(t, Options{}, "render", dir, "--data", data)
+		if code != 0 || errOut != "" {
+			t.Fatalf("code %d out %q err %q", code, out, errOut)
+		}
+		if !strings.Contains(out, "subject: Cars in Sé\n") || !strings.Contains(out, "# Cars in Sé") {
+			t.Fatalf("out %q", out)
+		}
+	})
+	t.Run("no data", func(t *testing.T) {
+		code, out, errOut := run(t, Options{}, "render", dir)
+		if code != 0 || errOut != "" || out != "This report has no data yet.\n" {
+			t.Fatalf("code %d out %q err %q", code, out, errOut)
+		}
+	})
+	t.Run("out file", func(t *testing.T) {
+		file := filepath.Join(t.TempDir(), "cars.md")
+		code, out, errOut := run(t, Options{}, "render", dir, "-o", file)
+		if code != 0 || errOut != "" || !strings.Contains(out, "wrote "+file) {
+			t.Fatalf("code %d out %q err %q", code, out, errOut)
+		}
+		if b, err := os.ReadFile(file); err != nil || string(b) != "This report has no data yet.\n" {
+			t.Fatalf("file %q %v", b, err)
+		}
+	})
 }

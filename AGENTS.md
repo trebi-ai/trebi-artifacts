@@ -9,7 +9,7 @@ Instructions for humans and coding agents who work in `trebi-artifacts`.
 - The Go module at the root. `protocol.go` holds the wire types of `trebi-artifact/1`, `contract/` holds the fixtures and `CONTRACT.md`, and `elements/elements.go` embeds the committed packs. The module also holds the page host core: the bundle rules, `Check`, the viewers, the content links, the bridge routes, the report, the export, and `NewHost`.
 - The page library in `elements/`. The runtime `trebi.js` sets `window.trebi` and speaks the bridge with the host of the page. The web components (`t-*` elements) in `index.js` read datasets, call connectors, and draw charts. `elements/` also holds the public host page (`host.html` with its module `host.js`), the React pack `react@1`, the SSR pack `ssr@1`, and the canvas and doc viewers.
 - The committed packs in `elements/packs/`. They are the output of `elements/scripts/pack.mjs`.
-- The stateless CLI in `cli/` and `cmd/trebi-artifacts/`: `check <dir>`, `build <dir> --portable -o <out>`, and `serve <dir>`. It reads a folder and writes a folder. It has no store, no accounts, and no connectors. trebi mounts the commands under `trebi artifact`.
+- The stateless CLI in `cli/` and `cmd/trebi-artifacts/`: `check <dir>`, `build <dir> --portable -o <out>`, `export <dir>`, `render <dir>`, and `serve <dir>`. It reads a folder and writes a folder. It has no store, no accounts, and no connectors. trebi mounts the commands under `trebi artifact`.
 
 A page runs in a sandboxed frame with an opaque origin. The page never reaches `/v1`. It posts frames to the host, and the host calls the daemon.
 
@@ -37,7 +37,7 @@ This repository may name Trebi. `trebi` owns the contract. This repository follo
 | `report.go`, `reportlib.md.tmpl`, `export.go`, `docx.go`, `sanitize.go` | `ReportTemplate` loads, checks, fills, and renders a report. `Export` gives HTML, Markdown, or DOCX. `sanitize.go` holds the HTML policy of a doc. |
 | `dirstore/` | A `Store` of a folder. `New(root)` reads and writes `<root>/<id>/<n>/`. `NewBundle(dir, id)` is a read-only store of one folder. |
 | `portable.go` | `BuildPortable` makes a copy of a bundle that opens from a folder with no host: a plain page copies its files, a doc and a report become one `index.html`, and a canvas, a React page, or a page that needs the host give an error. |
-| `cli/` | The commands of the CLI: `check`, `build`, and `serve`. `Command(Options)` is the root for the binary, and `Commands(Options)` are the subcommands that trebi mounts. |
+| `cli/` | The commands of the CLI: `check`, `build`, `export`, `render`, and `serve`. `Command(Options)` is the root for the binary, and `Commands(Options)` are the subcommands that trebi mounts. |
 | `cmd/trebi-artifacts/` | The binary `trebi-artifacts`. |
 | `elements/` | The JS package: `package.json`, the configs, `src/`, `scripts/`, `test/`, `examples/`, `kits/`, `schema/`, and `packs/`. |
 | `elements/src/runtime/` | The bridge (`bridge.ts`), the frame types and the codec (`protocol.ts`), the capabilities (`capabilities.ts`), the theme (`theme.ts`), and the entry `trebi.ts`. |
@@ -150,6 +150,8 @@ pnpm check:packs      # the committed packs equal a fresh build
 go test ./...        # the Go module at the root; run it from the repo root
 go run ./cmd/trebi-artifacts check <dir> [--json]
 go run ./cmd/trebi-artifacts build <dir> --portable -o <out> [--data f.json] [--json]
+go run ./cmd/trebi-artifacts export <dir> --format html|docx|md|pdf -o <file>
+go run ./cmd/trebi-artifacts render <dir> [--data f.json] [-o <file>]
 go run ./cmd/trebi-artifacts serve <dir> [--addr 127.0.0.1:0] [--open]
 ```
 

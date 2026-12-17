@@ -9,7 +9,7 @@ Instructions for humans and coding agents who work in `trebi-artifacts`.
 - The Go module at the root. `protocol.go` holds the wire types of `trebi-artifact/1`; `contract/` holds the fixtures and `CONTRACT.md`; `elements/elements.go` embeds the committed packs and serves them at `/_t/<lib>@<major>/`. The module also holds the page host core: the bundle rules, `Check`, the viewers, the content links, the bridge routes, the report, the export, and `NewHost`.
 - The page library in `elements/`: the runtime `trebi.js`, the `t-*` web components, the public host page (`host.html` with its module `host.js`), the React pack `react@1`, the SSR pack `ssr@1`, the canvas and doc viewers.
 - The committed packs in `elements/packs/`: the output of `elements/scripts/pack.mjs` for `elements@1`, `react@1`, and `ssr@1`.
-- The stateless CLI in `cli/` and `cmd/trebi-artifacts/`: `check`, `build --portable`, and `serve`. trebi mounts the commands under `trebi artifact`.
+- The stateless CLI in `cli/` and `cmd/trebi-artifacts/`: `check`, `build --portable`, `export`, `render`, and `serve`. trebi mounts the commands under `trebi artifact`.
 
 The module may name Trebi. `trebi` owns the product. A host imports the module as `core` and the library as `elements`.
 
@@ -34,7 +34,7 @@ A host shows a page through the public host page at `/h/<cap>/`. The host page i
 | `report.go`, `reportlib.md.tmpl`, `export.go`, `docx.go`, `sanitize.go` | `ReportTemplate` loads, checks, fills, and renders a report. `Export` gives HTML, Markdown, or DOCX. `sanitize.go` holds the HTML policy of a doc. |
 | `dirstore/` | A `Store` of a folder. `New(root)` reads and writes `<root>/<id>/<n>/`. `NewBundle(dir, id)` is a read-only store of one folder. |
 | `portable.go` | `BuildPortable` makes a copy of a bundle that opens from a folder with no host. |
-| `cli/`, `cmd/trebi-artifacts/` | The stateless CLI: `check <dir>`, `build <dir> --portable -o <out>`, and `serve <dir>`. `cli.Command(Options)` is the root for the binary; `cli.Commands(Options)` are the subcommands for trebi. |
+| `cli/`, `cmd/trebi-artifacts/` | The stateless CLI: `check <dir>`, `build <dir> --portable -o <out>`, `export <dir>`, `render <dir>`, and `serve <dir>`. `cli.Command(Options)` is the root for the binary; `cli.Commands(Options)` are the subcommands for trebi. |
 | `elements/` | The JS package and its build. `package.json`, the configs, `src/`, `scripts/`, `test/`, `examples/`, `kits/`, and `schema/`. |
 | `elements/packs/` | The committed packs. Do not edit them by hand. |
 | `elements/scripts/pack.mjs` | Writes the packs and the release tarball. |

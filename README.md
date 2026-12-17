@@ -5,7 +5,7 @@ The page-host core of [Trebi](https://github.com/trebi-ai/trebi) artifacts, as a
 - `protocol.go` holds the wire types of `trebi-artifact/1`.
 - `contract/` holds the fixtures and `CONTRACT.md` of the bridge.
 - The Go files at the root hold the page host core: `Check` validates a bundle, `NewHost` serves its pages through sandboxed content links and the bridge routes, and `dirstore` keeps the versions in a folder.
-- The CLI `trebi-artifacts` in `cli/` and `cmd/trebi-artifacts/`: `check <dir>`, `build <dir> --portable -o <out>`, and `serve <dir>`.
+- The CLI `trebi-artifacts` in `cli/` and `cmd/trebi-artifacts/`: `check <dir>`, `build <dir> --portable -o <out>`, `export <dir>`, `render <dir>`, and `serve <dir>`.
 - `elements/` holds the page library: the runtime `trebi.js`, the `t-*` web components, the public host page (`host.html` with its module `host.js`), the React pack, the canvas and doc viewers, and the committed packs `elements@1`, `react@1`, and `ssr@1`.
 
 A page loads the runtime from the host that serves it:
@@ -59,10 +59,14 @@ http.Handle("/", host.Handler()) // /a/, /h/, /_t/, and /bridge
 go run ./cmd/trebi-artifacts check ./my-page            # the tier, the kind, the entry
 go run ./cmd/trebi-artifacts check ./my-page --json
 go run ./cmd/trebi-artifacts build ./my-page --portable -o ./out
+go run ./cmd/trebi-artifacts export ./my-doc --format docx -o plan.docx
+go run ./cmd/trebi-artifacts render ./my-report --data cars.json
 go run ./cmd/trebi-artifacts serve ./my-page [--addr 127.0.0.1:0] [--open]
 ```
 
 `check` runs `core.Check`. Tier A is a plain page, Tier B needs a static copy, and Tier C needs a host. `build --portable` copies a plain page, or writes one `index.html` of a doc or a report. A bundle that needs a host gives an error.
+
+`export` writes the doc of a folder as a file: `--format md|html|docx|pdf` with `-o <file>`. A report is filled with its data file first. `pdf` prints the HTML with headless Chrome or Chromium; a machine with no browser gets an error that names it. `render` fills the report of a folder and prints its subject and its Markdown; `--data` gives other data, and `-o <file>` writes the Markdown to a file.
 
 `serve` runs a host of one folder on a local address, with a random key and the isolation rule above, and prints its URL. It polls the folder every 500 ms and sends an event on `/_reload` when a file changes, so the host page loads the frame again. `--open` opens the browser.
 
