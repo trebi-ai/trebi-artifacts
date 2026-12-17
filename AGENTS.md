@@ -1,4 +1,4 @@
-# CLAUDE.md
+# AGENTS.md
 
 Instructions for humans and coding agents who work in `trebi-elements`.
 
@@ -137,4 +137,4 @@ The release has one manifest file for each build, `<lib>-<major>.manifest.json`.
 - `browser` runs the browser tests on macOS. The chart tests save screenshots in `test/browser/__screenshots__/`, which is not in git. The Linux runner is Ubuntu 20.04, which Playwright no longer supports.
 - `contract` compares `contract/` with the newest `trebi` release. It passes only when a `trebi` release holds the fixtures.
 
-A runner registers to one repository. See "CI runners" in the `CLAUDE.md` at the root of the workspace.
+A runner registers to one repository. See "CI runners" in the `AGENTS.md` at the root of the workspace.
