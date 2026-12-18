@@ -48,11 +48,12 @@ const (
 )
 
 // Event names. The daemon side or the host sends dataset.changed,
-// access.changed, theme, params, comments.changed, snapshot, canvas.play, and
-// canvas.stop to the page. The page sends page.ready, page.error, canvas.open,
-// canvas.close, comment.focus, and snapshot.result to the host. A board page
-// (board.js) sends canvas.close, canvas.link, and canvas.step to the canvas
-// viewer that shows it in Play.
+// access.changed, theme, params, comments.changed, snapshot, canvas.play,
+// canvas.stop, files.changed, and scroll.restore to the page. The page sends
+// page.ready, page.error, canvas.open, canvas.close, comment.focus,
+// snapshot.result, and page.scroll to the host. A board page (board.js) sends
+// canvas.close, canvas.link, and canvas.step to the canvas viewer that shows
+// it in Play.
 const (
 	EventDatasetChanged = "dataset.changed"
 	EventAccessChanged  = "access.changed"
@@ -71,6 +72,12 @@ const (
 	EventCommentsChanged = "comments.changed"
 	EventSnapshot        = "snapshot"
 	EventSnapshotResult  = "snapshot.result"
+	// EventFilesChanged goes from the host page to the frame: the paths that changed.
+	EventFilesChanged = "files.changed"
+	// EventPageScroll goes from the frame to the host page: its scroll position.
+	EventPageScroll = "page.scroll"
+	// EventScrollRestore goes from the host page to a new frame: the scroll to restore.
+	EventScrollRestore = "scroll.restore"
 )
 
 // Error codes of a bridge error frame. A code is also the code of the /v1
@@ -243,6 +250,17 @@ type (
 		Images  map[string]BlockImage `json:"images"`
 	}
 )
+
+// FilesChanged is the data of files.changed: the paths that changed in the folder.
+type FilesChanged struct {
+	Paths []string `json:"paths"`
+}
+
+// Scroll is the data of page.scroll and scroll.restore.
+type Scroll struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
 
 // BridgeCall is the body of POST /v1/artifacts/{id}/bridge. It holds Hello or
 // Request.

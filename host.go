@@ -171,7 +171,7 @@ func (h *Host) serveH(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", ErrNotFound.Error())
 		return
 	}
-	if err := h.ServeHost(w, r, token, HostPageOptions{Bridge: "/bridge"}); err != nil {
+	if err := h.ServeHost(w, r, token, HostPageOptions{Bridge: "/bridge", Reload: h.opts.Reload}); err != nil {
 		writeHostError(w, err)
 	}
 }

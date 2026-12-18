@@ -25,11 +25,12 @@ import {
 	wheelAction,
 	zoomAt,
 } from "./camera";
+import { diffBoards } from "./diff";
 
 /** The part of the runtime that the viewer uses. The host steers Play. */
 export interface CanvasHost {
 	emit<N extends "canvas.open" | "canvas.close">(name: N, data: PageEventData[N]): void;
-	on<N extends "canvas.play" | "canvas.stop">(
+	on<N extends "canvas.play" | "canvas.stop" | "files.changed">(
 		name: N,
 		fn: (data: HostEventData[N]) => void,
 	): () => void;
@@ -74,6 +75,8 @@ const STYLE = `
 .lb { position: absolute; left: 0; bottom: 100%; max-width: 100%; margin-bottom: calc(${LABEL_GAP}px * var(--inv)); font-size: calc(${LABEL_PX}px * var(--inv)); line-height: ${LABEL_LINE}; color: var(--t-muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .cd { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 8%; box-sizing: border-box; text-align: center; color: var(--t-muted-foreground); font-size: calc(14px * var(--inv)); overflow: hidden; }
 .bd iframe { position: absolute; left: 0; top: 0; border: 0; background: #fff; pointer-events: none; border-radius: inherit; }
+.bd.pd { border-style: dashed; }
+.bd.pd .cd { color: var(--t-muted-foreground); }
 iframe.ld { opacity: 0; }
 .bd.ld .cd { flex-direction: column; gap: calc(10px * var(--inv)); }
 :host([data-state="loading"]) .st::before, .bd.ld .cd::after, .ps.ld::after { content: ""; box-sizing: border-box; width: calc(20px * var(--inv, 1)); height: calc(20px * var(--inv, 1)); border: calc(2px * var(--inv, 1)) solid var(--t-border-strong); border-top-color: var(--t-primary); border-radius: 50%; animation: spin 0.8s linear infinite; }
@@ -118,7 +121,12 @@ interface BoardView {
 	el: HTMLElement;
 	/** The Play button over the label. */
 	play: HTMLElement;
+	label: HTMLElement;
+	/** The card that shows the title, or the placeholder text. */
+	card: HTMLElement;
 	frame: HTMLIFrameElement | null;
+	/** True when the file of the board answers 404: the card says "Not drawn yet". */
+	placeholder: boolean;
 }
 
 /** The board in Play and its frame. A link to another file of the bundle shows in the same stage. */
@@ -303,7 +311,6 @@ export class CanvasViewer {
 	/** Shows a canvas. The camera fits all boards. */
 	show(canvas: CanvasDoc): void {
 		this.#doc = { ...canvas, boards: canvas.boards ?? {} };
-		const doc = this.#host.ownerDocument;
 		this.#clearFrameTimer();
 		this.#boards.clear();
 		this.#labels.clear();
@@ -313,38 +320,12 @@ export class CanvasViewer {
 		this.#firstFrames = null;
 		this.#framesDone = false;
 		this.#endPlay();
-		const nodes: HTMLElement[] = [];
-		for (const n of Object.values(this.#doc.notes ?? {})) {
-			if (!Number.isFinite(n.x) || !Number.isFinite(n.y) || typeof n.text !== "string") continue;
-			const note = el(doc, "div", n.kind === "title1" ? "nt t1" : "nt");
-			note.textContent = n.text;
-			place(note, n.x, n.y);
-			if (n.maxW && n.maxW > 0) note.style.maxWidth = `${n.maxW}px`;
-			if (n.kind === "title1") note.setAttribute("role", "heading");
-			nodes.push(note);
-			this.#noteViews.push({ el: note, spec: n });
-		}
+		const nodes = this.#noteNodes(this.#doc);
 		for (const path of boardOrder(this.#doc)) {
-			const spec = this.#doc.boards[path] as BoardSpec;
-			const title = spec.title || path;
-			const board = el(doc, "div", "bd");
-			board.dataset.board = path;
-			board.tabIndex = 0;
-			board.setAttribute("role", "button");
-			board.setAttribute("aria-label", title);
-			place(board, spec.x, spec.y, spec.w, spec.h);
-			const label = el(doc, "span", "lb");
-			label.textContent = title;
-			const card = el(doc, "div", "cd");
-			card.textContent = title;
-			board.append(label, card, el(doc, "div", "sh"));
-			// A sibling, not a child: no button inside role=button. Tab keeps one stop for each board.
-			const play = button(doc, "▶ Play", `Play from ${title}`, () => this.play(path), "pp");
-			play.tabIndex = -1;
-			place(play, spec.x + spec.w, spec.y);
-			nodes.push(board, play);
-			this.#labels.set(path, label);
-			this.#boards.set(path, { path, spec, el: board, play, frame: null });
+			const made = this.#makeBoard(path);
+			nodes.push(made.el, made.play);
+			this.#labels.set(path, made.label);
+			this.#boards.set(path, made);
 		}
 		this.#surface.replaceChildren(...nodes);
 		if (this.#boards.size === 0) {
@@ -354,6 +335,182 @@ export class CanvasViewer {
 		this.#setState("ready");
 		this.#measure();
 		this.fit();
+		for (const path of this.#boards.keys()) void this.#probe(path);
+	}
+
+	/** Makes the note nodes of a doc. */
+	#noteNodes(doc: CanvasDoc): HTMLElement[] {
+		const host = this.#host.ownerDocument;
+		const nodes: HTMLElement[] = [];
+		for (const n of Object.values(doc.notes ?? {})) {
+			if (!Number.isFinite(n.x) || !Number.isFinite(n.y) || typeof n.text !== "string") continue;
+			const note = el(host, "div", n.kind === "title1" ? "nt t1" : "nt");
+			note.textContent = n.text;
+			place(note, n.x, n.y);
+			if (n.maxW && n.maxW > 0) note.style.maxWidth = `${n.maxW}px`;
+			if (n.kind === "title1") note.setAttribute("role", "heading");
+			nodes.push(note);
+			this.#noteViews.push({ el: note, spec: n });
+		}
+		return nodes;
+	}
+
+	/** Makes the nodes of one board of the current doc. */
+	#makeBoard(path: string): BoardView {
+		const doc = this.#host.ownerDocument;
+		const spec = this.#doc.boards[path] as BoardSpec;
+		const title = spec.title || path;
+		const board = el(doc, "div", "bd");
+		board.dataset.board = path;
+		board.tabIndex = 0;
+		board.setAttribute("role", "button");
+		board.setAttribute("aria-label", title);
+		place(board, spec.x, spec.y, spec.w, spec.h);
+		const label = el(doc, "span", "lb");
+		label.textContent = title;
+		const card = el(doc, "div", "cd");
+		card.textContent = title;
+		board.append(label, card, el(doc, "div", "sh"));
+		// A sibling, not a child: no button inside role=button. Tab keeps one stop for each board.
+		const play = button(doc, "▶ Play", `Play from ${title}`, () => this.play(path), "pp");
+		play.tabIndex = -1;
+		place(play, spec.x + spec.w, spec.y);
+		return { path, spec, el: board, play, label, card, frame: null, placeholder: false };
+	}
+
+	/**
+	 * Applies a change of the files of the canvas: new boards show in place, a changed board
+	 * gets a new frame, and the camera stays. An error or an empty canvas loads again.
+	 */
+	async apply(paths: string[]): Promise<void> {
+		if (this.state === "error" || this.state === "empty") {
+			await this.load();
+			return;
+		}
+		if (paths.includes("canvas.json")) {
+			try {
+				const res = await fetch(new URL("canvas.json", this.#base));
+				if (res.ok) {
+					const body = (await res.json()) as CanvasDoc;
+					if (body !== null && typeof body === "object" && !Array.isArray(body)) this.#merge(body);
+				}
+			} catch {
+				// A half-written file keeps the last good doc. The next change tries again.
+			}
+		}
+		for (const path of paths) {
+			const b = this.#boards.get(path);
+			if (!b) continue;
+			if (this.#play?.path === path) {
+				this.#showInStage(b, this.boardURL(path).href);
+				continue;
+			}
+			if (b.placeholder) {
+				const ok = await this.#probe(path);
+				if (ok) this.#syncFrames();
+				continue;
+			}
+			this.#remount(b);
+		}
+	}
+
+	/** Merges a new doc into the view: the notes and the boards change in place, the camera stays. */
+	#merge(next: CanvasDoc): void {
+		const hadBoards = this.#boards.size > 0;
+		const diff = diffBoards(this.#doc, next);
+		for (const path of diff.removed) {
+			const b = this.#boards.get(path);
+			if (!b) continue;
+			b.frame?.remove();
+			b.el.remove();
+			b.play.remove();
+			this.#boards.delete(path);
+			this.#labels.delete(path);
+		}
+		for (const n of this.#noteViews) n.el.remove();
+		this.#noteViews = [];
+		this.#doc = { ...next, boards: next.boards ?? {} };
+		this.#surface.prepend(...this.#noteNodes(this.#doc));
+		for (const path of boardOrder(this.#doc)) {
+			const spec = this.#doc.boards[path] as BoardSpec;
+			let b = this.#boards.get(path);
+			if (!b) {
+				b = this.#makeBoard(path);
+				this.#boards.set(path, b);
+				this.#labels.set(path, b.label);
+				this.#surface.append(b.el, b.play);
+				void this.#probe(path);
+				continue;
+			}
+			b.spec = spec;
+			const title = spec.title || path;
+			place(b.el, spec.x, spec.y, spec.w, spec.h);
+			place(b.play, spec.x + spec.w, spec.y);
+			b.el.setAttribute("aria-label", title);
+			b.play.setAttribute("aria-label", `Play from ${title}`);
+			b.label.textContent = title;
+			if (!b.placeholder) b.card.textContent = title;
+			if (this.#play?.path === path) {
+				this.#playTitle.textContent = title;
+				this.#placePlay();
+			}
+		}
+		this.#notesStale = true;
+		if (this.#view.w > 0 && this.#boards.size > 0) this.#readNotes();
+		if (!hadBoards && this.#boards.size > 0) {
+			this.#setState("ready");
+			this.#measure();
+			this.fit();
+			return;
+		}
+		this.#setState(this.#boards.size === 0 ? "empty" : "ready");
+		this.#scheduleFrames();
+	}
+
+	/** Probes the file of a board. A 404 gives the placeholder class and the card text. */
+	async #probe(path: string): Promise<boolean> {
+		const b = this.#boards.get(path);
+		if (!b) return false;
+		let ok = false;
+		try {
+			const res = await fetch(this.boardURL(path), { method: "HEAD" });
+			ok = res.ok;
+		} catch {
+			ok = false;
+		}
+		const was = b.placeholder;
+		b.placeholder = !ok;
+		b.el.classList.toggle("pd", !ok);
+		if (!ok) {
+			b.frame?.remove();
+			b.frame = null;
+			b.el.classList.remove("ld");
+			b.card.textContent = "Not drawn yet";
+		} else {
+			b.card.textContent = b.spec.title || b.path;
+		}
+		if (was !== b.placeholder) this.#syncFrames();
+		return ok;
+	}
+
+	/** Makes a new frame for a board that changed. */
+	#remount(b: BoardView): void {
+		if (b.placeholder || !b.frame) return;
+		const f = this.#frame(b.spec, this.boardURL(b.path).href);
+		f.tabIndex = -1;
+		f.classList.add("ld");
+		b.el.classList.add("ld");
+		f.addEventListener(
+			"load",
+			() => {
+				f.classList.remove("ld");
+				if (b.frame === f) b.el.classList.remove("ld");
+			},
+			{ once: true },
+		);
+		b.frame.remove();
+		b.el.insertBefore(f, b.el.lastChild);
+		b.frame = f;
 	}
 
 	/** Shows all boards. */
@@ -660,7 +817,7 @@ export class CanvasViewer {
 		);
 		const added = new Set<HTMLIFrameElement>();
 		for (const b of this.#boards.values()) {
-			if (live.has(b.path) && !b.frame) {
+			if (live.has(b.path) && !b.frame && !b.placeholder) {
 				const f = this.#frame(b.spec, this.boardURL(b.path).href);
 				f.tabIndex = -1;
 				f.classList.add("ld");
@@ -850,6 +1007,7 @@ if (typeof document !== "undefined" && document.documentElement.hasAttribute("da
 	const root = document.getElementById("canvas");
 	if (root) {
 		const viewer = new CanvasViewer(root, { host: window.trebi ?? null });
+		window.trebi?.on("files.changed", (d) => void viewer.apply(d.paths));
 		void viewer.load().then(async () => {
 			if (viewer.title) document.title = viewer.title;
 			await viewer.framesLoaded();

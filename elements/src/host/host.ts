@@ -102,9 +102,25 @@ function pageSrc(): string {
 	const u = new URL(cfg.page, location.href);
 	const dark = matchMedia("(prefers-color-scheme: dark)").matches;
 	u.searchParams.set("theme", dark ? "dark" : "light");
+	if (cfg.reload) u.searchParams.set("live", "1");
 	const hash = plainHash(location.hash);
 	if (hash !== undefined) u.hash = hash;
 	return u.href;
+}
+
+/** The last scroll position that the page sent. A new frame gets it after its load. */
+let lastScroll: { x: number; y: number } | null = null;
+
+/** Reads the paths of an SSE data line of the change stream. */
+function changedPaths(data: string): string[] {
+	try {
+		const parsed: unknown = JSON.parse(data);
+		const paths = (parsed as { paths?: unknown } | null)?.paths;
+		if (!Array.isArray(paths)) return [];
+		return paths.filter((p): p is string => typeof p === "string");
+	} catch {
+		return [];
+	}
 }
 
 function theme(): void {
@@ -153,7 +169,10 @@ function loadSignal(signal: Signal): void {
 /** Makes a new frame, so a reload adds no entry to the history. */
 function mountFrame(): void {
 	const fresh = frame.cloneNode(false) as HTMLIFrameElement;
-	fresh.addEventListener("load", () => loadSignal("load"));
+	fresh.addEventListener("load", () => {
+		loadSignal("load");
+		if (lastScroll) post(event("scroll.restore", lastScroll));
+	});
 	fresh.src = pageSrc();
 	frame.replaceWith(fresh);
 	frame = fresh;
@@ -465,6 +484,11 @@ function onPageEvent(f: EventFrame): void {
 		case "canvas.close":
 			if (canvas && boardOfAddress() !== null) address(null, false);
 			return;
+		case "page.scroll": {
+			const d = isRecord(f.data) ? f.data : {};
+			if (typeof d.x === "number" && typeof d.y === "number") lastScroll = { x: d.x, y: d.y };
+			return;
+		}
 	}
 }
 
@@ -503,12 +527,30 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", theme);
 
 if (cfg.reload) {
 	const source = new EventSource(cfg.reload);
+	// A plain message with no event name loads the frame again, as before.
 	source.onmessage = () => {
 		readyPromise = null;
 		readyNow = false;
 		play.disabled = true;
 		mountFrame();
 	};
+	// The change stream names the files that changed.
+	source.addEventListener("files", (ev) => {
+		const paths = changedPaths(ev.data);
+		if (paths.includes("trebi.json")) {
+			// The kind of the page can change: the host page loads again in full.
+			location.reload();
+			return;
+		}
+		if (canvas) {
+			post(event("files.changed", { paths }));
+			return;
+		}
+		readyPromise = null;
+		readyNow = false;
+		play.disabled = true;
+		mountFrame();
+	});
 }
 
 mountFrame();

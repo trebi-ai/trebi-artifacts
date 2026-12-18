@@ -27,7 +27,7 @@ The page talks to its host over the bridge `trebi-artifact/1`. The frames are in
 
 ## The host page
 
-A host shows an artifact at `/h/<cap>/`. That route serves `host.html` of the pack `elements@1`, and the server puts the config of the page as JSON at the marker `<!--trebi:host-->`, as `<script type="application/json" id="trebi-host">`. The host page frames the artifact page of `page` and speaks the bridge for it: it answers `hello` with `ready` from the config or from `bridge`, forwards requests, maps 202 to `held`, shows a dialog on 409 `confirm_required` and posts `<bridge>/confirm`, saves a download locally (a 64 MiB cap, a safe name, and 3 saves a minute before it asks), keeps the board of a canvas in `?board=`, sends `theme` events, and loads the frame again on each event of `reload`. `contract/HOST.md` has the config, the marker, the routes, and the isolation rule.
+A host shows an artifact at `/h/<cap>/`. That route serves `host.html` of the pack `elements@1`, and the server puts the config of the page as JSON at the marker `<!--trebi:host-->`, as `<script type="application/json" id="trebi-host">`. The host page frames the artifact page of `page` and speaks the bridge for it: it answers `hello` with `ready` from the config or from `bridge`, forwards requests, maps 202 to `held`, shows a dialog on 409 `confirm_required` and posts `<bridge>/confirm`, saves a download locally (a 64 MiB cap, a safe name, and 3 saves a minute before it asks), keeps the board of a canvas in `?board=`, sends `theme` events, and loads the frame again on each event of `reload`. With a change stream, the host page passes the names of the changed files to a canvas: a new board shows in place and the camera stays, while a plain page loads again at the same scroll. `contract/HOST.md` has the config, the marker, the routes, and the isolation rule.
 
 The host page is the only page on the origin of the host, so it is the wall around a page. Its CSP has `default-src 'none'`; `script-src` is only `/_t/`; `connect-src` is only the bridge, its `/confirm` route, and the reload URL; `frame-src` is only `/a/<cap>/`. The page in the frame has an opaque origin and its own sandbox CSP, so it never reaches `/v1` and never gets the origin of the host.
 
@@ -68,7 +68,7 @@ go run ./cmd/trebi-artifacts serve ./my-page [--addr 127.0.0.1:0] [--open]
 
 `export` writes the doc of a folder as a file: `--format md|html|docx|pdf` with `-o <file>`. A report is filled with its data file first. `pdf` prints the HTML with headless Chrome or Chromium; a machine with no browser gets an error that names it. `render` fills the report of a folder and prints its subject and its Markdown; `--data` gives other data, and `-o <file>` writes the Markdown to a file.
 
-`serve` runs a host of one folder on a local address, with a random key and the isolation rule above, and prints its URL. It polls the folder every 500 ms and sends an event on `/_reload` when a file changes, so the host page loads the frame again. `--open` opens the browser.
+`serve` runs a host of one folder on a local address, with a random key and the isolation rule above, and prints its URL. It polls the folder every 500 ms and sends `event: files` with the names of the files that changed on `/_reload`, so the host page loads a plain page again at the same scroll and a canvas adds its new boards in place. `--open` opens the browser.
 
 ## Bars and chart images
 

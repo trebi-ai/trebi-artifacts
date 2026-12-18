@@ -1,0 +1,11 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "event",
+  "name": "files.changed",
+  "data": {
+    "paths": [
+      "canvas.json",
+      "boards/login.html"
+    ]
+  }
+}

@@ -29,7 +29,7 @@ const viewer: Plugin = {
 	},
 };
 
-// Five entries with stable names, and hashed chunks. The entries get a short max-age and
+// Seven entries with stable names, and hashed chunks. The entries get a short max-age and
 // the chunks are immutable. preload.json holds the import graph for modulepreload tags.
 export default defineConfig({
 	plugins: [schema, viewer, duckdbFiles(), preloadGraph()],
@@ -48,6 +48,7 @@ export default defineConfig({
 				canvas: "src/canvas/canvas.ts",
 				board: "src/canvas/board.ts",
 				host: "src/host/host.ts",
+				live: "src/live/live.ts",
 			},
 			formats: ["es"],
 			fileName: (_format, name) => `${name}.js`,

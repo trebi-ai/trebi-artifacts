@@ -70,6 +70,20 @@ func TestContractFixtures(t *testing.T) {
 			t.Errorf("%s: %v", p, err)
 			return nil
 		}
+		if e, ok := v.(*Event); ok {
+			switch e.Name {
+			case EventFilesChanged:
+				var d FilesChanged
+				if err := json.Unmarshal(e.Data, &d); err != nil || len(d.Paths) == 0 {
+					t.Errorf("%s: data = %v, %v", p, d, err)
+				}
+			case EventPageScroll, EventScrollRestore:
+				var d Scroll
+				if err := json.Unmarshal(e.Data, &d); err != nil {
+					t.Errorf("%s: data = %v, %v", p, d, err)
+				}
+			}
+		}
 		var encoded bytes.Buffer
 		enc := json.NewEncoder(&encoded)
 		enc.SetEscapeHTML(false)

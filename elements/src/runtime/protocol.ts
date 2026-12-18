@@ -109,6 +109,10 @@ export interface HostEventData {
 	"canvas.play": { board?: string };
 	/** The canvas viewer ends Play. */
 	"canvas.stop": undefined;
+	/** The files of the folder that changed. The host page sends it to a canvas. */
+	"files.changed": { paths: string[] };
+	/** The scroll position to restore after a reload. */
+	"scroll.restore": { x: number; y: number };
 }
 export type HostEventName = keyof HostEventData;
 
@@ -126,6 +130,8 @@ export interface PageEventData {
 	"canvas.step": { by: 1 | -1 };
 	/** A click on a comment anchor (`comment`) or on a block (`block`). */
 	"comment.focus": { comment?: string; block?: string };
+	/** The scroll position of the page. live.js sends it, at most once each 200 ms. */
+	"page.scroll": { x: number; y: number };
 	"snapshot.result": { request: string; images: Record<string, BlockImage> };
 }
 export type PageEventName = keyof PageEventData;
@@ -347,7 +353,9 @@ export function encodeCancel(id: string): CancelFrame {
 	return { v: PROTOCOL, type: "cancel", id };
 }
 
-export function encodeEvent<N extends PageEventName>(name: N, data: PageEventData[N]): EventFrame {
+export function encodeEvent<N extends PageEventName>(name: N, data: PageEventData[N]): EventFrame;
+export function encodeEvent<N extends HostEventName>(name: N, data: HostEventData[N]): EventFrame;
+export function encodeEvent(name: string, data: unknown): EventFrame {
 	return { v: PROTOCOL, type: "event", name, data };
 }
 

@@ -19,6 +19,8 @@ const budgets = {
 	"host.js": 12 * 1024,
 	// Each board page of a canvas loads it.
 	"board.js": 1024,
+	// Each page of a draft loads it: the scroll sync with the host page.
+	"live.js": 1024,
 };
 
 const STATIC_IMPORT = /(?:^|[;}\s])(?:import|export)\s*(?:[^"'();]*?\bfrom\s*)?["']([^"']+)["']/g;

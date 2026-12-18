@@ -24,6 +24,9 @@
 			"trebi.js",
 			"chunks/protocol-Beqd64te.js"
 		],
+		"live.js": [
+			"live.js"
+		],
 		"trebi.js": [
 			"trebi.js",
 			"chunks/protocol-Beqd64te.js"

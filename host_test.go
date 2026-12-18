@@ -564,3 +564,71 @@ func TestOpenBoardNonHTMLDoesNotPanic(t *testing.T) {
 		t.Fatalf("plain file of a canvas: status %d, body %q", w.Code, w.Body)
 	}
 }
+
+func TestServeContentLiveInjectsScript(t *testing.T) {
+	t.Parallel()
+	h, _ := bundleHost(t, map[string]string{"index.html": "<!doctype html><html><head></head><body>plain</body></html>"}, artifacts.HostOptions{})
+	token := linkToken(t, h)
+	plain := get(h, "/a/"+token+"/index.html", nil)
+	live := get(h, "/a/"+token+"/index.html?live=1", nil)
+	if live.Code != 200 || !strings.Contains(live.Body.String(), `src="/_t/elements@1/live.js"`) {
+		t.Fatalf("live: status %d body %s", live.Code, live.Body)
+	}
+	if strings.Contains(plain.Body.String(), "live.js") {
+		t.Fatalf("no live adds the script: %s", plain.Body)
+	}
+	if live.Header().Get("ETag") == "" || live.Header().Get("ETag") == plain.Header().Get("ETag") {
+		t.Fatalf("the ETag did not change: %q %q", plain.Header().Get("ETag"), live.Header().Get("ETag"))
+	}
+	if live.Header().Get("Content-Length") == plain.Header().Get("Content-Length") {
+		t.Fatalf("the Content-Length did not change: %q %q", plain.Header().Get("Content-Length"), live.Header().Get("Content-Length"))
+	}
+	// A board page and the canvas viewer do not get it.
+	files := map[string]string{
+		"trebi.json":  `{"type":"canvas"}`,
+		"canvas.json": `{"boards":{"b.html":{"x":0,"y":0,"w":100,"h":100}},"order":["b.html"]}`,
+		"b.html":      "<html><head><title>b</title></head><body>board</body></html>",
+	}
+	h, _ = bundleHost(t, files, artifacts.HostOptions{})
+	token = linkToken(t, h)
+	if w := get(h, "/a/"+token+"/?live=1", nil); strings.Contains(w.Body.String(), "live.js") {
+		t.Fatalf("the canvas viewer got live.js: %s", w.Body)
+	}
+	if w := get(h, "/a/"+token+"/b.html?live=1", nil); strings.Contains(w.Body.String(), "live.js") {
+		t.Fatalf("a board page got live.js: %s", w.Body)
+	}
+}
+
+func TestServeContentErrorHasCORS(t *testing.T) {
+	t.Parallel()
+	h, _ := bundleHost(t, map[string]string{"index.html": "<!doctype html><html><body>plain</body></html>"}, artifacts.HostOptions{})
+	token := linkToken(t, h)
+	w := get(h, "/a/"+token+"/nope.html", nil)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("status %d", w.Code)
+	}
+	if got := w.Header().Get("Access-Control-Allow-Origin"); got != "*" {
+		t.Fatalf("Access-Control-Allow-Origin %q", got)
+	}
+	// A HEAD probe from an opaque origin sees the same.
+	req := httptest.NewRequest(http.MethodHead, "/a/"+token+"/nope.html", nil)
+	req.Header.Set("Origin", "null")
+	w = httptest.NewRecorder()
+	h.Handler().ServeHTTP(w, req)
+	if w.Code != http.StatusNotFound || w.Header().Get("Access-Control-Allow-Origin") != "*" {
+		t.Fatalf("head: status %d acao %q", w.Code, w.Header().Get("Access-Control-Allow-Origin"))
+	}
+}
+
+func TestHostOptionsReload(t *testing.T) {
+	t.Parallel()
+	h, _ := bundleHost(t, map[string]string{"index.html": "<!doctype html><html><body>plain</body></html>"}, artifacts.HostOptions{Reload: "/_reload"})
+	token := linkToken(t, h)
+	w := get(h, "/h/"+token+"/", nil)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"reload":"/_reload"`) {
+		t.Fatalf("host: status %d body %s", w.Code, w.Body)
+	}
+	if !strings.Contains(w.Header().Get("Content-Security-Policy"), "/_reload") {
+		t.Fatalf("csp %q", w.Header().Get("Content-Security-Policy"))
+	}
+}

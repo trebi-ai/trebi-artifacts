@@ -25,7 +25,7 @@ element. The host page has no inline script.
 | `type` | `Kind` | `app`, `doc`, `canvas`, or the kind of a plain page. |
 | `frames` | bool | The page shows the files of its link in frames (a canvas). |
 | `popups` | bool | A link of the page opens a new tab (a doc). It adds the popup flags to the sandbox. |
-| `reload` | string? | The URL of an SSE route. Each event loads the frame again. |
+| `reload` | string? | The URL of an SSE route. `event: files` with `{paths}` goes to a canvas as `files.changed`; when `trebi.json` is in the paths, the host page loads again in full. For other kinds, the host loads the frame again with `live=1` and sends `scroll.restore` with the last `page.scroll`. A plain message with no event name loads the frame again. |
 
 The fixtures are `host-config.json` (with `bridge`) and
 `host-config.static.json` (with `ready`).
@@ -35,8 +35,9 @@ The fixtures are `host-config.json` (with `bridge`) and
 The host page frames `page` with `sandbox="allow-scripts"`, plus
 `allow-popups allow-popups-to-escape-sandbox` when `popups` is set. It never
 adds `allow-same-origin`: the page keeps the opaque origin and the CSP of
-its `/a/` reply. It adds `?theme=` from `prefers-color-scheme` and the plain
-`#hash` of its own address (`/^[A-Za-z0-9_.-]{1,128}$/`).
+its `/a/` reply. It adds `?theme=` from `prefers-color-scheme`, `?live=1` when
+`reload` is set, and the plain `#hash` of its own address
+(`/^[A-Za-z0-9_.-]{1,128}$/`).
 
 ## The routes
 
@@ -48,7 +49,7 @@ The host page calls only the routes of its config, and only with `fetch`:
   `POST <bridge>/confirm` with `{cap, confirm_id, decision: "once"}` and
   "Deny" posts `decision: "deny"`. Any other error envelope becomes an
   `error` frame for the request id.
-- `GET <reload>` as an `EventSource`. Each message loads the frame again.
+- `GET <reload>` as an `EventSource`. It writes `: connected`, then `event: files` and `data: {"paths":[...]}` for each change. When `trebi.json` is in the paths, the host page loads again in full: the kind of the page can change. When the page is a canvas, the host posts `files.changed` with the paths. Else it mounts a new frame and posts `scroll.restore` after the frame loads. A plain message with no event name loads the frame again.
 
 `downloads.save` never reaches the bridge: the host saves the file itself,
 with a 64 MiB cap, a safe file name, and three saves a minute before it asks

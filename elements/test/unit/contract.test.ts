@@ -47,7 +47,12 @@ describe("trebi-artifact/1 fixtures", () => {
 			"canvas.close",
 			"canvas.link",
 			"canvas.step",
+			"page.scroll",
 		] as const) {
+			const f = fixture(`event.${name}`) as { data: never };
+			expect(encodeEvent(name, f.data), name).toEqual(fixture(`event.${name}`));
+		}
+		for (const name of ["files.changed", "scroll.restore"] as const) {
 			const f = fixture(`event.${name}`) as { data: never };
 			expect(encodeEvent(name, f.data), name).toEqual(fixture(`event.${name}`));
 		}

@@ -1,7 +1,7 @@
 {
 	"lib": "elements",
 	"major": "1",
-	"version": "1.11.1",
+	"version": "1.12.0",
 	"files": {
 		"assets/duckdb-browser-eh.worker-CwdVMcbT.js": {
 			"sha256": "c2f68af84d26d679498af89dcac74efa482053f1e5d087bd0bf94a3cee5faa60",
@@ -35,8 +35,8 @@
 			"immutable": false
 		},
 		"canvas.js": {
-			"sha256": "36dc73f34f216c478f91d4abd98c0eaa3e8b00141380bfbe38b4ba3d1d3011ab",
-			"size": 27403,
+			"sha256": "ad34f48a7b51f93bc05a74dc8d3f497c95a2abcc439ef7fa18fd287bbf90e168",
+			"size": 31743,
 			"immutable": false
 		},
 		"chunks/CoordinateSystem-DPDKRjj9.js": {
@@ -208,8 +208,8 @@
 			"immutable": false
 		},
 		"host.js": {
-			"sha256": "b20b17d27b1fb3d805c79f4b578cae660c84c393fa2a1ea146f534012d3e4eca",
-			"size": 10895,
+			"sha256": "dfc7f8cd7683af22237589a1fb1b70a5500dca8071e6d0f09c592048c4d0fe6b",
+			"size": 11608,
 			"immutable": false
 		},
 		"index.js": {
@@ -219,9 +219,14 @@
 			"raw_sha256": "adda1917a6f21d7bc3f48e91f026aaaac7130c2d30890bd77081ea5608180a5e",
 			"encoding": "gzip"
 		},
+		"live.js": {
+			"sha256": "687e856dfc4362155db3e74c8814293b4a0c55a2c88c5967dc0cce749b5a1af2",
+			"size": 660,
+			"immutable": false
+		},
 		"preload.json": {
-			"sha256": "3ad4764319588519c27b4a8a730658a5572585fc1a2f1721ec1964fa8d84d092",
-			"size": 5098,
+			"sha256": "d01835115bc0c96bf38ff4329e3f1fadc49483fc9f15498d6c03dc101f45c1fe",
+			"size": 5131,
 			"immutable": false
 		},
 		"t-bars.schema.json": {

@@ -34,6 +34,7 @@ A host shows a page through the public host page at `/h/<cap>/`. The host page i
 | `report.go`, `reportlib.md.tmpl`, `export.go`, `docx.go`, `sanitize.go` | `ReportTemplate` loads, checks, fills, and renders a report. `Export` gives HTML, Markdown, or DOCX. `sanitize.go` holds the HTML policy of a doc. |
 | `dirstore/` | A `Store` of a folder. `New(root)` reads and writes `<root>/<id>/<n>/`. `NewBundle(dir, id)` is a read-only store of one folder. |
 | `portable.go` | `BuildPortable` makes a copy of a bundle that opens from a folder with no host. |
+| `live/` | `Watcher` scans a folder and sends the paths that changed; `Hub` is the SSE stream of a host (`event: files`). `cli/serve.go` uses both. |
 | `cli/`, `cmd/trebi-artifacts/` | The stateless CLI: `check <dir>`, `build <dir> --portable -o <out>`, `export <dir>`, `render <dir>`, and `serve <dir>`. `cli.Command(Options)` is the root for the binary; `cli.Commands(Options)` are the subcommands for trebi. |
 | `elements/` | The JS package and its build. `package.json`, the configs, `src/`, `scripts/`, `test/`, `examples/`, `kits/`, and `schema/`. |
 | `elements/packs/` | The committed packs. Do not edit them by hand. |

@@ -48,6 +48,9 @@ Each frame is a JSON object with `v` (always `"trebi-artifact/1"`) and `type`. A
 | `comments.changed` | host to page | none; the page asks `comments.list` again |
 | `snapshot` | host to page | `{request, blocks?}`: make an image of each element block, or of the listed blocks |
 | `snapshot.result` | page to host | `{request, images: {<block id>: {png?, svg?}}}`; `png` is base64 text, `svg` is SVG text |
+| `files.changed` | host to page | `{paths}`, the files of the folder that changed |
+| `page.scroll` | page to host | `{x, y}`, the scroll position of the page |
+| `scroll.restore` | host to page | `{x, y}`, the scroll position to restore after a reload |
 
 A host may show a loading indicator until `page.ready` arrives, or until the `load` event of the frame. A page with no `trebi.js` never sends `page.ready`. The doc viewer sends it after its blocks settle (at most 10 seconds), the canvas viewer after `canvas.json` and the first frames load (at most 3 seconds), `board.js` at `load`, and `trebi.js` at `load` for other pages. A page whose `<html>` has `data-trebi-ready="manual"` sends it itself. A host that does not know an event ignores it.
 
@@ -108,6 +111,7 @@ A canvas is a bundle with `trebi.json` `{"type":"canvas"}`. The entry is `canvas
 - The content link of a canvas opens the viewer page of `trebi-artifacts` (`canvas.html`, from the `/_t/elements@<major>/` build that the manifest names, else 1) at the root of the link. The viewer reads `canvas.json` from the link. When the entry has another name, `canvas.json` still returns it. The CSP of the viewer page adds `frame-src <base>`, so the viewer shows each board in a sandboxed frame at `<base><board path>`.
 - The viewer has Play. Play shows one board in a frame of the viewer, scaled to fit and never above 100%, with a bar: back to the canvas (Escape), the board title, "n of N", previous, next, and Restart. The order of the boards is `order`. The Play button of the toolbar starts at the first board. The Play button on a board, a double-click on a board, and Enter on a focused board start at that board.
 - On each change of Play the viewer sends `canvas.open` `{board}` to the host, and `canvas.close` when Play ends. It sends them also for a change that the host asked for. The host keeps the board in its address (for example `?board=`) and checks that `board` is a relative path with no `..`. To show a board after a reload, or after the browser Back and Forward buttons, the host sends `canvas.play` `{board}` or `canvas.stop`. The host does nothing when the board is already in its address.
+- On `files.changed`, the viewer reads `canvas.json` again when it is in the paths and keeps the camera. It makes a new frame only for a listed board. A board whose file answers 404 shows a placeholder with the text `Not drawn yet`.
 - Each HTML file of a canvas bundle, other than the viewer page, loads `/_t/elements@<major>/board.js`. The script posts to its parent: `canvas.close` on an Escape that the page does not handle; `canvas.step` on a left or right arrow key that the page does not handle, outside a text field; and `canvas.link` `{href}` on a plain click on a link to an `.html` file of the same origin, after it stops the navigation. In Play the parent is the viewer: a link to a board moves Play to that board, and a link to another file of the bundle shows that file in the Play frame. The script also sends `page.ready` at `load`. A board in Play has no bridge.
 
 ## Datasets

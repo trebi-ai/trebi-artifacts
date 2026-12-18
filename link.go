@@ -154,6 +154,9 @@ type Link struct {
 type OpenOpts struct {
 	// Theme sets the theme of a plain HTML page: "light" or "dark".
 	Theme string
+	// Live adds live.js to the entry of a plain page: the page keeps its scroll and
+	// tells the host page its scroll position.
+	Live bool
 }
 
 // trebiScriptSrc matches a script tag whose src ends in trebi.js. That
@@ -217,6 +220,9 @@ type HostOptions struct {
 	Comments Comments
 	Handlers map[Capability]Handler
 	Now      func() time.Time
+	// Reload is the SSE URL of the changes of the folder. The host page listens to it
+	// and loads a frame again on each event. Empty means no reload.
+	Reload string
 }
 
 // Host serves the pages of the artifacts of a store: the content links, the
@@ -316,7 +322,7 @@ func (h *Host) openVersion(ctx context.Context, v Version, path string, o OpenOp
 	if err != nil {
 		return nil, File{}, err
 	}
-	if o.Theme != "" && strings.HasPrefix(f.MIME, "text/html") && f.SizeBytes <= maxBoardPage {
+	if (o.Theme != "" || o.Live) && strings.HasPrefix(f.MIME, "text/html") && f.SizeBytes <= maxBoardPage {
 		body, err := io.ReadAll(io.LimitReader(rc, maxBoardPage+1))
 		_ = rc.Close()
 		if err != nil {
@@ -325,8 +331,19 @@ func (h *Host) openVersion(ctx context.Context, v Version, path string, o OpenOp
 		if len(body) > maxBoardPage {
 			return io.NopCloser(bytes.NewReader(body)), f, nil
 		}
-		if themed, ok := themeHTML(body, o.Theme); ok {
-			body = themed
+		changed := false
+		if o.Theme != "" {
+			if themed, ok := themeHTML(body, o.Theme); ok {
+				body = themed
+				changed = true
+			}
+		}
+		if o.Live && path == v.Entry {
+			script := `<script type="module" src="/_t/elements@` + viewerMajor(v) + `/live.js"></script>`
+			body = injectHead(body, []byte(script))
+			changed = true
+		}
+		if changed {
 			sum := sha256.Sum256(body)
 			f.SHA256, f.SizeBytes = hex.EncodeToString(sum[:]), int64(len(body))
 		}
@@ -599,8 +616,13 @@ func (h *Host) ServeContent(w http.ResponseWriter, r *http.Request, token, path 
 	case "light", "dark":
 		o.Theme = theme
 	}
+	if r.URL.Query().Get("live") == "1" {
+		o.Live = true
+	}
 	rc, f, _, err := h.OpenLink(r.Context(), token, path, o)
 	if err != nil {
+		// A sandboxed page sends Origin: null, so an error reply needs the CORS header too.
+		w.Header().Set("Access-Control-Allow-Origin", "*")
 		return err
 	}
 	defer func() { _ = rc.Close() }()

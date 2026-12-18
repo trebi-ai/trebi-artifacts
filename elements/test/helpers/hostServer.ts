@@ -2,6 +2,7 @@
 // on the origin of the test runner, so a test can reach into the page. The pack server stays
 // the origin of the runtime, the artifact page, and the bridge.
 import { readFileSync } from "node:fs";
+import type { ServerResponse } from "node:http";
 import path from "node:path";
 import type { Plugin } from "vite";
 
@@ -49,12 +50,48 @@ function hostCSP(cfg: HostTestConfig): string {
 /** POST /__hosts {config} → an id; GET /h/<id>/ → the host page with that config. */
 export function hostPagesPlugin(): Plugin {
 	const hosts = new Map<string, HostTestConfig>();
+	// The reload stream of each host page that a test made, by id.
+	const streams = new Map<string, ServerResponse>();
 	let serial = 0;
 	return {
 		name: "trebi-test-hosts",
 		configureServer(server) {
 			server.middlewares.use((req, res, next) => {
 				const url = new URL(req.url ?? "/", "http://x");
+				// The change stream of a host page: GET keeps the SSE open, POST sends a files event.
+				if (url.pathname.startsWith("/__reload/")) {
+					const id = url.pathname.slice("/__reload/".length);
+					if (req.method === "POST") {
+						const chunks: Buffer[] = [];
+						req.on("data", (c: Buffer) => chunks.push(c));
+						req.on("end", () => {
+							const out = streams.get(id);
+							if (!out) {
+								res.writeHead(404, { "Content-Type": "text/plain" });
+								res.end("no stream");
+								return;
+							}
+							const paths = JSON.parse(Buffer.concat(chunks).toString("utf8") || "[]") as string[];
+							out.write(`event: files\ndata: ${JSON.stringify({ paths })}\n\n`);
+							res.writeHead(200, { "Content-Type": "text/plain" });
+							res.end("ok");
+						});
+						return;
+					}
+					if (req.method !== "GET") return next();
+					res.writeHead(200, {
+						"Content-Type": "text/event-stream",
+						"Cache-Control": "no-store",
+						Connection: "keep-alive",
+						"Access-Control-Allow-Origin": "*",
+					});
+					res.write(": connected\n\n");
+					streams.set(id, res);
+					req.on("close", () => {
+						if (streams.get(id) === res) streams.delete(id);
+					});
+					return;
+				}
 				if (req.method === "POST" && url.pathname === "/__hosts") {
 					const chunks: Buffer[] = [];
 					req.on("data", (c: Buffer) => chunks.push(c));

@@ -113,27 +113,71 @@ func TestCommandServe(t *testing.T) {
 	}
 	events := make(chan string, 1)
 	go func() {
+		name := ""
 		for {
 			line, err := reader.ReadString('\n')
 			if err != nil {
 				close(events)
 				return
 			}
-			if strings.HasPrefix(line, "data: ") {
-				events <- strings.TrimSpace(line)
+			line = strings.TrimSpace(line)
+			switch {
+			case strings.HasPrefix(line, "event: "):
+				name = strings.TrimPrefix(line, "event: ")
+			case strings.HasPrefix(line, "data: ") && name == "files":
+				events <- strings.TrimPrefix(line, "data: ")
 				return
 			}
 		}
 	}()
 	select {
 	case event, ok := <-events:
-		if !ok || !strings.HasPrefix(event, "data: ") {
+		if !ok || !strings.Contains(event, `"paths":["index.html"]`) {
 			t.Fatalf("event %q ok %v", event, ok)
 		}
 	case <-time.After(5 * time.Second):
-		t.Fatal("no /_reload event")
+		t.Fatal("no files event")
 	}
 
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("serve did not stop on the context")
+	}
+}
+
+func TestServeHostPageHasReload(t *testing.T) {
+	t.Parallel()
+	dir := write(t, map[string]string{"index.html": "<!doctype html><html><body>ok</body></html>"})
+	out := newLineWriter()
+	var errOut bytes.Buffer
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		done <- Command(Options{Stdout: out, Stderr: &errOut}).Run(ctx, []string{"trebi-artifacts", "serve", dir, "--addr", "127.0.0.1:0"})
+	}()
+	var hostURL string
+	select {
+	case line := <-out.lines:
+		hostURL = strings.TrimPrefix(line, "host: ")
+	case <-time.After(10 * time.Second):
+		t.Fatalf("serve did not print the host url: %s", errOut.String())
+	}
+	res, err := http.Get(hostURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	_ = res.Body.Close()
+	if !strings.Contains(string(body), `"reload":"/_reload"`) {
+		t.Fatalf("the host page has no reload URL: %s", body)
+	}
+	csp := res.Header.Get("Content-Security-Policy")
+	if !strings.Contains(csp, "/_reload") {
+		t.Fatalf("the CSP has no reload URL: %q", csp)
+	}
 	cancel()
 	select {
 	case <-done:
