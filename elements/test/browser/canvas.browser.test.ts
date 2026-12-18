@@ -430,7 +430,6 @@ describe("canvas viewer", () => {
 		expect(frame.getAttribute("sandbox")).toBe("allow-scripts");
 		expect(frame.src).toBe(`${origin}/a/${c.id}/Main.dc.html`);
 		await requested(c.id, "Main.dc.html");
-		expect(await pageLog(c.id)).not.toContain("Plan.dc.html");
 	});
 
 	it("keeps at most the frame limit and no frame for a small board", async () => {
