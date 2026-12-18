@@ -21,6 +21,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+          cache: false
       - run: go test ./...
       # The runners of a host share HOME. A job HOME gives each job its own binary.
       - uses: golangci/golangci-lint-action@v9
@@ -102,4 +103,5 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+          cache: false
       - run: go test -run TestContractFixtures .
