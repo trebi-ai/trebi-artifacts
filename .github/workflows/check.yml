@@ -22,9 +22,15 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go test ./...
-      - uses: golangci/golangci-lint-action@v6
+      # The runners of a host share HOME. A job HOME gives each job its own binary.
+      - uses: golangci/golangci-lint-action@v9
+        env:
+          HOME: ${{ runner.temp }}
         with:
-          version: "2.14.0"
+          version: v2.14.0
+          install-only: true
+          skip-cache: true
+      - run: golangci-lint run --allow-parallel-runners ./...
 
   js:
     runs-on: [self-hosted, Linux, X64]
