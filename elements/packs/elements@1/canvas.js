@@ -1,20 +1,4 @@
-const g = (r) => r.title ?? "";
-function R(r, t) {
-  const e = { added: [], removed: [], moved: [], resized: [], renamed: [] }, s = r.boards ?? {}, i = t.boards ?? {};
-  for (const o of Object.keys(i)) {
-    const n = i[o], a = s[o];
-    if (n) {
-      if (!a) {
-        e.added.push(o);
-        continue;
-      }
-      (a.x !== n.x || a.y !== n.y) && e.moved.push(o), (a.w !== n.w || a.h !== n.h) && e.resized.push(o), g(a) !== g(n) && e.renamed.push(o);
-    }
-  }
-  for (const o of Object.keys(s)) i[o] || e.removed.push(o);
-  return e;
-}
-const O = 0.05, P = 4, z = 120, A = 40, E = 12, B = 6, M = 1.4, C = (r) => Math.min(P, Math.max(O, r)), b = (...r) => r.every(Number.isFinite);
+const z = (r) => Math.min(4, Math.max(0.05, r)), b = (...r) => r.every(Number.isFinite);
 function y(r) {
   return Object.keys(r.boards ?? {}).filter((t) => {
     const e = r.boards[t];
@@ -28,23 +12,23 @@ function c(r) {
   return e.concat([...t].sort());
 }
 function v(r) {
-  const t = r.kind === "title1" ? z : A, e = r.maxW && r.maxW > 0 ? r.maxW : t * 12;
+  const t = r.kind === "title1" ? 120 : 40, e = r.maxW && r.maxW > 0 ? r.maxW : t * 12;
   return { x: r.x, y: r.y, w: e, h: t * 1.4 };
 }
-function $(r, t) {
-  const e = (E * M + B) / t;
+function E(r, t) {
+  const e = 22.799999999999997 / t;
   return { x: r.x, y: r.y - e, w: r.w, h: e };
 }
-const w = (r, t) => r.x < t.x + t.w && t.x < r.x + r.w && r.y < t.y + t.h && t.y < r.y + r.h;
-function S(r, t, e) {
+const g = (r, t) => r.x < t.x + t.w && t.x < r.x + r.w && r.y < t.y + t.h && t.y < r.y + r.h;
+function A(r, t, e) {
   const s = e ?? Object.values(r.notes ?? {}).filter((n) => b(n.x, n.y)).map(v), i = y(r), o = /* @__PURE__ */ new Set();
   for (const n of i) {
-    const a = $(r.boards[n], t);
-    (s.some((h) => w(a, h)) || i.some((h) => h !== n && w(a, r.boards[h]))) && o.add(n);
+    const a = E(r.boards[n], t);
+    (s.some((h) => g(a, h)) || i.some((h) => h !== n && g(a, r.boards[h]))) && o.add(n);
   }
   return o;
 }
-function I(r) {
+function B(r) {
   const t = y(r).map((n) => r.boards[n]);
   for (const n of Object.values(r.notes ?? {}))
     b(n.x, n.y) && t.push(v(n));
@@ -52,51 +36,51 @@ function I(r) {
   const e = Math.min(...t.map((n) => n.x)), s = Math.min(...t.map((n) => n.y)), i = Math.max(...t.map((n) => n.x + n.w)), o = Math.max(...t.map((n) => n.y + n.h));
   return { x: e, y: s, w: i - e, h: o - s };
 }
-function D(r, t, e) {
-  const s = { w: Math.max(1, t.w - 2 * e), h: Math.max(1, t.h - 2 * e) }, i = r.w > 0 && r.h > 0 ? C(Math.min(s.w / r.w, s.h / r.h)) : 1;
+function M(r, t, e) {
+  const s = { w: Math.max(1, t.w - 2 * e), h: Math.max(1, t.h - 2 * e) }, i = r.w > 0 && r.h > 0 ? z(Math.min(s.w / r.w, s.h / r.h)) : 1;
   return {
     x: (t.w - r.w * i) / 2 - r.x * i,
     y: (t.h - r.h * i) / 2 - r.y * i,
     zoom: i
   };
 }
-function j(r, t, e) {
-  const s = C(r.zoom * t), i = (e.x - r.x) / r.zoom, o = (e.y - r.y) / r.zoom;
+function P(r, t, e) {
+  const s = z(r.zoom * t), i = (e.x - r.x) / r.zoom, o = (e.y - r.y) / r.zoom;
   return { x: e.x - i * s, y: e.y - o * s, zoom: s };
 }
-function U(r, t, e) {
+function O(r, t, e) {
   return { x: r.x + t, y: r.y + e, zoom: r.zoom };
 }
 function m(r, t) {
   return { x: t.x * r.zoom + r.x, y: t.y * r.zoom + r.y, w: t.w * r.zoom, h: t.h * r.zoom };
 }
-function T(r, t, e) {
+function C(r, t, e) {
   return c(r).filter((s) => {
     const i = m(t, r.boards[s]);
     return i.x < e.w && i.y < e.h && i.x + i.w > 0 && i.y + i.h > 0;
   });
 }
-function W(r, t, e) {
+function R(r, t, e) {
   return {
     x: e.w / 2 - (t.x + t.w / 2) * r.zoom,
     y: e.h / 2 - (t.y + t.h / 2) * r.zoom,
     zoom: r.zoom
   };
 }
-const L = 25;
-function F(r, t) {
+const w = 25;
+function _(r, t) {
   const e = r.deltaMode === 1 ? 16 : r.deltaMode === 2 ? t : 1;
   if (r.ctrlKey || r.metaKey) {
-    const s = Math.max(-L, Math.min(L, r.deltaY * e));
+    const s = Math.max(-w, Math.min(w, r.deltaY * e));
     return { zoom: Math.exp(-s * 0.01) };
   }
   return r.shiftKey && r.deltaX === 0 ? { dx: 0 - r.deltaY * e, dy: 0 } : { dx: 0 - r.deltaX * e, dy: 0 - r.deltaY * e };
 }
-function _(r, t, e) {
+function I(r, t, e) {
   const s = Math.min((t.w - 2 * e) / r.w, (t.h - 2 * e) / r.h);
   return Math.max(0.01, Math.min(1, Number.isFinite(s) ? s : 1));
 }
-function N(r, t, e) {
+function $(r, t, e) {
   let s;
   try {
     s = new URL(t, e);
@@ -114,7 +98,23 @@ function N(r, t, e) {
   }
   return Object.hasOwn(r.boards ?? {}, o) ? o : null;
 }
-const Y = 48, u = 1.25, k = 80, K = 120, X = 24, Z = "trebi-artifact/1", V = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>', H = `
+const L = (r) => r.title ?? "";
+function T(r, t) {
+  const e = { added: [], removed: [], moved: [], resized: [], renamed: [] }, s = r.boards ?? {}, i = t.boards ?? {};
+  for (const o of Object.keys(i)) {
+    const n = i[o], a = s[o];
+    if (n) {
+      if (!a) {
+        e.added.push(o);
+        continue;
+      }
+      (a.x !== n.x || a.y !== n.y) && e.moved.push(o), (a.w !== n.w || a.h !== n.h) && e.resized.push(o), L(a) !== L(n) && e.renamed.push(o);
+    }
+  }
+  for (const o of Object.keys(s)) i[o] || e.removed.push(o);
+  return e;
+}
+const S = 48, u = 1.25, k = 80, D = 120, N = 24, j = "trebi-artifact/1", U = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>', X = `
 :host { display: block; position: relative; overflow: clip; height: 100%; color: var(--t-foreground); font: 13px/1.4 var(--t-font-sans); }
 .vp { position: absolute; inset: 0; overflow: clip; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
 	background-color: var(--t-background); background-image: radial-gradient(var(--t-border-strong) 1px, transparent 1px); background-size: 16px 16px; }
@@ -122,7 +122,7 @@ const Y = 48, u = 1.25, k = 80, K = 120, X = 24, Z = "trebi-artifact/1", V = '<s
 .sf { position: absolute; left: 0; top: 0; transform-origin: 0 0; --inv: 1; }
 .bd { position: absolute; box-sizing: border-box; background: var(--t-panel); border: calc(1px * var(--inv)) solid var(--t-border); border-radius: calc(4px * var(--inv)); outline: none; }
 .bd:focus-visible, .bd:focus { box-shadow: 0 0 0 calc(2px * var(--inv)) var(--t-primary); }
-.lb { position: absolute; left: 0; bottom: 100%; max-width: 100%; margin-bottom: calc(${B}px * var(--inv)); font-size: calc(${E}px * var(--inv)); line-height: ${M}; color: var(--t-muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.lb { position: absolute; left: 0; bottom: 100%; max-width: 100%; margin-bottom: calc(6px * var(--inv)); font-size: calc(12px * var(--inv)); line-height: ${1.4}; color: var(--t-muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .cd { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 8%; box-sizing: border-box; text-align: center; color: var(--t-muted-foreground); font-size: calc(14px * var(--inv)); overflow: hidden; }
 .bd iframe { position: absolute; left: 0; top: 0; border: 0; background: #fff; pointer-events: none; border-radius: inherit; }
 .bd.pd { border-style: dashed; }
@@ -138,8 +138,8 @@ iframe.ld { opacity: 0; }
 @media (hover: none) { .pp { display: block; } }
 .pp.hd { display: none !important; }
 .sh { position: absolute; inset: 0; z-index: 1; }
-.nt { position: absolute; width: max-content; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: none; color: var(--t-muted-foreground); font-size: ${A}px; line-height: 1.3; }
-.nt.t1 { color: var(--t-foreground); font-size: ${z}px; font-weight: 600; line-height: 1.15; }
+.nt { position: absolute; width: max-content; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: none; color: var(--t-muted-foreground); font-size: 40px; line-height: 1.3; }
+.nt.t1 { color: var(--t-foreground); font-size: 120px; font-weight: 600; line-height: 1.15; }
 .zc { position: absolute; right: 12px; bottom: 12px; z-index: 2; display: flex; gap: 2px; align-items: center; padding: 2px; background: var(--t-panel); border: 1px solid var(--t-border); border-radius: 6px; font-size: 11px; }
 .zc button { font: inherit; color: var(--t-foreground); background: none; border: 0; border-radius: 4px; padding: 2px 8px; cursor: pointer; }
 .zc button:hover { background: var(--t-accent); }
@@ -164,7 +164,7 @@ iframe.ld { opacity: 0; }
 .ps { position: relative; flex: 1; overflow: hidden; }
 .ps iframe { position: absolute; border: 0; background: #fff; transform-origin: 0 0; box-shadow: 0 1px 12px rgb(0 0 0 / 0.25); }
 `;
-class G {
+class W {
   #a;
   #g;
   #r;
@@ -173,15 +173,15 @@ class G {
   #w;
   #f;
   #m;
+  #Y;
   #K;
-  #X;
   #L;
   #o;
   #h;
   #b;
-  #S;
   #I;
-  #D;
+  #$;
+  #T;
   #Z = [];
   #s = null;
   /** A canvas.play of the host that came before the canvas loaded. */
@@ -190,7 +190,7 @@ class G {
   #c = null;
   #z = !1;
   #V = [];
-  #A = null;
+  #E = null;
   #t = { boards: {} };
   #e = /* @__PURE__ */ new Map();
   #y = /* @__PURE__ */ new Map();
@@ -200,16 +200,16 @@ class G {
   /** True until the notes are read while the viewer has a size. A hidden host has no layout. */
   #x = !0;
   /** The zoom of the last label check. 0 forces the next check. */
-  #E = 0;
+  #A = 0;
   #l = { x: 0, y: 0, zoom: 1 };
   #i = { w: 0, h: 0 };
-  #j = !0;
+  #S = !0;
   #B = null;
   #M = null;
   constructor(t, e = {}) {
-    this.#a = t, this.#f = e.base ?? new URL(t.ownerDocument.baseURI), this.#m = e.host ?? null, this.#K = e.maxFrames ?? 16, this.#X = e.minFrameWidth ?? 160, this.#g = t.shadowRoot ?? t.attachShadow({ mode: "open" });
+    this.#a = t, this.#f = e.base ?? new URL(t.ownerDocument.baseURI), this.#m = e.host ?? null, this.#Y = e.maxFrames ?? 16, this.#K = e.minFrameWidth ?? 160, this.#g = t.shadowRoot ?? t.attachShadow({ mode: "open" });
     const s = t.ownerDocument, i = s.createElement("style");
-    i.textContent = H, this.#r = l(s, "div", "vp"), this.#r.tabIndex = 0, this.#r.setAttribute("role", "application"), this.#r.setAttribute("aria-roledescription", "canvas"), this.#d = l(s, "div", "sf"), this.#u = l(s, "div", "st"), this.#r.append(this.#d, this.#u);
+    i.textContent = X, this.#r = l(s, "div", "vp"), this.#r.tabIndex = 0, this.#r.setAttribute("role", "application"), this.#r.setAttribute("aria-roledescription", "canvas"), this.#d = l(s, "div", "sf"), this.#u = l(s, "div", "st"), this.#r.append(this.#d, this.#u);
     const o = l(s, "div", "zc");
     this.#w = s.createElement("output"), this.#w.setAttribute("aria-live", "polite"), o.append(
       d(s, "−", "Zoom out", () => this.zoomBy(1 / u)),
@@ -219,16 +219,16 @@ class G {
       d(s, "Play", "Play the boards", () => this.play())
     ), this.#o = l(s, "div", "pl"), this.#o.hidden = !0, this.#o.tabIndex = -1, this.#o.setAttribute("role", "region"), this.#o.setAttribute("aria-label", "Play");
     const n = l(s, "div", "pb"), a = d(s, "Back to the canvas", "Back to the canvas", () => this.stop(), "bk");
-    a.title = "Back to the canvas (Esc)", a.insertAdjacentHTML("afterbegin", V), this.#b = l(s, "span", "pt"), this.#S = s.createElement("output"), this.#I = d(s, "‹", "Previous board", () => this.step(-1)), this.#D = d(s, "›", "Next board", () => this.step(1)), n.append(
+    a.title = "Back to the canvas (Esc)", a.insertAdjacentHTML("afterbegin", U), this.#b = l(s, "span", "pt"), this.#I = s.createElement("output"), this.#$ = d(s, "‹", "Previous board", () => this.step(-1)), this.#T = d(s, "›", "Next board", () => this.step(1)), n.append(
       a,
       this.#b,
       l(s, "span", "sp"),
-      this.#S,
       this.#I,
-      this.#D,
+      this.#$,
+      this.#T,
       d(s, "↺", "Restart from the first board", () => this.restart())
     ), this.#h = l(s, "div", "ps"), this.#o.append(n, this.#h), this.#g.replaceChildren(i, this.#r, o, this.#o), this.#at(), this.#L = new ResizeObserver(() => {
-      this.#O(), this.#R();
+      this.#C(), this.#O();
     }), this.#L.observe(this.#r), this.#L.observe(this.#h);
     const h = this.#m;
     h && this.#Z.push(
@@ -283,7 +283,7 @@ class G {
   }
   /** Shows a canvas. The camera fits all boards. */
   show(t) {
-    this.#t = { ...t, boards: t.boards ?? {} }, this.#$(), this.#e.clear(), this.#y.clear(), this.#v = [], this.#x = !0, this.#E = 0, this.#c = null, this.#z = !1, this.#W();
+    this.#t = { ...t, boards: t.boards ?? {} }, this.#_(), this.#e.clear(), this.#y.clear(), this.#v = [], this.#x = !0, this.#A = 0, this.#c = null, this.#z = !1, this.#j();
     const e = this.#G(this.#t);
     for (const s of c(this.#t)) {
       const i = this.#J(s);
@@ -293,8 +293,8 @@ class G {
       this.#n("empty", "This canvas has no artboards. Ask the owner to add one.");
       return;
     }
-    this.#n("ready"), this.#O(), this.fit();
-    for (const s of this.#e.keys()) this.#U(s);
+    this.#n("ready"), this.#C(), this.fit();
+    for (const s of this.#e.keys()) this.#D(s);
   }
   /** Makes the note nodes of a doc. */
   #G(t) {
@@ -339,11 +339,11 @@ class G {
       const s = this.#e.get(e);
       if (s) {
         if (this.#s?.path === e) {
-          this.#T(s, this.boardURL(e).href);
+          this.#N(s, this.boardURL(e).href);
           continue;
         }
         if (s.placeholder) {
-          await this.#U(e) && this.#p();
+          await this.#D(e) && this.#p();
           continue;
         }
         this.#ot(s);
@@ -352,7 +352,7 @@ class G {
   }
   /** Merges a new doc into the view: the notes and the boards change in place, the camera stays. */
   #it(t) {
-    const e = this.#e.size > 0, s = R(this.#t, t);
+    const e = this.#e.size > 0, s = T(this.#t, t);
     for (const i of s.removed) {
       const o = this.#e.get(i);
       o && (o.frame?.remove(), o.el.remove(), o.play.remove(), this.#e.delete(i), this.#y.delete(i));
@@ -363,21 +363,21 @@ class G {
       const o = this.#t.boards[i];
       let n = this.#e.get(i);
       if (!n) {
-        n = this.#J(i), this.#e.set(i, n), this.#y.set(i, n.label), this.#d.append(n.el, n.play), this.#U(i);
+        n = this.#J(i), this.#e.set(i, n), this.#y.set(i, n.label), this.#d.append(n.el, n.play), this.#D(i);
         continue;
       }
       n.spec = o;
       const a = o.title || i;
-      p(n.el, o.x, o.y, o.w, o.h), p(n.play, o.x + o.w, o.y), n.el.setAttribute("aria-label", a), n.play.setAttribute("aria-label", `Play from ${a}`), n.label.textContent = a, n.placeholder || (n.card.textContent = a), this.#s?.path === i && (this.#b.textContent = a, this.#R());
+      p(n.el, o.x, o.y, o.w, o.h), p(n.play, o.x + o.w, o.y), n.el.setAttribute("aria-label", a), n.play.setAttribute("aria-label", `Play from ${a}`), n.label.textContent = a, n.placeholder || (n.card.textContent = a), this.#s?.path === i && (this.#b.textContent = a, this.#O());
     }
     if (this.#x = !0, this.#i.w > 0 && this.#e.size > 0 && this.#tt(), !e && this.#e.size > 0) {
-      this.#n("ready"), this.#O(), this.fit();
+      this.#n("ready"), this.#C(), this.fit();
       return;
     }
-    this.#n(this.#e.size === 0 ? "empty" : "ready"), this.#N();
+    this.#n(this.#e.size === 0 ? "empty" : "ready"), this.#W();
   }
   /** Probes the file of a board. A 404 gives the placeholder class and the card text. */
-  async #U(t) {
+  async #D(t) {
     const e = this.#e.get(t);
     if (!e) return !1;
     let s = !1;
@@ -392,7 +392,7 @@ class G {
   /** Makes a new frame for a board that changed. */
   #ot(t) {
     if (t.placeholder || !t.frame) return;
-    const e = this.#F(t.spec, this.boardURL(t.path).href);
+    const e = this.#U(t.spec, this.boardURL(t.path).href);
     e.tabIndex = -1, e.classList.add("ld"), t.el.classList.add("ld"), e.addEventListener(
       "load",
       () => {
@@ -403,26 +403,26 @@ class G {
   }
   /** Shows all boards. */
   fit() {
-    this.#j = !0, !(this.#i.w === 0 || this.#i.h === 0) && this.#P(D(I(this.#t), this.#i, Y), !0);
+    this.#S = !0, !(this.#i.w === 0 || this.#i.h === 0) && this.#R(M(B(this.#t), this.#i, S), !0);
   }
   /** Zooms by factor around a point of the view. The default point is the middle. */
   zoomBy(t, e = { x: this.#i.w / 2, y: this.#i.h / 2 }) {
-    this.#P(j(this.#l, t, e));
+    this.#R(P(this.#l, t, e));
   }
   panBy(t, e) {
-    this.#P(U(this.#l, t, e));
+    this.#R(O(this.#l, t, e));
   }
   /**
    * Starts Play at a board, or at the first board in order. During Play it moves to that board.
    * An unknown board, or a canvas that is not ready, does nothing.
    */
   play(t) {
-    this.#C(t, !1, !1);
+    this.#P(t, !1, !1);
   }
   /** Ends Play. The camera stays, and the last board gets the focus. */
   stop() {
     const t = this.#s?.path;
-    !this.#W() || t === void 0 || (this.#p(), this.#e.get(t)?.el.focus(), this.#m?.emit("canvas.close", void 0));
+    !this.#j() || t === void 0 || (this.#p(), this.#e.get(t)?.el.focus(), this.#m?.emit("canvas.close", void 0));
   }
   /** Moves Play to the next or the previous board. It does nothing at the ends. */
   step(t) {
@@ -432,7 +432,7 @@ class G {
   }
   /** Shows the first board in a new frame, also when Play is on it. */
   restart() {
-    this.#C(c(this.#t)[0], !1, !0);
+    this.#P(c(this.#t)[0], !1, !0);
   }
   /** Resolves when each frame of the first sync after show() loaded, or at the timeout. */
   framesLoaded(t = 3e3) {
@@ -451,24 +451,24 @@ class G {
     return [...this.#e.values()].filter((t) => t.frame).map((t) => t.path);
   }
   destroy() {
-    this.#$(), this.#L.disconnect();
+    this.#_(), this.#L.disconnect();
     for (const t of this.#Z.splice(0)) t();
-    this.#a.ownerDocument.defaultView?.removeEventListener("message", this.#Q), this.#W(), this.#g.replaceChildren();
+    this.#a.ownerDocument.defaultView?.removeEventListener("message", this.#Q), this.#j(), this.#g.replaceChildren();
   }
   #n(t, e = "") {
     if (this.#a.setAttribute("data-state", t), this.#a.setAttribute("aria-busy", String(t === "loading")), this.#u.textContent = e, t === "error" ? this.#u.setAttribute("role", "alert") : this.#u.removeAttribute("role"), t === "loading") return;
-    t !== "ready" && (this.#c = /* @__PURE__ */ new Set(), this.#_());
+    t !== "ready" && (this.#c = /* @__PURE__ */ new Set(), this.#X());
     const s = this.#k;
-    this.#k = null, s && this.#C(s.board, !0, !1);
+    this.#k = null, s && this.#P(s.board, !0, !1);
   }
   #rt(t) {
-    this.state === "loading" ? this.#k = { board: t } : this.#C(t, !0, !1);
+    this.state === "loading" ? this.#k = { board: t } : this.#P(t, !0, !1);
   }
   /**
    * Shows a board in Play. A board that the host asked for and that is not on the canvas sends
    * canvas.close, so that the host clears its address.
    */
-  #C(t, e, s) {
+  #P(t, e, s) {
     const i = t ?? c(this.#t)[0], o = i === void 0 ? void 0 : this.#e.get(i);
     if (!o || this.state !== "ready") {
       if (!e) return;
@@ -476,50 +476,50 @@ class G {
       return;
     }
     const n = !this.#s;
-    (this.#s?.path !== o.path || s) && this.#T(o, this.boardURL(o.path).href);
+    (this.#s?.path !== o.path || s) && this.#N(o, this.boardURL(o.path).href);
     const a = c(this.#t), h = a.indexOf(o.path), f = o.spec.title || o.path;
-    this.#b.textContent = f, this.#b.title = f, this.#S.value = `${h + 1} of ${a.length}`, this.#I.disabled = h <= 0, this.#D.disabled = h >= a.length - 1, n && (this.#o.hidden = !1, this.#p(), this.#R());
+    this.#b.textContent = f, this.#b.title = f, this.#I.value = `${h + 1} of ${a.length}`, this.#$.disabled = h <= 0, this.#T.disabled = h >= a.length - 1, n && (this.#o.hidden = !1, this.#p(), this.#O());
     const x = this.#g.activeElement;
     (!x || !this.#o.contains(x)) && this.#o.focus({ preventScroll: !0 }), this.#m?.emit("canvas.open", { board: o.path });
   }
   /** Puts a new frame with the URL in the stage, at the size of the board, and removes the old one. */
-  #T(t, e) {
-    const s = this.#F(t.spec, e);
+  #N(t, e) {
+    const s = this.#U(t.spec, e);
     s.classList.add("ld"), this.#h.classList.add("ld"), s.addEventListener(
       "load",
       () => {
         s.classList.remove("ld"), this.#s?.frame === s && this.#h.classList.remove("ld");
       },
       { once: !0 }
-    ), this.#s?.frame.remove(), this.#s = { path: t.path, frame: s }, this.#h.append(s), this.#R();
+    ), this.#s?.frame.remove(), this.#s = { path: t.path, frame: s }, this.#h.append(s), this.#O();
   }
   /** Hides the Play layer. Returns false when Play was not on. */
-  #W() {
+  #j() {
     return this.#s ? (this.#s.frame.remove(), this.#s = null, this.#h.classList.remove("ld"), this.#o.hidden = !0, !0) : !1;
   }
   /** Scales and centers the frame of Play in the stage. */
-  #R() {
+  #O() {
     const t = this.#s, e = t && this.#t.boards[t.path];
     if (!t || !e) return;
     const s = this.#h.getBoundingClientRect();
     if (s.width === 0 || s.height === 0) return;
-    const i = _(e, { w: s.width, h: s.height }, X);
+    const i = I(e, { w: s.width, h: s.height }, N);
     t.frame.style.left = `${(s.width - e.w * i) / 2}px`, t.frame.style.top = `${(s.height - e.h * i) / 2}px`, t.frame.style.transform = `scale(${i})`;
   }
-  #F(t, e) {
+  #U(t, e) {
     const s = this.#a.ownerDocument.createElement("iframe");
     return s.setAttribute("sandbox", "allow-scripts"), s.setAttribute("referrerpolicy", "no-referrer"), s.title = t.title || "Board", s.width = String(t.w), s.height = String(t.h), s.src = e, s;
   }
   /** The events that board.js in the frame of Play posts. */
   #Q = (t) => {
     const e = this.#s, s = t.data;
-    if (!e || t.source !== e.frame.contentWindow || s?.v !== Z || s.type !== "event") return;
+    if (!e || t.source !== e.frame.contentWindow || s?.v !== j || s.type !== "event") return;
     const i = s.data;
     s.name === "canvas.close" ? this.stop() : s.name === "canvas.step" && (i?.by === 1 || i?.by === -1) ? this.step(i.by) : s.name === "canvas.link" && typeof i?.href == "string" && this.#nt(i.href);
   };
   /** A link in a board: a board moves Play, and another file of the bundle shows in the stage. */
   #nt(t) {
-    const e = N(this.#t, t, this.#f);
+    const e = $(this.#t, t, this.#f);
     if (e) {
       this.play(e);
       return;
@@ -531,42 +531,42 @@ class G {
     } catch {
       return;
     }
-    s && i.href.startsWith(new URL("./", this.#f).href) && this.#T(s, i.href);
+    s && i.href.startsWith(new URL("./", this.#f).href) && this.#N(s, i.href);
   }
-  #_() {
+  #X() {
     if (!(this.#z || !this.#c || this.#c.size > 0)) {
       this.#z = !0;
       for (const t of this.#V.splice(0)) t();
     }
   }
   #q(t) {
-    this.#c?.delete(t), this.#_();
+    this.#c?.delete(t), this.#X();
   }
-  #O() {
+  #C() {
     const t = this.#r.getBoundingClientRect();
-    t.width === 0 || t.height === 0 || (this.#x && this.#e.size > 0 && this.#tt(), !(t.width === this.#i.w && t.height === this.#i.h) && (this.#i = { w: t.width, h: t.height }, this.#j && this.#e.size > 0 ? this.fit() : this.#N()));
+    t.width === 0 || t.height === 0 || (this.#x && this.#e.size > 0 && this.#tt(), !(t.width === this.#i.w && t.height === this.#i.h) && (this.#i = { w: t.width, h: t.height }, this.#S && this.#e.size > 0 ? this.fit() : this.#W()));
   }
-  #P(t, e = !1) {
-    e || (this.#j = !1), this.#l = t, this.#d.style.transform = `translate(${t.x}px, ${t.y}px) scale(${t.zoom})`, this.#d.style.setProperty("--inv", String(1 / t.zoom)), this.#r.style.backgroundPosition = `${t.x}px ${t.y}px`, this.#w.value = `${Math.round(t.zoom * 100)}%`, this.#et(t.zoom), e ? this.#p() : this.#N();
+  #R(t, e = !1) {
+    e || (this.#S = !1), this.#l = t, this.#d.style.transform = `translate(${t.x}px, ${t.y}px) scale(${t.zoom})`, this.#d.style.setProperty("--inv", String(1 / t.zoom)), this.#r.style.backgroundPosition = `${t.x}px ${t.y}px`, this.#w.value = `${Math.round(t.zoom * 100)}%`, this.#et(t.zoom), e ? this.#p() : this.#W();
   }
   /** Reads the area of each note. The scale is a transform, so offsets are world pixels. */
   #tt() {
     this.#H = this.#v.map(
       ({ el: t, spec: e }) => t.offsetWidth > 0 ? { x: e.x, y: e.y, w: t.offsetWidth, h: t.offsetHeight } : v(e)
-    ), this.#x = !1, this.#E = 0, this.#et(this.#l.zoom);
+    ), this.#x = !1, this.#A = 0, this.#et(this.#l.zoom);
   }
   /** Hides each label that meets a note or another board. A pan keeps the zoom and costs nothing. */
   #et(t) {
-    if (t === this.#E) return;
-    this.#E = t;
-    const e = S(this.#t, t, this.#x ? void 0 : this.#H);
+    if (t === this.#A) return;
+    this.#A = t;
+    const e = A(this.#t, t, this.#x ? void 0 : this.#H);
     for (const [s, i] of this.#y)
       i.hidden = e.has(s), this.#e.get(s)?.play.classList.toggle("hd", i.hidden);
   }
-  #N() {
-    this.#$(), this.#B = setTimeout(() => this.#p(), K);
+  #W() {
+    this.#_(), this.#B = setTimeout(() => this.#p(), D);
   }
-  #$() {
+  #_() {
     this.#B !== null && clearTimeout(this.#B), this.#B = null;
   }
   /**
@@ -574,16 +574,16 @@ class G {
    * middle first. During Play no board shows a frame.
    */
   #p() {
-    this.#$();
+    this.#_();
     const t = this.#l, e = { x: this.#i.w / 2, y: this.#i.h / 2 }, s = (n) => {
       const a = m(t, this.#t.boards[n]);
       return Math.hypot(a.x + a.w / 2 - e.x, a.y + a.h / 2 - e.y);
     }, i = new Set(
-      this.#s ? [] : T(this.#t, t, this.#i).filter((n) => this.#t.boards[n].w * t.zoom >= this.#X).sort((n, a) => s(n) - s(a)).slice(0, this.#K)
+      this.#s ? [] : C(this.#t, t, this.#i).filter((n) => this.#t.boards[n].w * t.zoom >= this.#K).sort((n, a) => s(n) - s(a)).slice(0, this.#Y)
     ), o = /* @__PURE__ */ new Set();
     for (const n of this.#e.values())
       if (i.has(n.path) && !n.frame && !n.placeholder) {
-        const a = this.#F(n.spec, this.boardURL(n.path).href);
+        const a = this.#U(n.spec, this.boardURL(n.path).href);
         a.tabIndex = -1, a.classList.add("ld"), n.el.classList.add("ld"), a.addEventListener(
           "load",
           () => {
@@ -595,13 +595,13 @@ class G {
         const a = n.frame;
         a.remove(), n.frame = null, n.el.classList.remove("ld"), this.#q(a);
       }
-    this.#c === null && this.state === "ready" && (this.#c = o, this.#_());
+    this.#c === null && this.state === "ready" && (this.#c = o, this.#X());
   }
   #st(t) {
     const e = this.#r.getBoundingClientRect();
     return { x: t.clientX - e.left, y: t.clientY - e.top };
   }
-  #Y(t) {
+  #F(t) {
     return (t instanceof Element ? t.closest("[data-board]") : null)?.dataset.board ?? null;
   }
   #at() {
@@ -609,18 +609,18 @@ class G {
     t.addEventListener(
       "wheel",
       (i) => {
-        if (i.preventDefault(), this.#A && (i.ctrlKey || i.metaKey)) return;
-        const o = F(i, this.#i.h);
+        if (i.preventDefault(), this.#E && (i.ctrlKey || i.metaKey)) return;
+        const o = _(i, this.#i.h);
         "zoom" in o ? this.zoomBy(o.zoom, this.#st(i)) : this.panBy(o.dx, o.dy);
       },
       { passive: !1 }
     ), t.addEventListener("gesturestart", (i) => {
-      i.preventDefault(), this.#A = { scale: 1, at: this.#st(i) };
+      i.preventDefault(), this.#E = { scale: 1, at: this.#st(i) };
     }), t.addEventListener("gesturechange", (i) => {
-      const o = this.#A, n = i.scale;
+      const o = this.#E, n = i.scale;
       !o || !(n > 0) || (i.preventDefault(), this.zoomBy(n / o.scale, o.at), o.scale = n);
     }), t.addEventListener("gestureend", () => {
-      this.#A = null;
+      this.#E = null;
     });
     const e = this.#o;
     e.addEventListener(
@@ -641,18 +641,18 @@ class G {
       this.#M?.id === i.pointerId && (this.#M = null, t.classList.remove("drag"), t.hasPointerCapture(i.pointerId) && t.releasePointerCapture(i.pointerId));
     };
     t.addEventListener("pointerup", s), t.addEventListener("pointercancel", s), t.addEventListener("dblclick", (i) => {
-      const o = this.#Y(i.target);
+      const o = this.#F(i.target);
       o && this.play(o);
     }), t.addEventListener("keydown", (i) => this.#ht(i)), t.addEventListener("focusin", (i) => {
       t.scrollLeft = t.scrollTop = 0;
-      const o = this.#Y(i.target);
-      if (!o || (this.#O(), this.#i.w === 0 || this.#i.h === 0)) return;
+      const o = this.#F(i.target);
+      if (!o || (this.#C(), this.#i.w === 0 || this.#i.h === 0)) return;
       const n = m(this.#l, this.#t.boards[o]);
-      n.x >= 0 && n.y >= 0 && n.x + n.w <= this.#i.w && n.y + n.h <= this.#i.h || this.#P(W(this.#l, this.#t.boards[o], this.#i));
+      n.x >= 0 && n.y >= 0 && n.x + n.w <= this.#i.w && n.y + n.h <= this.#i.h || this.#R(R(this.#l, this.#t.boards[o], this.#i));
     });
   }
   #ht(t) {
-    const e = t.shiftKey ? k * 5 : k, s = this.#Y(t.target);
+    const e = t.shiftKey ? k * 5 : k, s = this.#F(t.target);
     let i = !0;
     t.key === "Enter" && s ? this.play(s) : t.key === "!" || t.code === "Digit1" && t.shiftKey ? this.fit() : t.key === "+" || t.key === "=" ? this.zoomBy(u) : t.key === "-" || t.key === "_" ? this.zoomBy(1 / u) : t.key === "ArrowLeft" ? this.panBy(e, 0) : t.key === "ArrowRight" ? this.panBy(-e, 0) : t.key === "ArrowUp" ? this.panBy(0, e) : t.key === "ArrowDown" ? this.panBy(0, -e) : i = !1, i && t.preventDefault();
   }
@@ -679,7 +679,7 @@ function p(r, t, e, s, i) {
 if (typeof document < "u" && document.documentElement.hasAttribute("data-trebi-canvas")) {
   const r = document.getElementById("canvas");
   if (r) {
-    const t = new G(r, { host: window.trebi ?? null });
+    const t = new W(r, { host: window.trebi ?? null });
     window.trebi?.on("files.changed", (e) => {
       t.apply(e.paths);
     }), t.load().then(async () => {
@@ -688,5 +688,5 @@ if (typeof document < "u" && document.documentElement.hasAttribute("data-trebi-c
   }
 }
 export {
-  G as CanvasViewer
+  W as CanvasViewer
 };

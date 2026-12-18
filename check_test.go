@@ -18,14 +18,14 @@ import (
 func TestParseRefresh(t *testing.T) {
 	t.Parallel()
 	cases := map[string]bool{
-		"@every 1m":     true,
-		"@every 30s":    false,
-		"@every 24h":    true,
-		"0 9 * * 1-5":   true,
-		"0 9 * *":       false,
-		"not a cron":    false,
-		"@every 1m x":   false,
-		"0 0 0 * * *":   false,
+		"@every 1m":   true,
+		"@every 30s":  false,
+		"@every 24h":  true,
+		"0 9 * * 1-5": true,
+		"0 9 * *":     false,
+		"not a cron":  false,
+		"@every 1m x": false,
+		"0 0 0 * * *": false,
 	}
 	for spec, ok := range cases {
 		if err := ParseRefresh(spec); (err == nil) != ok {
@@ -73,6 +73,68 @@ func TestCheck(t *testing.T) {
 				"doc.md":     "# Title\n",
 			},
 			want: Report{Kind: KindDoc, Entry: DocEntry, Tier: TierB, Files: 2},
+		},
+		{
+			name:  "prose mentions runtime",
+			files: map[string]string{"index.html": `<p>scripts only from /_t/</p><code>claude.use(name)</code>`},
+			want:  Report{Kind: KindHTML, Entry: "index.html", Tier: TierA, Files: 1},
+		},
+		{
+			name:  "comment mentions claude",
+			files: map[string]string{"index.html": `<!-- window.claude -->`},
+			want:  Report{Kind: KindHTML, Entry: "index.html", Tier: TierA, Files: 1},
+		},
+		{
+			name: "css calls claude",
+			files: map[string]string{
+				"index.html": "<p>ok</p>",
+				"a.css":      "/* claude.use( */",
+			},
+			want: Report{Kind: KindHTML, Entry: "index.html", Tier: TierA, Files: 2},
+		},
+		{
+			name: "markdown mentions claude",
+			files: map[string]string{
+				"index.html": "<p>ok</p>",
+				"notes.md":   "claude.use(",
+			},
+			want: Report{Kind: KindHTML, Entry: "index.html", Tier: TierA, Files: 2},
+		},
+		{
+			name:  "script src runtime",
+			files: map[string]string{"index.html": `<script type="module" src="/_t/elements@1/trebi.js"></script>`},
+			want:  Report{Kind: KindHTML, Entry: "index.html", Tier: TierC, Uses: []string{"trebi.use"}, Files: 1},
+		},
+		{
+			name:  "link href runtime",
+			files: map[string]string{"index.html": `<link rel="stylesheet" href="/_t/elements@1/theme.css">`},
+			want:  Report{Kind: KindHTML, Entry: "index.html", Tier: TierC, Uses: []string{"trebi.use"}, Files: 1},
+		},
+		{
+			name:  "onclick claude",
+			files: map[string]string{"index.html": `<button onclick="claude.use('x')">Go</button>`},
+			want:  Report{Kind: KindHTML, Entry: "index.html", Tier: TierC, Uses: []string{"claude.use"}, Files: 1},
+		},
+		{
+			name:  "text/plain script",
+			files: map[string]string{"index.html": `<script type="text/plain">import "/_t/x.js"; claude.use(1)</script>`},
+			want:  Report{Kind: KindHTML, Entry: "index.html", Tier: TierA, Files: 1},
+		},
+		{
+			name: "js file runtime import",
+			files: map[string]string{
+				"index.html": "<p>ok</p>",
+				"app.js":     `import "/_t/elements@1/index.js";`,
+			},
+			want: Report{Kind: KindHTML, Entry: "index.html", Tier: TierC, Uses: []string{"trebi.use"}, Files: 2},
+		},
+		{
+			name: "two files load runtime",
+			files: map[string]string{
+				"index.html": `<script src="/_t/elements@1/trebi.js"></script>`,
+				"other.html": `<script src="/_t/elements@1/trebi.js"></script>`,
+			},
+			want: Report{Kind: KindHTML, Entry: "index.html", Tier: TierC, Uses: []string{"trebi.use"}, Files: 2},
 		},
 		{
 			name:  "reserved path",
@@ -130,6 +192,60 @@ func TestCheck(t *testing.T) {
 	var inv *InvalidError
 	if !errors.As(err, &inv) || inv.Fields[0].Field != "manifest.elements" {
 		t.Fatalf("elements major: %v", err)
+	}
+}
+
+// TestScriptsOf gives the script parts of one file.
+func TestScriptsOf(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		file string
+		body string
+		srcs []string
+		code []string
+	}{
+		{
+			name: "html with mixed scripts",
+			file: "index.html",
+			body: `<script type="module" src="/_t/elements@1/trebi.js"></script>` +
+				`<script>window.claude.use("x")</script>` +
+				`<script type="text/plain">claude.use(1)</script>` +
+				`<button onclick="claude.use('x')">Go</button>`,
+			srcs: []string{"/_t/elements@1/trebi.js"},
+			code: []string{`window.claude.use("x")`, `claude.use('x')`},
+		},
+		{
+			name: "typescript import",
+			file: "app.ts",
+			body: `import "/_t/elements@1/index.js";`,
+			srcs: []string{"/_t/elements@1/index.js"},
+			code: []string{`import "/_t/elements@1/index.js";`},
+		},
+		{
+			name: "css is not code",
+			file: "a.css",
+			body: "/* claude.use( */",
+		},
+		{
+			name: "broken html tail",
+			file: "index.html",
+			body: `<script>window.claude`,
+			code: []string{"window.claude"},
+		},
+	}
+	for _, c := range cases {
+		sp := scriptsOf(c.file, []byte(c.body))
+		if strings.Join(sp.Srcs, "|") != strings.Join(c.srcs, "|") {
+			t.Errorf("%s: srcs = %q, want %q", c.name, sp.Srcs, c.srcs)
+		}
+		var code []string
+		for _, b := range sp.Code {
+			code = append(code, string(b))
+		}
+		if strings.Join(code, "|") != strings.Join(c.code, "|") {
+			t.Errorf("%s: code = %q, want %q", c.name, code, c.code)
+		}
 	}
 }
 
@@ -196,12 +312,12 @@ func TestCheckContract(t *testing.T) {
 func TestSkip(t *testing.T) {
 	t.Parallel()
 	for p, want := range map[string]bool{
-		".git/config":          true,
-		"a/node_modules/x":     true,
-		".trebi/x":             true,
-		"a/.trebi-write-1":     true,
-		"index.html":           false,
-		"assets/logo.svg":      false,
+		".git/config":      true,
+		"a/node_modules/x": true,
+		".trebi/x":         true,
+		"a/.trebi-write-1": true,
+		"index.html":       false,
+		"assets/logo.svg":  false,
 	} {
 		if got := Skip(p); got != want {
 			t.Errorf("Skip(%q) = %v", p, got)
@@ -238,6 +354,6 @@ func TestCheckBundleDir(t *testing.T) {
 		t.Fatal(err)
 	}
 	if rep.Files != 2 || rep.Entry != "index.html" || rep.Tier != TierA {
-	t.Fatalf("report %+v", rep)
+		t.Fatalf("report %+v", rep)
 	}
 }

@@ -6,8 +6,11 @@ import (
 	"io/fs"
 	"maps"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
+
+	"golang.org/x/net/html"
 
 	"github.com/trebi-ai/trebi-artifacts/elements"
 )
@@ -168,9 +171,15 @@ func Check(ctx context.Context, fsys fs.FS, o CheckOptions) (Report, error) {
 		}
 	}
 	// A page that needs the host runtime or a capability stays on its host.
+	// The runtime and the Claude bridge count only where a browser runs code.
+	parts := make(map[string]scriptParts, len(files))
 	for p, raw := range files {
-		if usesRuntime(p, raw) {
+		parts[p] = scriptsOf(p, raw)
+	}
+	for _, sp := range parts {
+		if usesRuntime(sp) {
 			rep.Uses = append(rep.Uses, "trebi.use")
+			break
 		}
 	}
 	if m != nil && len(m.Capabilities) > 0 {
@@ -178,11 +187,10 @@ func Check(ctx context.Context, fsys fs.FS, o CheckOptions) (Report, error) {
 			rep.Uses = append(rep.Uses, "trebi.use")
 		}
 	}
-	for _, raw := range files {
-		if bytes.Contains(raw, []byte("window.claude")) || bytes.Contains(raw, []byte("claude.use(")) {
-			if !slices.Contains(rep.Uses, "claude.use") {
-				rep.Uses = append(rep.Uses, "claude.use")
-			}
+	for _, sp := range parts {
+		if usesClaude(sp) {
+			rep.Uses = append(rep.Uses, "claude.use")
+			break
 		}
 	}
 	slices.Sort(rep.Uses)
@@ -209,12 +217,148 @@ func Check(ctx context.Context, fsys fs.FS, o CheckOptions) (Report, error) {
 	return rep, nil
 }
 
-// usesRuntime reports whether a file loads the runtime under /_t/.
-func usesRuntime(p string, raw []byte) bool {
-	ext := strings.ToLower(path.Ext(p))
-	switch ext {
-	case ".html", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs":
-		return bytes.Contains(raw, []byte("/_t/"))
+// scriptParts holds the parts of one file where a browser runs code or loads
+// code from. Srcs holds the URLs that load code: script src, link href with
+// rel stylesheet, modulepreload or preload, and the import specifiers of Code.
+// Code holds the source text that the browser runs.
+type scriptParts struct {
+	Srcs []string
+	Code [][]byte
+}
+
+var importPatterns = []*regexp.Regexp{
+	regexp.MustCompile(`\bimport\s*["']([^"']+)["']`),
+	regexp.MustCompile(`\bfrom\s*["']([^"']+)["']`),
+	regexp.MustCompile(`\bimport\s*\(\s*["']([^"']+)["']`),
+}
+
+// scriptsOf gives the script parts of one file. A script file is all Code. An
+// HTML file goes through the tokenizer: the text of each script of a code
+// type, and the value of each on* attribute, is Code; script src and the href
+// of a link that loads code go in Srcs. Each other file type gives an empty
+// value. A tokenizer error ends the scan of that file.
+func scriptsOf(p string, raw []byte) scriptParts {
+	var sp scriptParts
+	switch strings.ToLower(path.Ext(p)) {
+	case ".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx":
+		sp.Code = append(sp.Code, raw)
+		sp.Srcs = appendImports(nil, raw)
+		return sp
+	case ".html", ".htm":
+	default:
+		return sp
+	}
+	z := html.NewTokenizer(bytes.NewReader(raw))
+	inScript := false
+	for {
+		switch z.Next() {
+		case html.ErrorToken:
+			sp.Srcs = appendImports(sp.Srcs, sp.Code...)
+			return sp
+		case html.StartTagToken, html.SelfClosingTagToken:
+			name, _ := z.TagName()
+			tag := strings.ToLower(string(name))
+			var src, href, rel, typ string
+			hasSrc, hasHref, hasRel, hasType := false, false, false, false
+			more := true
+			for more {
+				key, val, moreAttr := z.TagAttr()
+				more = moreAttr
+				k := strings.ToLower(string(key))
+				switch k {
+				case "src":
+					src, hasSrc = string(val), true
+				case "href":
+					href, hasHref = string(val), true
+				case "rel":
+					rel, hasRel = string(val), true
+				case "type":
+					typ, hasType = string(val), true
+				}
+				if len(k) > 2 && strings.HasPrefix(k, "on") {
+					sp.Code = append(sp.Code, []byte(string(val)))
+				}
+			}
+			switch tag {
+			case "script":
+				inScript = !hasType || scriptTypeIsCode(typ)
+				if hasSrc {
+					sp.Srcs = append(sp.Srcs, src)
+				}
+			case "link":
+				if hasHref && hasRel && linkRelIsCode(rel) {
+					sp.Srcs = append(sp.Srcs, href)
+				}
+			}
+		case html.TextToken:
+			if inScript {
+				sp.Code = append(sp.Code, z.Text())
+			}
+		case html.EndTagToken:
+			if name, _ := z.TagName(); strings.EqualFold(string(name), "script") {
+				inScript = false
+			}
+		}
+	}
+}
+
+// scriptTypeIsCode reports whether a script type holds code that a browser
+// runs.
+func scriptTypeIsCode(typ string) bool {
+	switch strings.ToLower(strings.TrimSpace(typ)) {
+	case "module", "text/javascript", "application/javascript", "text/babel", "text/jsx":
+		return true
+	}
+	return false
+}
+
+// linkRelIsCode reports whether a link rel loads code.
+func linkRelIsCode(rel string) bool {
+	for _, field := range strings.Fields(strings.ToLower(rel)) {
+		switch field {
+		case "stylesheet", "modulepreload", "preload":
+			return true
+		}
+	}
+	return false
+}
+
+// appendImports adds the import specifiers of code to dst, once each.
+func appendImports(dst []string, codes ...[]byte) []string {
+	for _, code := range codes {
+		for _, re := range importPatterns {
+			for _, m := range re.FindAllSubmatch(code, -1) {
+				spec := string(m[1])
+				if !slices.Contains(dst, spec) {
+					dst = append(dst, spec)
+				}
+			}
+		}
+	}
+	return dst
+}
+
+// usesRuntime reports whether a script part loads the runtime under /_t/.
+func usesRuntime(sp scriptParts) bool {
+	for _, src := range sp.Srcs {
+		if strings.HasPrefix(src, "/_t/") {
+			return true
+		}
+	}
+	for _, code := range sp.Code {
+		if bytes.Contains(code, []byte("/_t/")) {
+			return true
+		}
+	}
+	return false
+}
+
+// usesClaude reports whether a script part calls the Claude bridge.
+func usesClaude(sp scriptParts) bool {
+	for _, code := range sp.Code {
+		if bytes.Contains(code, []byte("window.claude")) || bytes.Contains(code, []byte("claude.use(")) {
+			return true
+		}
 	}
 	return false
 }
@@ -222,7 +366,7 @@ func usesRuntime(p string, raw []byte) bool {
 // loadsRuntime reports whether any page of the bundle loads /_t/.
 func loadsRuntime(files map[string][]byte) bool {
 	for p, raw := range files {
-		if usesRuntime(p, raw) {
+		if usesRuntime(scriptsOf(p, raw)) {
 			return true
 		}
 	}
@@ -234,4 +378,3 @@ func IsJSXEntry(p string) bool { return isJSXEntry(p) }
 
 // IsBuildInput reports whether a build can import the file.
 func IsBuildInput(p string) bool { return isBuildInput(p) }
-

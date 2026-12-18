@@ -1,0 +1,10 @@
+{
+  "kind": "html",
+  "entry": "index.html",
+  "tier": "C",
+  "uses": [
+    "claude.use"
+  ],
+  "files": 1,
+  "bytes": 80
+}
