@@ -36,7 +36,7 @@ This repository may name Trebi. `trebi` owns the contract. This repository follo
 | `doc.go`, `canvas.go`, `jsx.go` | The doc viewer, the canvas board page, and the React build of a JSX entry (`Build`). |
 | `report.go`, `reportlib.md.tmpl`, `export.go`, `docx.go`, `sanitize.go` | `ReportTemplate` loads, checks, fills, and renders a report. `Export` gives HTML, Markdown, or DOCX. `sanitize.go` holds the HTML policy of a doc. |
 | `dirstore/` | A `Store` of a folder. `New(root)` reads and writes `<root>/<id>/<n>/`. `NewBundle(dir, id)` is a read-only store of one folder. |
-| `portable.go` | `BuildPortable` makes a copy of a bundle that opens from a folder with no host: a plain page copies its files, a doc and a report become one `index.html`, and a canvas, a React page, or a page that needs the host give an error. |
+| `portable.go` | `BuildPortable` makes a copy of a bundle that opens from a folder with no host: a plain page copies its files, a doc and a report become one `index.html`, a React page and a canvas get the runtime under `t/` with the `/_t/` paths rewritten, and a bundle that needs a host gives an error. |
 | `cli/` | The commands of the CLI: `check`, `build`, `export`, `render`, and `serve`. `Command(Options)` is the root for the binary, and `Commands(Options)` are the subcommands that trebi mounts. |
 | `cmd/trebi-artifacts/` | The binary `trebi-artifacts`. |
 | `elements/` | The JS package: `package.json`, the configs, `src/`, `scripts/`, `test/`, `examples/`, `kits/`, `schema/`, and `packs/`. |
@@ -149,7 +149,7 @@ pnpm check:packs      # the committed packs equal a fresh build
 
 go test ./...        # the Go module at the root; run it from the repo root
 go run ./cmd/trebi-artifacts check <dir> [--json]
-go run ./cmd/trebi-artifacts build <dir> --portable -o <out> [--data f.json] [--json]
+go run ./cmd/trebi-artifacts build <dir> --portable -o <out> [--data f.json] [--assets] [--json]
 go run ./cmd/trebi-artifacts export <dir> --format html|docx|md|pdf -o <file>
 go run ./cmd/trebi-artifacts render <dir> [--data f.json] [-o <file>]
 go run ./cmd/trebi-artifacts serve <dir> [--addr 127.0.0.1:0] [--open]

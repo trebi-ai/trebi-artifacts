@@ -64,7 +64,7 @@ go run ./cmd/trebi-artifacts render ./my-report --data cars.json
 go run ./cmd/trebi-artifacts serve ./my-page [--addr 127.0.0.1:0] [--open]
 ```
 
-`check` runs `core.Check`. Tier A is a plain page, Tier B needs a static copy, and Tier C needs a host. `build --portable` copies a plain page, or writes one `index.html` of a doc or a report. A bundle that needs a host gives an error.
+`check` runs `core.Check`. Tier A is a plain page, Tier B needs a static copy, and Tier C needs a host. `build --portable` copies a plain page, writes one `index.html` of a doc or a report, or makes a portable copy of a React page, a canvas, or a page that loads `/_t/`. The copy holds the runtime files that the page loads under `t/` and leaves out the assets unless `--assets` is set. A bundle that needs a host gives an error.
 
 `export` writes the doc of a folder as a file: `--format md|html|docx|pdf` with `-o <file>`. A report is filled with its data file first. `pdf` prints the HTML with headless Chrome or Chromium; a machine with no browser gets an error that names it. `render` fills the report of a folder and prints its subject and its Markdown; `--data` gives other data, and `-o <file>` writes the Markdown to a file.
 

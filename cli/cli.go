@@ -172,7 +172,7 @@ func (a *app) checkCommand() *cli.Command {
 	}
 }
 
-const buildArgs = "<dir> --portable -o <out> [--data f.json] [--json]"
+const buildArgs = "<dir> --portable -o <out> [--data f.json] [--assets] [--json]"
 
 func (a *app) buildCommand() *cli.Command {
 	return &cli.Command{
@@ -180,9 +180,10 @@ func (a *app) buildCommand() *cli.Command {
 		Usage:     "Build a folder into a copy that opens with no host",
 		ArgsUsage: buildArgs,
 		Flags: []cli.Flag{
-			&cli.BoolFlag{Name: "portable", Usage: "make a portable copy: a plain page, or one index.html of a doc or a report"},
+			&cli.BoolFlag{Name: "portable", Usage: "make a portable copy: a plain page, one index.html of a doc or a report, a React page, a canvas, or a page that loads the runtime"},
 			&cli.StringFlag{Name: "out", Aliases: []string{"o"}, Usage: "the folder that receives the build; it must be empty"},
 			&cli.StringFlag{Name: "data", Usage: "the JSON file with the data of a report"},
+			&cli.BoolFlag{Name: "assets", Usage: "add the assets of the runtime, such as the DuckDB WASM"},
 			&cli.BoolFlag{Name: "json", Usage: "print the result as JSON"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
@@ -203,7 +204,7 @@ func (a *app) buildCommand() *cli.Command {
 					return fmt.Errorf("read %s: %w", f, err)
 				}
 			}
-			p, err := artifacts.BuildPortable(ctx, os.DirFS(dir), artifacts.PortableOptions{Out: out, Data: data, Elements: a.elements})
+			p, err := artifacts.BuildPortable(ctx, os.DirFS(dir), artifacts.PortableOptions{Out: out, Data: data, Elements: a.elements, Assets: cmd.Bool("assets")})
 			if err != nil {
 				a.printErr(err)
 				return exit(1)
