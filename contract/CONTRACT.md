@@ -103,6 +103,10 @@ A `request` names a `capability` and a `method`. `args` is the object of the tab
 - `save_as` names a dataset that keeps the rows of the result.
 - Reads of the rows of a dataset use the content link directly and have no method.
 
+## App descriptions
+
+An app description is a `trebi.json` with `"schema": "trebi-app/1"` and `"kind": "app"`. It has `title` (1 to 80 characters), `description`, and `entry`, and it can have `icon`, `capabilities` (`connectors`, `ask`, and `db` only, where `ask` is `true` or `false`), and the app blocks `runtime`, `tools`, `service`, `data`, `access`, `skill`, and `secrets`. It has no `type`, `elements`, `datasets`, `params`, or `report`. The page host core accepts the envelope only: it sets the kind of the bundle to `app` and keeps each app block as it is. Only `trebi` reads the app blocks and checks their rules. A page, a doc, or a canvas that uses an app key, and a manifest with another schema, get 422 `invalid`. The fixtures are `manifest/valid/app-*.json`, `manifest/invalid/app-*.json`, and the bundle of `check/app-bundle/`.
+
 ## Docs
 
 A doc is a bundle with `trebi.json` `{"type":"doc"}`. The entry is `doc.md` unless the manifest names another `.md` file. `doc.md` is Markdown. A top-level fence whose info string is `t-<element> #<id>` is an element block, for example ```` ```t-chart #revenue ````. The body is JSON: the chart spec for `t-chart`, the attributes for the other elements. An id uses `A-Z`, `a-z`, `0-9`, `_` and `-`, and is unique in the doc. A save that breaks one of these rules gets 422 `invalid`.

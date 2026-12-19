@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/robfig/cron/v3"
 	"golang.org/x/text/language"
@@ -31,14 +32,25 @@ const (
 	reservedPrefix = "_t/"
 )
 
+// AppSchema is the schema of an app description in trebi.json. A manifest
+// with it describes an app: a page with its own tools, service, and data.
+const AppSchema = "trebi-app/1"
+
 // Manifest is the parsed trebi.json of a bundle. The connectors capability
 // and the dataset sources name the operations that need the access of the
 // user (see RequiredOps). The db capability names the collections of the
 // page. Params are the values that a person can change; a dataset source
 // takes them as "{param.x}". Trebi stores the other capabilities and does not
 // use them yet. Icon is the path of the picture of the tab of the host page.
+// With the schema AppSchema, the manifest is an app description: Kind, Title,
+// and Description name it, and Runtime, Tools, Service, Data, Access, Skill,
+// and Secrets stay raw. Only trebi reads the app blocks.
 type Manifest struct {
+	Schema       string                     `json:"schema,omitempty"`
 	Type         Kind                       `json:"type"`
+	Kind         Kind                       `json:"kind,omitempty"`
+	Title        string                     `json:"title,omitempty"`
+	Description  string                     `json:"description,omitempty"`
 	Entry        string                     `json:"entry"`
 	Elements     string                     `json:"elements,omitempty"`
 	Capabilities map[string]json.RawMessage `json:"capabilities,omitempty"`
@@ -46,7 +58,36 @@ type Manifest struct {
 	Params       json.RawMessage            `json:"params,omitempty"`
 	Report       *ReportSpec                `json:"report,omitempty"`
 	Icon         string                     `json:"icon,omitempty"`
+	Runtime      json.RawMessage            `json:"runtime,omitempty"`
+	Tools        json.RawMessage            `json:"tools,omitempty"`
+	Service      json.RawMessage            `json:"service,omitempty"`
+	Data         json.RawMessage            `json:"data,omitempty"`
+	Access       string                     `json:"access,omitempty"`
+	Skill        string                     `json:"skill,omitempty"`
+	Secrets      json.RawMessage            `json:"secrets,omitempty"`
 }
+
+// appKeys are the keys that only an app description uses.
+//
+//nolint:gochecknoglobals // static table, never mutated
+var appKeys = []string{"kind", "title", "description", "runtime", "tools", "service", "data", "access", "skill", "secrets"}
+
+// appCapabilityKeys are the capabilities that an app description can declare.
+//
+//nolint:gochecknoglobals // static table, never mutated
+var appCapabilityKeys = []string{"connectors", "ask", "db"}
+
+// pageKeys are the keys of a page manifest that an app description refuses.
+// The value is the message of the field error.
+//
+//nolint:gochecknoglobals // static table, never mutated
+var pageKeys = map[string]string{
+	"type": "use kind in trebi-app/1", "report": "not in trebi-app/1", "datasets": "not in trebi-app/1",
+	"params": "not in trebi-app/1", "elements": "not in trebi-app/1",
+}
+
+// maxTitleRunes is the length of the title of an app description.
+const maxTitleRunes = 80
 
 var elementsRE = regexp.MustCompile(`^[0-9]+$`)
 
@@ -58,7 +99,9 @@ var iconRE = regexp.MustCompile(`\.(png|svg|ico|webp)$`)
 //nolint:gochecknoglobals // static table, never mutated
 var capabilityKeys = []string{"data", "connectors", "db", "ask", "downloads", "assets", "comments", "user", "window", "files", "room", "speech"}
 
-// ParseManifest reads and checks a trebi.json. A missing type means app.
+// ParseManifest reads and checks a trebi.json. A missing type means app. An
+// app description (schema trebi-app/1) sets Type to app and keeps its app
+// blocks raw.
 func ParseManifest(data []byte) (*Manifest, []FieldError) {
 	var m Manifest
 	dec := json.NewDecoder(bytes.NewReader(data))
@@ -66,10 +109,44 @@ func ParseManifest(data []byte) (*Manifest, []FieldError) {
 	if err := dec.Decode(&m); err != nil {
 		return nil, []FieldError{{Field: "manifest", Message: "is not valid: " + err.Error()}}
 	}
+	// The keys that the manifest sets tell an absent block from an empty one.
+	var keys map[string]json.RawMessage
+	_ = json.Unmarshal(data, &keys)
+	set := func(key string) bool { return isSet(keys[key]) }
+	var errs []FieldError
+	app := false
+	switch m.Schema {
+	case "":
+		for _, key := range appKeys {
+			if set(key) {
+				errs = append(errs, FieldError{Field: "manifest." + key, Message: `needs "schema": "` + AppSchema + `"`})
+			}
+		}
+	case AppSchema:
+		app = true
+		if m.Kind != KindApp {
+			errs = append(errs, FieldError{Field: "manifest.kind", Message: "must be app in trebi-app/1"})
+		}
+		m.Type = KindApp
+		switch {
+		case m.Title == "":
+			errs = append(errs, FieldError{Field: "manifest.title", Message: "is required"})
+		case utf8.RuneCountInString(m.Title) > maxTitleRunes:
+			errs = append(errs, FieldError{Field: "manifest.title", Message: fmt.Sprintf("must be 1 to %d characters", maxTitleRunes)})
+		}
+		for key, msg := range pageKeys {
+			if set(key) {
+				errs = append(errs, FieldError{Field: "manifest." + key, Message: msg})
+			}
+		}
+		// The page-only blocks give no second error.
+		m.Elements, m.Datasets, m.Params, m.Report = "", nil, nil, nil
+	default:
+		errs = append(errs, FieldError{Field: "manifest.schema", Message: fmt.Sprintf("unknown schema %q; use %s", m.Schema, AppSchema)})
+	}
 	if m.Type == "" {
 		m.Type = KindApp
 	}
-	var errs []FieldError
 	switch m.Type {
 	case KindApp:
 	case KindDoc:
@@ -105,7 +182,14 @@ func ParseManifest(data []byte) (*Manifest, []FieldError) {
 	for key := range m.Capabilities {
 		if !slices.Contains(capabilityKeys, key) {
 			errs = append(errs, FieldError{Field: "manifest.capabilities." + key, Message: "unknown capability"})
+			continue
 		}
+		if app && !slices.Contains(appCapabilityKeys, key) {
+			errs = append(errs, FieldError{Field: "manifest.capabilities." + key, Message: "not in trebi-app/1"})
+		}
+	}
+	if app {
+		errs = append(errs, m.appAsk()...)
 	}
 	_, opErrs := m.ops()
 	errs = append(errs, opErrs...)
@@ -122,6 +206,31 @@ func ParseManifest(data []byte) (*Manifest, []FieldError) {
 		return nil, errs
 	}
 	return &m, nil
+}
+
+// isSet reports whether a raw JSON value is present and is not null.
+func isSet(raw json.RawMessage) bool {
+	return len(raw) > 0 && !bytes.Equal(bytes.TrimSpace(raw), []byte("null"))
+}
+
+// appAsk reads the ask capability of an app description. It must be a JSON
+// boolean. False leaves Capabilities, and true becomes an empty object, so
+// the page bridge and Check see the set of a page manifest.
+func (m *Manifest) appAsk() []FieldError {
+	raw, ok := m.Capabilities[string(CapAsk)]
+	if !ok {
+		return nil
+	}
+	var b bool
+	if json.Unmarshal(raw, &b) != nil {
+		return []FieldError{{Field: "manifest.capabilities.ask", Message: "must be true or false"}}
+	}
+	if !b {
+		delete(m.Capabilities, string(CapAsk))
+		return nil
+	}
+	m.Capabilities[string(CapAsk)] = json.RawMessage(`{}`)
+	return nil
 }
 
 // ReportSpec is the report block of a doc. The daemon fills Template with

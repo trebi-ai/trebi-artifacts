@@ -1,0 +1,10 @@
+{"schema":"trebi-app/1","kind":"app","title":"Designs",
+ "description":"Furniture designs in 3D, with sizes, cut lists and parts",
+ "entry":"web/index.html",
+ "runtime":{"uv":{"python":"3.12"}},
+ "tools":[{"name":"designs","script":"designs","description":"Make, check and build a design"}],
+ "service":null,
+ "data":{"database":"app.db","serve":["designs/"]},
+ "access":"private_network","skill":"skill/",
+ "capabilities":{"connectors":{"read":[],"write":[]},"ask":false},
+ "secrets":[]}

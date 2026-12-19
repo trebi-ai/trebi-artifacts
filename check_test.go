@@ -323,12 +323,22 @@ func TestCheckContract(t *testing.T) {
 func TestSkip(t *testing.T) {
 	t.Parallel()
 	for p, want := range map[string]bool{
-		".git/config":      true,
-		"a/node_modules/x": true,
-		".trebi/x":         true,
-		"a/.trebi-write-1": true,
-		"index.html":       false,
-		"assets/logo.svg":  false,
+		".git/config":         true,
+		"a/node_modules/x":    true,
+		".trebi/x":            true,
+		"a/.trebi-write-1":    true,
+		".venv/x":             true,
+		"a/__pycache__/b.pyc": true,
+		"x.pyc":               true,
+		".ruff_cache/y":       true,
+		".ty/z":               true,
+		".ty_cache/z":         true,
+		"a/.mypy_cache/b/c":   true,
+		"index.html":          false,
+		"assets/logo.svg":     false,
+		"src/app.py":          false,
+		"src/_cache.py":       false,
+		"src/cache.py":        false,
 	} {
 		if got := Skip(p); got != want {
 			t.Errorf("Skip(%q) = %v", p, got)

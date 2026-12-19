@@ -54,14 +54,24 @@ type Report struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// Skip reports whether a file of a folder save stays out of the bundle.
+// Skip reports whether a file of a folder save stays out of the bundle. It
+// skips the folders of git, of node, and of Trebi, the environment and the
+// cache folders of Python, and the compiled Python files.
 func Skip(rel string) bool {
 	for _, seg := range strings.Split(rel, "/") {
-		if seg == ".git" || seg == "node_modules" || seg == ".trebi" {
+		if _, ok := skipDirs[seg]; ok || (strings.HasPrefix(seg, ".") && strings.HasSuffix(seg, "_cache")) {
 			return true
 		}
 	}
-	return strings.HasPrefix(path.Base(rel), ".trebi-write-")
+	return strings.HasSuffix(rel, ".pyc") || strings.HasPrefix(path.Base(rel), ".trebi-write-")
+}
+
+// skipDirs are the folder names that stay out of a bundle, at each depth.
+//
+//nolint:gochecknoglobals // static table, never mutated
+var skipDirs = map[string]struct{}{
+	".git": {}, "node_modules": {}, ".trebi": {},
+	".venv": {}, "__pycache__": {}, ".pytest_cache": {}, ".ruff_cache": {}, ".mypy_cache": {}, ".ty": {},
 }
 
 // Check runs the put rules of Trebi on a folder, with no store. It walks the

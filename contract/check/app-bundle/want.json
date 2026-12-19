@@ -1,0 +1,8 @@
+{
+  "kind": "app",
+  "entry": "web/index.html",
+  "tier": "C",
+  "uses": ["trebi.use"],
+  "files": 5,
+  "bytes": 707
+}

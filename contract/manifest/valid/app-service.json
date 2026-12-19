@@ -1,0 +1,9 @@
+{"schema":"trebi-app/1","kind":"app","title":"Pulse",
+ "description":"Counts the pulses of the day",
+ "entry":"web/index.html",
+ "runtime":{"uv":{"python":"3.12"}},
+ "service":{"script":"pulse","start":"always","restart":"on-failure","health":"/healthz","routes":["/api/"]},
+ "data":{"database":"app.db","serve":["out/"]},
+ "access":"local","skill":"skill/",
+ "capabilities":{"ask":true},
+ "secrets":["PULSE_KEY"]}

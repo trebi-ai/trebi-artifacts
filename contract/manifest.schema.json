@@ -2,31 +2,31 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://trebi.ai/schema/trebi.json",
   "title": "trebi.json",
-  "description": "The manifest of an artifact bundle.",
+  "description": "The manifest of an artifact bundle: a page, a doc, or a canvas, or an app description with the schema trebi-app/1.",
   "type": "object",
   "additionalProperties": false,
-  "allOf": [
-    {
-      "if": {"properties": {"type": {"const": "doc"}}, "required": ["type"]},
-      "then": {"properties": {"entry": {"pattern": "\\.md$"}}}
-    },
-    {
-      "if": {"properties": {"type": {"const": "canvas"}}, "required": ["type"]},
-      "then": {"properties": {"entry": {"pattern": "\\.json$"}}}
-    },
-    {
-      "if": {"properties": {"type": {"enum": ["doc", "canvas"]}}, "required": ["type"]},
-      "else": {"required": ["entry"]}
-    },
-    {
-      "if": {"required": ["report"]},
-      "then": {"properties": {"type": {"const": "doc"}}, "required": ["type"]}
-    }
-  ],
   "properties": {
+    "schema": {
+      "description": "The schema of an app description. A page, a doc, or a canvas has no schema.",
+      "const": "trebi-app/1"
+    },
     "type": {
-      "description": "The kind of the bundle: app, doc, or canvas.",
+      "description": "The kind of the bundle: app, doc, or canvas. An app description uses kind.",
       "enum": ["app", "doc", "canvas"]
+    },
+    "kind": {
+      "description": "The kind of an app description. It is app.",
+      "const": "app"
+    },
+    "title": {
+      "description": "The name of the app, from 1 to 80 characters.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "description": {
+      "description": "One sentence on what the app does.",
+      "type": "string"
     },
     "entry": {
       "description": "The path of the file that the viewer opens. A doc defaults to doc.md and needs a .md file. A canvas defaults to canvas.json and needs a .json file.",
@@ -40,7 +40,7 @@
       "pattern": "^[0-9]+$"
     },
     "capabilities": {
-      "description": "The powers that the page asks for. Trebi stores them and does not enforce them yet.",
+      "description": "The powers that the page asks for. An app description can ask for connectors, ask, and db only.",
       "type": "object",
       "propertyNames": {
         "enum": ["data", "connectors", "db", "ask", "downloads", "assets", "comments", "user", "window", "files", "room", "speech"]
@@ -84,6 +84,124 @@
           }
         }
       }
+    },
+    "runtime": {
+      "description": "The runtime of the code of the app.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["uv"],
+      "properties": {
+        "uv": {
+          "description": "The Python that uv installs for the app.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["python"],
+          "properties": {
+            "python": {"description": "The major and minor version of Python, such as 3.12.", "type": "string", "pattern": "^3\\.[0-9]{1,2}$"}
+          }
+        }
+      }
+    },
+    "tools": {
+      "description": "The tools of the app. Each script is an entry of [project.scripts] in pyproject.toml.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "script", "description"],
+        "properties": {
+          "name": {"description": "The name of the tool: a to z, 0 to 9, and hyphens.", "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"},
+          "script": {"description": "The entry of [project.scripts] that runs the tool.", "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"},
+          "description": {"description": "What the tool does, in at most 200 characters.", "type": "string", "minLength": 1, "maxLength": 200}
+        }
+      }
+    },
+    "service": {
+      "description": "The service of the app, or null when the app has no service.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["script"],
+      "properties": {
+        "script": {"description": "The entry of [project.scripts] that starts the service.", "type": "string"},
+        "start": {"description": "always starts the service at the start of Trebi. on_demand starts it at the first request. The default is on_demand.", "enum": ["always", "on_demand"]},
+        "idle_stop": {"description": "The wait before Trebi stops a service that nobody uses. The default is 30m.", "type": "string"},
+        "restart": {"description": "When Trebi starts the service again after it stops. The default is on-failure.", "enum": ["on-failure", "always", "never"]},
+        "health": {"description": "The path that answers the health of the service. The default is /healthz.", "type": "string", "pattern": "^/"},
+        "routes": {"description": "The path prefixes that go to the service. Each one starts and ends with a slash.", "type": "array", "items": {"type": "string", "pattern": "^/.+/$"}}
+      }
+    },
+    "data": {
+      "description": "The data of the app. The database lives in the data folder of the app. The serve folders are in the data folder, and the page can read them.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "database": {"description": "The name of the SQLite file in the data folder. The default is app.db.", "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,62}\\.db$"},
+        "serve": {"description": "The folders of the data folder that the page reads. Each one ends with a slash.", "type": "array", "items": {"type": "string", "pattern": "^[^/].*/$"}}
+      }
+    },
+    "access": {
+      "description": "Who can open the app. local is this machine only. private_network is also the private network of the machine, after a person allows it. The default is local.",
+      "enum": ["local", "private_network"]
+    },
+    "skill": {
+      "description": "The folder of the skill of the app. It holds SKILL.md. The default is skill/.",
+      "type": "string",
+      "pattern": "^[^/].*/$"
+    },
+    "secrets": {
+      "description": "The names of the secrets that the tools and the service of the app read.",
+      "type": "array",
+      "items": {"type": "string"}
     }
-  }
+  },
+  "oneOf": [
+    {
+      "description": "A page, a doc, or a canvas. It has no schema and no app key.",
+      "allOf": [
+        {"not": {"required": ["schema"]}},
+        {
+          "not": {
+            "anyOf": [
+              {"required": ["kind"]}, {"required": ["title"]}, {"required": ["description"]}, {"required": ["runtime"]},
+              {"required": ["tools"]}, {"required": ["service"]}, {"required": ["data"]}, {"required": ["access"]},
+              {"required": ["skill"]}, {"required": ["secrets"]}
+            ]
+          }
+        },
+        {
+          "if": {"properties": {"type": {"const": "doc"}}, "required": ["type"]},
+          "then": {"properties": {"entry": {"pattern": "\\.md$"}}}
+        },
+        {
+          "if": {"properties": {"type": {"const": "canvas"}}, "required": ["type"]},
+          "then": {"properties": {"entry": {"pattern": "\\.json$"}}}
+        },
+        {
+          "if": {"properties": {"type": {"enum": ["doc", "canvas"]}}, "required": ["type"]},
+          "else": {"required": ["entry"]}
+        },
+        {
+          "if": {"required": ["report"]},
+          "then": {"properties": {"type": {"const": "doc"}}, "required": ["type"]}
+        }
+      ]
+    },
+    {
+      "description": "An app description. It uses kind, and it has no page-only key.",
+      "required": ["schema", "kind", "title", "entry"],
+      "properties": {
+        "schema": {"const": "trebi-app/1"},
+        "kind": {"const": "app"},
+        "capabilities": {
+          "propertyNames": {"enum": ["connectors", "ask", "db"]},
+          "properties": {"ask": {"type": "boolean"}}
+        }
+      },
+      "not": {
+        "anyOf": [
+          {"required": ["type"]}, {"required": ["report"]}, {"required": ["datasets"]}, {"required": ["params"]}, {"required": ["elements"]}
+        ]
+      }
+    }
+  ]
 }

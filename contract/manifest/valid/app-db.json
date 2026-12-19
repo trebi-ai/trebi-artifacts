@@ -1,0 +1,2 @@
+{"schema":"trebi-app/1","kind":"app","title":"Notes","entry":"index.html",
+ "capabilities":{"db":{"collections":{"notes":{"scope":"viewer"}}}}}

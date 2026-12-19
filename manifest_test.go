@@ -132,6 +132,124 @@ func TestReportDefaults(t *testing.T) {
 	}
 }
 
+// TestParseManifestAppSchema reads the app description of the Designs app.
+func TestParseManifestAppSchema(t *testing.T) {
+	t.Parallel()
+	raw, err := fs.ReadFile(contract.FS(), "manifest/valid/app-designs.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, errs := ParseManifest(raw)
+	if len(errs) > 0 {
+		t.Fatal(errs)
+	}
+	if m.Schema != AppSchema || m.Type != KindApp || m.Kind != KindApp || m.Title != "Designs" || m.Description == "" || m.Entry != "web/index.html" {
+		t.Errorf("head of the manifest: %+v", m)
+	}
+	for name, block := range map[string]json.RawMessage{"runtime": m.Runtime, "tools": m.Tools, "data": m.Data} {
+		var v any
+		if json.Unmarshal(block, &v) != nil || v == nil {
+			t.Errorf("%s is not kept: %s", name, block)
+		}
+	}
+	if string(m.Service) != "null" || string(m.Secrets) != "[]" || m.Access != "private_network" || m.Skill != "skill/" {
+		t.Errorf("service %s secrets %s access %q skill %q", m.Service, m.Secrets, m.Access, m.Skill)
+	}
+	if _, ok := m.Capabilities[string(CapAsk)]; ok {
+		t.Errorf("ask: false is a declared capability: %v", m.Capabilities)
+	}
+	if _, ok := m.Capabilities[string(CapConnectors)]; !ok {
+		t.Errorf("connectors is not kept: %v", m.Capabilities)
+	}
+}
+
+func TestParseManifestAppAskTrue(t *testing.T) {
+	t.Parallel()
+	m, errs := ParseManifest([]byte(`{"schema":"trebi-app/1","kind":"app","title":"Notes","entry":"index.html","capabilities":{"ask":true}}`))
+	if len(errs) > 0 || string(m.Capabilities["ask"]) != "{}" {
+		t.Errorf("ask: true gives %s, %v", m.Capabilities["ask"], errs)
+	}
+	_, errs = ParseManifest([]byte(`{"schema":"trebi-app/1","kind":"app","title":"Notes","entry":"index.html","capabilities":{"ask":"yes"}}`))
+	if len(errs) != 1 || errs[0].Field != "manifest.capabilities.ask" {
+		t.Errorf("ask: a string gives %v, want one error on manifest.capabilities.ask", errs)
+	}
+}
+
+func TestParseManifestAppDB(t *testing.T) {
+	t.Parallel()
+	m, errs := ParseManifest([]byte(`{"schema":"trebi-app/1","kind":"app","title":"Notes","entry":"index.html","capabilities":{"db":{"collections":{"notes":{"scope":"viewer"}}}}}`))
+	if len(errs) > 0 || !slices.Equal(m.Collections(), []string{"notes"}) {
+		t.Errorf("db block: %v, %v", m.Collections(), errs)
+	}
+	_, errs = ParseManifest([]byte(`{"schema":"trebi-app/1","kind":"app","title":"Notes","entry":"index.html","capabilities":{"data":{"sales":"read"}}}`))
+	if len(errs) != 1 || errs[0].Field != "manifest.capabilities.data" {
+		t.Errorf("data capability: %v, want one error on manifest.capabilities.data", errs)
+	}
+}
+
+func TestParseManifestAppRefusesPageKeys(t *testing.T) {
+	t.Parallel()
+	for key, block := range map[string]string{
+		"type": `"type":"app",`, "report": `"report":{},`, "datasets": `"datasets":{},`,
+		"params": `"params":[],`, "elements": `"elements":"1",`,
+	} {
+		_, errs := ParseManifest([]byte(`{"schema":"trebi-app/1","kind":"app","title":"Notes",` + block + `"entry":"index.html"}`))
+		if len(errs) != 1 || errs[0].Field != "manifest."+key {
+			t.Errorf("%s: %v, want one error on manifest.%s", key, errs, key)
+		}
+	}
+}
+
+func TestParseManifestPageRefusesAppKeys(t *testing.T) {
+	t.Parallel()
+	values := map[string]string{
+		"runtime": `{}`, "service": `{}`, "data": `{}`, "tools": `[]`, "secrets": `[]`,
+		"kind": `"app"`, "title": `"Notes"`, "description": `"One sentence."`, "access": `"local"`, "skill": `"skill/"`,
+	}
+	for key, value := range values {
+		_, errs := ParseManifest([]byte(`{"entry":"index.html","` + key + `":` + value + `}`))
+		if len(errs) != 1 || errs[0].Field != "manifest."+key || !strings.Contains(errs[0].Message, `needs "schema": "trebi-app/1"`) {
+			t.Errorf("%s: %v, want manifest.%s: needs schema", key, errs, key)
+		}
+	}
+}
+
+func TestParseManifestUnknownSchema(t *testing.T) {
+	t.Parallel()
+	for _, schema := range []string{"trebi-app/2", "trebi-artifact/1"} {
+		_, errs := ParseManifest([]byte(`{"schema":"` + schema + `","entry":"index.html"}`))
+		if len(errs) != 1 || errs[0].Field != "manifest.schema" || !strings.Contains(errs[0].Message, schema) {
+			t.Errorf("%s: %v, want one error on manifest.schema", schema, errs)
+		}
+	}
+}
+
+func TestParseManifestAppRules(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name, body, field string
+	}{
+		{"no kind", `{"schema":"trebi-app/1","title":"Notes","entry":"index.html"}`, "manifest.kind"},
+		{"doc kind", `{"schema":"trebi-app/1","kind":"doc","title":"Notes","entry":"index.html"}`, "manifest.kind"},
+		{"type", `{"schema":"trebi-app/1","type":"app","kind":"app","title":"Notes","entry":"index.html"}`, "manifest.type"},
+		{"no title", `{"schema":"trebi-app/1","kind":"app","entry":"index.html"}`, "manifest.title"},
+		{"long title", `{"schema":"trebi-app/1","kind":"app","title":"` + strings.Repeat("é", 81) + `","entry":"index.html"}`, "manifest.title"},
+		{"bad entry", `{"schema":"trebi-app/1","kind":"app","title":"Notes","entry":"../x"}`, "manifest.entry"},
+		{"capability", `{"schema":"trebi-app/1","kind":"app","title":"Notes","entry":"index.html","capabilities":{"teleport":{}}}`, "manifest.capabilities.teleport"},
+		{"page capability", `{"schema":"trebi-app/1","kind":"app","title":"Notes","entry":"index.html","capabilities":{"comments":{}}}`, "manifest.capabilities.comments"},
+	}
+	for _, c := range cases {
+		_, errs := ParseManifest([]byte(c.body))
+		if len(errs) != 1 || errs[0].Field != c.field {
+			t.Errorf("%s: %v, want one error on %s", c.name, errs, c.field)
+		}
+	}
+	m, errs := ParseManifest([]byte(`{"schema":"trebi-app/1","kind":"app","title":"` + strings.Repeat("é", 80) + `","entry":"index.html"}`))
+	if len(errs) > 0 || m == nil {
+		t.Errorf("80 characters: %v", errs)
+	}
+}
+
 func TestResolveEntry(t *testing.T) {
 	t.Parallel()
 	app := &Manifest{Type: KindApp, Entry: "web/main.html"}
