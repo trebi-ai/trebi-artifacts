@@ -21,7 +21,8 @@ export interface ShareConfig {
 export interface Share {
 	id: string;
 	url: string;
-	version: number;
+	/** The shared version. 0 is the latest; a host may leave the field out for it. */
+	version?: number;
 	createdAt: string;
 	/** Set when the host ended the share. The host may list the ended shares; `listShares` drops them. */
 	revokedAt?: string;
@@ -56,13 +57,18 @@ async function failure(res: Response): Promise<Error> {
 	);
 }
 
+/** The share of a host with its version set: 0 when the host left the field out (the latest). */
+function normalize(share: Share): Share {
+	return { ...share, version: typeof share.version === "number" ? share.version : 0 };
+}
+
 /** Lists the active shares of the artifact. A share that the host ended (`revokedAt`) is not in the list. */
 export async function listShares(cfg: ShareConfig): Promise<ShareList> {
 	const res = await fetch(route(cfg));
 	if (!res.ok) throw await failure(res);
 	const body = (await res.json()) as Partial<ShareList>;
 	const shares = Array.isArray(body.shares) ? body.shares : [];
-	return { shares: shares.filter((share) => !share.revokedAt) };
+	return { shares: shares.filter((share) => !share.revokedAt).map(normalize) };
 }
 
 /** Makes a share of version n. 0 is the latest. */
@@ -73,7 +79,7 @@ export async function makeShare(cfg: ShareConfig, version: number): Promise<Shar
 		body: JSON.stringify({ version }),
 	});
 	if (!res.ok) throw await failure(res);
-	return (await res.json()) as Share;
+	return normalize((await res.json()) as Share);
 }
 
 /** Ends a share. */

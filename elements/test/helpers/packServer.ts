@@ -139,7 +139,7 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 		{
 			id: string;
 			url: string;
-			version: number;
+			version?: number;
 			createdAt: string;
 			revokedAt?: string;
 		}[]
@@ -408,7 +408,12 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 			const list = shares.get(key) ?? [];
 			if (req.method === "GET") {
 				shareLog.push({ key, method: "GET", version: null });
-				return send(res, 200, JSON.stringify({ shares: list }), {
+				// As the OverSire daemon: the latest has no version field.
+				const listed = list.map((share) => {
+					const { version, ...rest } = share;
+					return version === 0 ? rest : share;
+				});
+				return send(res, 200, JSON.stringify({ shares: listed }), {
 					"Content-Type": "application/json",
 				});
 			}
@@ -422,10 +427,11 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 					const version = typeof body.version === "number" ? body.version : 0;
 					shareLog.push({ key, method: "POST", version });
 					const id = `sh${list.length + 1}`;
+					// As the OverSire daemon: the latest has no version field.
 					const made = {
 						id,
 						url: `${origin}/share/${key}/${id}`,
-						version,
+						...(version === 0 ? {} : { version }),
 						createdAt: "2026-12-18T10:00:00.000Z",
 					};
 					shares.set(key, [...list, made]);

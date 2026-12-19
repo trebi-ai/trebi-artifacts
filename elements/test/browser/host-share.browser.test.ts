@@ -133,6 +133,8 @@ describe("the Share control of the host page", () => {
 		const link = pop.querySelector(".link a") as HTMLAnchorElement;
 		expect(link.href).toContain(`/share/${h.key}/`);
 		expect(pop.textContent).toContain("1 share · made 18 Dec");
+		// The latest share has no version field in the answer of the host: its row reads vlatest.
+		expect(pop.querySelector(".share-row span")?.textContent).toBe("vlatest");
 		// Copy copies it and says so.
 		const copy = action(pop, "copy");
 		expect(copy.textContent).toBe("Copy");
@@ -150,6 +152,27 @@ describe("the Share control of the host page", () => {
 		await waitFor(async () => (await calls()).some((c) => c.key === h.key && c.method === "POST"));
 		const made = (await calls()).filter((c) => c.key === h.key && c.method === "POST");
 		expect(made.at(-1)).toEqual({ key: h.key, method: "POST", version: 2 });
+		expect(pop.querySelector(".share-row span")?.textContent).toBe("v2");
+	});
+
+	it("a latest share of the list is the link of the Latest choice", async () => {
+		const h = await open();
+		const pop = await openPopover(h);
+		action(pop, "make").click();
+		await until(() => !!pop.querySelector("[data-share='copy']"), 5000);
+		// The host lists the latest share with no version field: a new load of the list
+		// still finds it for the Latest choice, so the link and Copy stay.
+		const btn = h.doc.getElementById("share") as HTMLButtonElement;
+		btn.click();
+		await until(() => pop.hidden === true, 5000);
+		btn.click();
+		await until(() => pop.hidden === false && pop.querySelector("input, button") !== null, 5000);
+		await waitFor(
+			async () => (await calls()).filter((c) => c.key === h.key && c.method === "GET").length >= 2,
+		);
+		await until(() => !!pop.querySelector("[data-share='copy']"), 5000);
+		expect(action(pop, "make")).toBeNull();
+		expect(pop.querySelector(".share-row span")?.textContent).toBe("vlatest");
 	});
 
 	it("Revoke removes the share from the list", async () => {
