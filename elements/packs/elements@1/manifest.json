@@ -1,7 +1,7 @@
 {
 	"lib": "elements",
 	"major": "1",
-	"version": "1.22.0",
+	"version": "1.22.1",
 	"files": {
 		"assets/apple-touch-icon.png": {
 			"sha256": "fd3109714bf71bc8ef3d4c913de41059a1dd1bcd4077a24daf2eef9432f7a5dc",
@@ -40,7 +40,7 @@
 			"immutable": false
 		},
 		"canvas.js": {
-			"sha256": "0c06c1cb02ae6891f3e707ac1870af623eee01135eb9301948353a8c021d82d7",
+			"sha256": "dc1be75e62ca50ce74d76cdc74041cbce4f3664470250bcd1af3c8fc39f3cab4",
 			"size": 86,
 			"immutable": false
 		},
@@ -78,11 +78,11 @@
 			"raw_sha256": "13983755cdf38f4d767658f9a4071adcc812f024cca5bc96ea0654004922df45",
 			"encoding": "gzip"
 		},
-		"chunks/canvas-BB3ShDCY.js": {
-			"sha256": "2c04f28de003f2ceaa0ca11c89b24eca0593eefee7d32b90514329f66af0ef7c",
-			"size": 13041,
+		"chunks/canvas-Dk1bOw3J.js": {
+			"sha256": "c1588eb37b5bab898dd415a75690e84c7327b390abc0ee65f21d0ace20949fbb",
+			"size": 13054,
 			"immutable": true,
-			"raw_sha256": "de9100b15aa973c6dedf0fca582fd53914e1972ceac9a06086778a058cb5d8f1",
+			"raw_sha256": "c3d26a1769bc7d6512a069d89f03f23adeaf33e6c1e6d6901b2ff7fd3c61a2d8",
 			"encoding": "gzip"
 		},
 		"chunks/core-COOhmPC5.js": {
@@ -112,8 +112,8 @@
 			"size": 1586,
 			"immutable": true
 		},
-		"chunks/design-BpPSM3A4.js": {
-			"sha256": "a69c83a00746f4e44832f708518af78a7a32c383767691e6029c8e3a0fcab472",
+		"chunks/design-C04cSbwd.js": {
+			"sha256": "4bb22419e58aca7710b01f36a863fb6551a4999c8b93e0c3c71f0cb5f4348f50",
 			"size": 3475,
 			"immutable": true
 		},
@@ -192,8 +192,8 @@
 			"size": 10957,
 			"immutable": true
 		},
-		"chunks/print-BwbAwKA_.js": {
-			"sha256": "642eee9107fe20586eb3c14c563e33e1b8a1cf66182d9eab804315c3cb207a5f",
+		"chunks/print-gJSAfejz.js": {
+			"sha256": "6e623208442100279a511746f8efa3098c302b4a9f4a5e7ac51106759c3c9caa",
 			"size": 2030,
 			"immutable": true
 		},
@@ -262,7 +262,7 @@
 			"immutable": false
 		},
 		"preload.json": {
-			"sha256": "ca108ee032528c88de63a55c1cdc0973009b0dde0c323b8cd63ca8a305d622ae",
+			"sha256": "02d6b4f0ccb565db82c7375d4a4d6898b3b6c43ab247359203f1ed70fe46d41c",
 			"size": 5223,
 			"immutable": false
 		},
