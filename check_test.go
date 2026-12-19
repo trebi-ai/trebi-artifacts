@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -200,6 +201,82 @@ func TestCheck(t *testing.T) {
 	var inv *InvalidError
 	if !errors.As(err, &inv) || inv.Fields[0].Field != "manifest.elements" {
 		t.Fatalf("elements major: %v", err)
+	}
+}
+
+// TestCheckWarnsScriptBoardNotInteractive gives one warning for each board that
+// runs a script and does not say that it is interactive.
+func TestCheckWarnsScriptBoardNotInteractive(t *testing.T) {
+	t.Parallel()
+	const warn = `: the board has a script and no is_interactive. Set "is_interactive": true when its controls work.`
+	const script = `<!doctype html><body><p>A</p><script>alert(1)</script></body>`
+	board := func(flag string) string {
+		return `{"x":0,"y":0,"w":100,"h":100` + flag + `}`
+	}
+	cases := []struct {
+		name     string
+		boards   string
+		files    map[string]string
+		warnings []string
+	}{
+		{
+			name:     "inline script with no flag",
+			boards:   `{"a.html":` + board("") + `}`,
+			files:    map[string]string{"a.html": script},
+			warnings: []string{"a.html" + warn},
+		},
+		{
+			name:   "inline script with the flag",
+			boards: `{"a.html":` + board(`,"is_interactive":true`) + `}`,
+			files:  map[string]string{"a.html": script},
+		},
+		{
+			name:   "library script only",
+			boards: `{"a.html":` + board("") + `}`,
+			files: map[string]string{
+				"a.html": `<!doctype html><head><script type="module" src="/_t/elements@1/board.js"></script></head><body><p>A</p></body>`,
+			},
+		},
+		{
+			name:   "data block only",
+			boards: `{"a.html":` + board("") + `}`,
+			files: map[string]string{
+				"a.html": `<!doctype html><body><script type="application/json">{"a":1}</script></body>`,
+			},
+		},
+		{
+			name:   "Design board",
+			boards: `{"a.dc.html":` + board("") + `}`,
+			files:  map[string]string{"a.dc.html": script},
+		},
+		{
+			name:     "its own script file",
+			boards:   `{"a.html":` + board("") + `}`,
+			files:    map[string]string{"a.html": `<!doctype html><body><script src="app.js"></script></body>`, "app.js": "alert(1)"},
+			warnings: []string{"a.html" + warn},
+		},
+		{
+			name:     "two boards in path order",
+			boards:   `{"b.html":` + board("") + `,"a.html":` + board("") + `}`,
+			files:    map[string]string{"a.html": script, "b.html": script},
+			warnings: []string{"a.html" + warn, "b.html" + warn},
+		},
+	}
+	for _, c := range cases {
+		files := map[string]string{"trebi.json": `{"type":"canvas"}`, "canvas.json": `{"boards":` + c.boards + `}`}
+		maps.Copy(files, c.files)
+		fsys := fstest.MapFS{}
+		for p, body := range files {
+			fsys[p] = &fstest.MapFile{Data: []byte(body)}
+		}
+		got, err := Check(context.Background(), fsys, CheckOptions{})
+		if err != nil {
+			t.Errorf("%s: %v", c.name, err)
+			continue
+		}
+		if strings.Join(got.Warnings, "\n") != strings.Join(c.warnings, "\n") {
+			t.Errorf("%s: warnings %q, want %q", c.name, got.Warnings, c.warnings)
+		}
 	}
 }
 

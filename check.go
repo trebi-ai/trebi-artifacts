@@ -183,6 +183,12 @@ func Check(ctx context.Context, fsys fs.FS, o CheckOptions) (Report, error) {
 			return Report{}, &InvalidError{Fields: errs}
 		}
 		rep.Warnings = append(rep.Warnings, canvas.Warnings...)
+		// A board that runs a script and does not say that it is interactive gets a warning.
+		for _, p := range slices.Sorted(maps.Keys(canvas.Boards)) {
+			if b := canvas.Boards[p]; !isDCBoard(p) && !b.Interactive && boardRuns(files[p]) {
+				rep.Warnings = append(rep.Warnings, FieldError{Field: p, Message: `the board has a script and no is_interactive. Set "is_interactive": true when its controls work.`}.String())
+			}
+		}
 		// A Design canvas has no Use: the host adds its own reader when it serves a board.
 		for p := range canvas.Boards {
 			if isDCBoard(p) {
@@ -322,6 +328,43 @@ func scriptsOf(p string, raw []byte) scriptParts {
 		case html.EndTagToken:
 			if name, _ := z.TagName(); strings.EqualFold(string(name), "script") {
 				inScript = false
+			}
+		}
+	}
+}
+
+// boardRuns reports whether a board page holds a script element that runs: one
+// with no type or a type of code, and with no src from /_t/ (a script of the
+// library). A data block, such as type="application/json", does not count.
+func boardRuns(page []byte) bool {
+	z := html.NewTokenizer(bytes.NewReader(page))
+	for {
+		switch z.Next() {
+		case html.ErrorToken:
+			return false
+		case html.StartTagToken, html.SelfClosingTagToken:
+			name, _ := z.TagName()
+			if !strings.EqualFold(string(name), "script") {
+				continue
+			}
+			var typ, from string
+			hasSrc := false
+			for more := true; more; {
+				key, val, next := z.TagAttr()
+				more = next
+				switch strings.ToLower(string(key)) {
+				case "type":
+					typ = string(val)
+				case "src":
+					from, hasSrc = string(val), true
+				}
+			}
+			switch strings.ToLower(strings.TrimSpace(typ)) {
+			case "", "module", "text/javascript", "application/javascript":
+				if hasSrc && strings.HasPrefix(from, "/_t/") {
+					continue
+				}
+				return true
 			}
 		}
 	}
