@@ -8,7 +8,7 @@ Instructions for humans and coding agents who work in `trebi-artifacts`.
 
 - The Go module at the root. `protocol.go` holds the wire types of `trebi-artifact/1`, `contract/` holds the fixtures and `CONTRACT.md`, and `elements/elements.go` embeds the committed packs. The module also holds the page host core: the bundle rules, `Check`, the viewers, the content links, the bridge routes, the report, the export, and `NewHost`.
 - The page library in `elements/`. The runtime `trebi.js` sets `window.trebi` and speaks the bridge with the host of the page. The web components (`t-*` elements) in `index.js` read datasets, call connectors, and draw charts. `elements/` also holds the public host page (`host.html` with its module `host.js`), the React pack `react@1`, the SSR pack `ssr@1`, and the canvas and doc viewers.
-- The committed packs in `elements/packs/`. They are the output of `elements/scripts/pack.mjs`.
+- The committed packs in `elements/packs/`. They are the output of `elements/scripts/pack.mjs`. Do not edit them by hand.
 - The stateless CLI in `cli/` and `cmd/trebi-artifacts/`: `check <dir>`, `build <dir> --portable -o <out>`, `export <dir>`, `render <dir>`, and `serve <dir>`. It reads a folder and writes a folder. It has no store, no accounts, and no connectors. trebi mounts the commands under `trebi artifact`.
 
 A page runs in a sandboxed frame with an opaque origin. The page never reaches `/v1`. It posts frames to the host, and the host calls the daemon. A page of an app is different: Trebi serves it at `/apps/<name>/` as the top window, and its runtime calls the bridge route of the app with `fetch` (see "App pages" in `contract/CONTRACT.md`).
@@ -17,7 +17,7 @@ A host shows a page through the public host page at `/h/<cap>/`. The host page i
 
 Trebi embeds a release of this repository and serves it at `/_t/<lib>@<major>/…`. For example, `/_t/elements@1/index.js`. A page pins the major in its manifest (`"elements": "1"`).
 
-This repository may name Trebi. `trebi` owns the contract. This repository follows it.
+This repository may name Trebi. `trebi` owns the contract. This repository follows it. A host imports the module as `core` and the library as `elements`.
 
 ## Layout
 
@@ -25,7 +25,7 @@ This repository may name Trebi. `trebi` owns the contract. This repository follo
 |---|---|
 | `protocol.go` | The wire types of `trebi-artifact/1`: the frames, the capabilities, the events, the error codes, the args and results, the comments, and the anchors. |
 | `chrome/` | Drives a headless Chrome or Chromium of the machine through the DevTools protocol on a pipe. `FindBrowser` gives its path, `New` makes a `Renderer` that prints a PDF and takes a PNG. |
-| `contract/` | The fixtures and `CONTRACT.md` of `trebi-artifact/1`, `HOST.md` (the config of the host page), the tab marks `host-icons/<state>.svg` (`saved`, `live`, `waiting`: a dark tile with a ring), the dataset fixture in `contract/dataset/` (one `_dataset.json` and two Parquet files), and the fixtures of `Check` in `contract/check/`. This is the source. `trebi-cloud` vendors a byte-identical copy. `contract.go` embeds the tree. |
+| `contract/` | The fixtures and `CONTRACT.md` of `trebi-artifact/1`, `HOST.md` (the config of the host page), the tab marks `host-icons/<state>.svg` (`saved`, `live`, `waiting`: a dark tile with a ring), the dataset fixture in `contract/dataset/` (one `_dataset.json` and two Parquet files), and the fixtures of `Check` in `contract/check/`. This is the source. `trebi-cloud` vendors a byte-identical copy. `contract.go` embeds the tree; `FS()` gives it. |
 | `kind.go` | `Kind`, `DetectKind`, `MIME`, `Ext`, `Validate`, `FieldError`, `InvalidError` (`Invalid` makes one), `Draft`, and `ParseDraft`. |
 | `manifest.go` | `Manifest`, `ReportSpec`, `DatasetSpec`, `Param`, `OpRef`, `Theme`, `ColumnType`, `ParseManifest`, `ParseRefresh`, and the readers of a manifest: `DatasetSpecs`, `ParamList`, `Collections`, `ConnectorOps`, `Ops`, `RequiredOps`, `ResolveEntry`, `CheckPaths`, `FileMIME`, and `ParamInputs`. `AppSchema` is the schema of an app description (`trebi-app/1`): `ParseManifest` accepts its envelope and keeps its app blocks raw, and only `trebi` reads them. |
 | `check.go` | `Check` runs on a file tree and gives a `Report` with the `Tier` and the `Uses`. `CheckOptions` has the limits and the skip. `IsJSXEntry` and `IsBuildInput` tell the files of a React build. `Skip` names the folders and files that a folder save leaves out, with the environment and cache folders of Python. The runtime and the Claude bridge count only in script contexts. |
@@ -59,6 +59,7 @@ This repository may name Trebi. `trebi` owns the contract. This repository follo
 | `elements/test/browser/` | Browser tests for chromium and WebKit. |
 | `elements/scripts/` | `size.mjs` is the size gate. `duckdb-files.ts` is the Vite plugin that emits the DuckDB WASM, its worker, and the Parquet extension as files. `preload-graph.ts` is the Vite plugin that emits `preload.json`: the static import closure of each entry and of each lazy part (`markdown`, `data`, `chart`, `chart:<mark>`, `duckdb`). The daemon reads it to write `modulepreload` tags. `pack.mjs` writes the committed packs in `elements/packs/` (`elements@1/`, `react@1/`, and `ssr@1/`), with their `manifest.json`, the tarball `trebi-artifacts_<version>.tar.gz`, and `SHA256SUMS`. `check-packs.mjs` builds the packs fresh and compares the decoded bytes and `raw_sha256`. It checks that each path in `preload.json` is packed. `ssr-check.mjs` runs `dist-ssr/chart.js` in a bare `node:vm` context, as `trebi` runs it in goja. |
 | `elements/dist/`, `elements/dist-react/`, `elements/dist-ssr/`, `elements/packs/` | The build outputs of the elements, of `react@1`, of `ssr@1`, and of `pack.mjs`. They are not in git. |
+| `.github/workflows/` | `check.yml` (go, js, browser, packs, contract) and `release.yml`. |
 
 ## Docs
 
@@ -169,6 +170,16 @@ The release has one manifest file for each build, `<lib>-<major>.manifest.json`.
 
 `check-packs.mjs` builds the packs fresh into a temp folder. It fails with the list of files that differ. Run it in `elements/` after `pnpm build`.
 
+## Version rule
+
+One tag `vX.Y.Z` covers the JS, the contract, and the Go module. The tag, the `version` in `elements/package.json`, and the `version` of each pack manifest are equal. A release PR bumps the version and runs `pnpm build && node scripts/pack.mjs` again.
+
+## Twin rule
+
+A wire type moves to the module only when `trebi` defines no method on it. Then `trebi` aliases it (`type Hello = core.Hello`). A wire type that has a `trebi` method stays in `trebi` (`AskArgs`, `Schema`, `DatasetIndex`). The module holds a twin with the same fields and JSON tags. A test in `trebi` decodes each fixture into both types and compares them.
+
+`Anchor` (`Find`, `Empty`) and `CommentState` (`Valid`) moved with their methods, because the methods are pure. `ColumnType` and `ParseColumnType` moved in v1.8.0. The module type is the real type.
+
 ## CI
 
 `.github/workflows/check.yml` runs on the self-hosted runners.
@@ -180,3 +191,10 @@ The release has one manifest file for each build, `<lib>-<major>.manifest.json`.
 - `contract` runs the Go fixture test and the JS codec test against `contract/`.
 
 A runner registers to one repository. See "CI runners" in the `AGENTS.md` at the root of the workspace.
+
+## Release steps
+
+1. Merge the change and run `pnpm check` in `elements/`.
+2. Bump `elements/package.json`, run `pnpm build && node scripts/pack.mjs`, and commit `elements/packs/`.
+3. Tag `vX.Y.Z` and push the tag. `release.yml` checks that the tag, `package.json`, and the manifests agree. Then it attaches `trebi-artifacts_X.Y.Z.tar.gz`, `SHA256SUMS`, and the three pack manifests.
+4. In `trebi`, bump `require github.com/trebi-ai/trebi-artifacts vX.Y.Z` and release `trebi`.
