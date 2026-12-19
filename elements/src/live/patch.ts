@@ -52,8 +52,11 @@ const WORDS: Record<string, string> = {
 	DL: "List",
 };
 
+/** The part of a page that holds the blocks of a patch: the document, or the shadow root of an element. */
+type Scope = Document | ShadowRoot;
+
 /** The text of the nearest heading at or before the block, else a word for its tag. At most 40 characters. */
-function labelOf(doc: Document, block: Element): string {
+function labelOf(doc: Scope, block: Element): string {
 	let heading = "";
 	for (const h of doc.querySelectorAll("h1,h2,h3,h4")) {
 		if (
@@ -426,7 +429,7 @@ function bumpSrcset(value: string, paths: string[], version: number, base: strin
  * Sets a new `?v=` on each image whose file changed. The target of each change is the id that
  * the element carries in `data-live`, so a jump finds it without a list in the page.
  */
-export function refreshImages(doc: Document, paths: string[], version: number): Change[] {
+export function refreshImages(doc: Scope, paths: string[], version: number): Change[] {
 	const changes: Change[] = [];
 	const base = doc.baseURI;
 	let n = 0;
@@ -450,10 +453,14 @@ export function refreshImages(doc: Document, paths: string[], version: number): 
 	return changes;
 }
 
-/** Shows a change of the last patch: the element comes into view, with a ring for 1.2 s. */
+/** Shows a change of the last patch: the element of the target comes into view, with a ring. */
 export function jump(target: string, state: LiveState): void {
 	const el = state.targets.get(target);
-	if (!el) return;
+	if (el) ring(el);
+}
+
+/** The element comes into view, with a ring for 1.2 s. No animation with a reduced motion. */
+export function ring(el: Element): void {
 	const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 	el.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
 	el.classList.add("live-ring");

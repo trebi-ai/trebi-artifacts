@@ -1,7 +1,7 @@
 {
 	"lib": "elements",
 	"major": "1",
-	"version": "1.15.0",
+	"version": "1.16.0",
 	"files": {
 		"assets/duckdb-browser-eh.worker-CwdVMcbT.js": {
 			"sha256": "c2f68af84d26d679498af89dcac74efa482053f1e5d087bd0bf94a3cee5faa60",
@@ -25,7 +25,7 @@
 			"encoding": "gzip"
 		},
 		"board.js": {
-			"sha256": "cebbda90b2482651c9b81573ff012cb847769f3e737946825baae8db87ed14ec",
+			"sha256": "64fc35eed85ff6050def0e0fb98ef170656e032ab9af724607da437d02759565",
 			"size": 1805,
 			"immutable": false
 		},
@@ -167,9 +167,9 @@
 			"raw_sha256": "287efc0609ddd9a108390a661cabfd906ba3c9c2c3288843b21f84f39a331705",
 			"encoding": "gzip"
 		},
-		"chunks/patch-CW9RkeVk.js": {
-			"sha256": "537e843dbed7b74bb26873ec7eed8fcf88650e7937f387079fb40cd3c11040e4",
-			"size": 12714,
+		"chunks/patch-BpdNb-eX.js": {
+			"sha256": "2214bb2ba05600723a22510b1a5d5b32144e21f3a9ab348adb06d739b0c45ef8",
+			"size": 12743,
 			"immutable": true
 		},
 		"chunks/point-CsWbttzn.js": {
@@ -209,8 +209,8 @@
 			"size": 369,
 			"immutable": true
 		},
-		"chunks/sync-C7ZuKi9e.js": {
-			"sha256": "4755d705ae710a7c1fbb50504de33f0eccfc5aa6e9d41be4b90ebefde1ecd2aa",
+		"chunks/sync-DilBC2bA.js": {
+			"sha256": "df7eb4b7af017be18f9ed046aa7b671001616237b6605c1c0d04f1f895b281ee",
 			"size": 924,
 			"immutable": true
 		},
@@ -220,8 +220,8 @@
 			"immutable": false
 		},
 		"doc.js": {
-			"sha256": "af00a4b01f4799f9ccdbf1b666356eb2045e3f5d12c54e6f3df2016715e9ed95",
-			"size": 1093,
+			"sha256": "67995355616cf5b4504d8222469a397b72fc69a2f7be24c419783eab5843307b",
+			"size": 3171,
 			"immutable": false
 		},
 		"host.html": {
@@ -235,19 +235,19 @@
 			"immutable": false
 		},
 		"index.js": {
-			"sha256": "27b0bc23656c8bcd6024aba8940382f93b88d54c63398f6ff1cfbf63354e0d6a",
-			"size": 33799,
+			"sha256": "2bfc09b534bfdae4a2302178e30c7f9adc32c0469f28866be16ff49d78fcf550",
+			"size": 36869,
 			"immutable": false,
-			"raw_sha256": "adda1917a6f21d7bc3f48e91f026aaaac7130c2d30890bd77081ea5608180a5e",
+			"raw_sha256": "66170a190564776bb3b3d180b495e87fb0b513ff37b9901acd331ab0602fbf99",
 			"encoding": "gzip"
 		},
 		"live.js": {
-			"sha256": "62955169fb4e006f14dce34236bbd3d87448eb84d4886b0f9a0b74cd05af3ac2",
+			"sha256": "4623f0104daf095ace0667c580ae797ab0c3c0419ff912a05f5314431d64a098",
 			"size": 1064,
 			"immutable": false
 		},
 		"preload.json": {
-			"sha256": "12e6fda2bbfb2edbe601363b834630c07c582bb3ac525a334a3230976a1f1cd8",
+			"sha256": "cd3dc7428f22193d06a62f5d7c3053f8522363ad980fe645650fe5e3574a4a69",
 			"size": 5223,
 			"immutable": false
 		},

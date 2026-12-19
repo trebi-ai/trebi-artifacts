@@ -4,7 +4,7 @@ function i(e, t) {
   const n = { v: s, type: "event", name: e };
   t !== void 0 && (n.data = t), parent.postMessage(n, "*");
 }
-const c = () => o ??= import("./patch-CW9RkeVk.js");
+const c = () => o ??= import("./patch-BpdNb-eX.js");
 function r(e) {
   if (!e || typeof e != "object") return !1;
   const t = e;
