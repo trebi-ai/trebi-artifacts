@@ -83,7 +83,7 @@ func (a *app) exportBundle(ctx context.Context, dir string, format artifacts.Exp
 		}
 	}
 	renderer := a.renderer
-	if renderer == nil {
+	if renderer == nil && (format == artifacts.ExportPDF || format == artifacts.ExportPNG) {
 		path, err := chrome.FindBrowser()
 		if err != nil {
 			return artifacts.ExportFile{}, err
