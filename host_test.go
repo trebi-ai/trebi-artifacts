@@ -821,7 +821,8 @@ func TestServeHostExport(t *testing.T) {
 		t.Errorf("connect-src = %q", connect)
 	}
 	_, w = servedConfig(t, h, token, artifacts.HostPageOptions{Export: &artifacts.HostExport{URL: "/v1/artifacts/{id}/export"}})
-	if body := w.Body.String(); strings.Contains(body, `"export"`) || !strings.Contains(cspDirective(w.Header().Get("Content-Security-Policy"), "connect-src"), "http://example.com/bridge/confirm") || strings.Contains(cspDirective(w.Header().Get("Content-Security-Policy"), "connect-src"), "export") {
+	// host.html names the control id="export", so the check is the key of the config.
+	if body := w.Body.String(); strings.Contains(body, `"export":`) || !strings.Contains(cspDirective(w.Header().Get("Content-Security-Policy"), "connect-src"), "http://example.com/bridge/confirm") || strings.Contains(cspDirective(w.Header().Get("Content-Security-Policy"), "connect-src"), "export") {
 		t.Errorf("an export route with no format must not be in the page: %s", body)
 	}
 }

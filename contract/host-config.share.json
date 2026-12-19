@@ -1,0 +1,40 @@
+{
+  "v": 1,
+  "page": "/a/eyJhIjoiYXJ0XzAxamg4eDVrMm05cTRyN3QwdjN3NnkxejJhIiwibiI6MywidiI6Im93bmVyIiwieCI6MTc2NDk4ODAwMH0.c2ln/",
+  "cap": "eyJhIjoiYXJ0XzAxamg4eDVrMm05cTRyN3QwdjN3NnkxejJhIiwibiI6MywidiI6Im93bmVyIiwieCI6MTc2NDk4ODAwMH0.c2ln",
+  "bridge": "/v1/artifacts/art_01jh8x5k2m9q4r7t0v3w6y1z2a/bridge",
+  "title": "Checkout flow",
+  "type": "canvas",
+  "frames": true,
+  "popups": false,
+  "state": "saved",
+  "n": 2,
+  "of": 2,
+  "export": {
+    "url": "/v1/artifacts/art_01jh8x5k2m9q4r7t0v3w6y1z2a/export",
+    "formats": [
+      "pdf",
+      "png",
+      "html"
+    ]
+  },
+  "share": {
+    "url": "/v1/artifacts/art_01jh8x5k2m9q4r7t0v3w6y1z2a/share",
+    "version": 2,
+    "scopes": [
+      {
+        "scope": "tailnet",
+        "label": "Tailnet link",
+        "detail": "Opens on each device of your Tailscale network",
+        "available": true
+      },
+      {
+        "scope": "public",
+        "label": "Public link",
+        "detail": "Anyone with the link can read it",
+        "available": false,
+        "reason": "Needs OverSire Cloud"
+      }
+    ]
+  }
+}

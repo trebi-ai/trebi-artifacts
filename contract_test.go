@@ -35,7 +35,7 @@ func TestContractFixtures(t *testing.T) {
 		switch base := path.Base(p); {
 		case base == "hello.json":
 			v = &Hello{}
-		case base == "ready.json" || base == "ready.doc.json":
+		case strings.HasPrefix(base, "ready."):
 			v = &Ready{}
 		case strings.HasPrefix(base, "request."):
 			v = &Request{}

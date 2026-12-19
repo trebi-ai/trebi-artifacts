@@ -23,7 +23,7 @@ Each frame is a JSON object with `v` (always `"trebi-artifact/1"`) and `type`. A
 - `id` is a string that the page chooses. It is unique for each open request. A `response` or an `error` carries the `id` of its request.
 - `hello` is the first frame. The page sends it again until it gets `ready`. The host sends no other frame before `ready`.
 - `capabilities` lists only the capabilities that `trebi.json` declares. A page of a doc (`type: doc`) also has `comments` and `user` with no declaration. `trebi.use(name)` returns null for any other name. A request for a capability that is not in the list gets `not_declared`.
-- `viewer.kind` is `owner`. Later releases add `share`.
+- `viewer.kind` is `owner`, `share` or `export`. A share reader gets no `comments` and no `ask`. A handler must refuse a write of a share reader when the data is not its own: the reader writes only its own viewer data (the rule for the `shared` scope of `db`).
 - `error.error` has the shape of the `/v1` error object. `details` is optional.
 - A `cancel` frame withdraws the request. The host answers no more for it. A call that the daemon already runs can still finish.
 - An `event` has no answer.
@@ -191,6 +191,7 @@ Each code has a fixture `error.<code>.json`.
 | `unauthorized` | 401 | The content link is not valid for this artifact, or it has expired |
 | `too_large` | 413 | A size limit. `details`: `{what, limit}` |
 | `conflict` | 412 | `if_revision` does not match. `details.revision` is the stored revision |
+| `revoked` | 410 | The share of the content link was revoked |
 
 ## Host duties
 

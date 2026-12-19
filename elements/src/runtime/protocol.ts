@@ -30,6 +30,7 @@ export const ERROR_CODES = [
 	"unauthorized",
 	"too_large",
 	"conflict",
+	"revoked",
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -52,6 +53,7 @@ export interface ReadyFrame {
 	type: "ready";
 	artifact: { id: string; version: number; title: string; type: string };
 	capabilities: CapabilityName[];
+	/** `owner`, `share` (the id is the share), or `export`. */
 	viewer: { kind: string; id: string };
 	params?: Record<string, string>;
 }

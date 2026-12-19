@@ -31,10 +31,12 @@ element. The host page has no inline script.
 | `of` | int? | The number of saved versions of the artifact. Absent or `0` means not known. |
 | `icon` | string? | A data URL of the picture of the tab, made from the `icon` file of the manifest (PNG, SVG, ICO, or WebP, at most 64 KiB). When it is absent, the tab shows the mark of the state. |
 | `export` | `Export`? | The export route of the host: `url` (the route, with the id of the artifact in place of `{id}`) and `formats` (the formats that the route answers, in the order of the menu). Absent hides the Export control. |
+| `share` | `Share`? | The share route of the host: `url` (the route, with the id of the artifact in place of `{id}`), `version` (the number of the open page, for "Only v<n>"), and `scopes` (each `{scope, label, detail?, available, reason?}`; a scope that is off shows its reason and has no button). Absent hides the Share control. |
 
 The fixtures are `host-config.json` (with `bridge`),
 `host-config.static.json` (with `ready`), `host-config.export.json` (with
-`export`), and `host-config.live.json` (with `state`).
+`export`), `host-config.share.json` (with `export` and `share`), and
+`host-config.live.json` (with `state`).
 
 ## The frame
 
@@ -72,6 +74,14 @@ holds Export.
 - **The keys of the menu.** Tab reaches Export. Enter or Space opens the
   menu. The arrow keys move between the rows. Escape closes the menu and
   returns the focus to Export. Tab closes it.
+- **Share.** The control shows when `share` is set. A click opens the popover
+  of the share: the heading "Tailnet link", the line of the tailnet, a toggle
+  "Latest" / "Only v<n>", the link with a Copy button, a row for each scope
+  that is off with its reason, and a footer with the count of shares, the date
+  of the oldest one, and a Revoke button for each active share. The first
+  click on Copy makes the link with `POST <share.url>` and shows "Share link"
+  until the answer comes. Escape and a click outside close the popover; the
+  focus goes back to Share. Tab stays inside while it is open.
 - **The tab.** The icon of the tab is the mark of the state: a dark tile with
   a ring. A saved version has a blue ring and a light center dot. A live
   draft has a green ring and a green dot. A waiting draft has an amber dashed
@@ -97,6 +107,7 @@ The host page calls only the routes of its config, and only with `fetch`:
   "Deny" posts `decision: "deny"`. Any other error envelope becomes an
   `error` frame for the request id.
 - `GET <export.url>?format=<format>[&board=<path>]` for the Export menu. The reply is the file, with `Content-Disposition: attachment; filename="..."`. An error is the error envelope of the host.
+- `GET <share.url>` lists the shares of the artifact (`{shares: [{id, url, version, created_at}]}`); `POST <share.url>` with `{version}` makes one (0 is the latest); `POST <share.url>/<id>/revoke` ends one. An error is the error envelope of the host, and shows in the banner with the text of the server.
 - `GET <reload>` as an `EventSource`. It writes `: connected`, then `event: files` and `data: {"paths":[...]}` for each change. When `trebi.json` is in the paths, the host page loads again in full: the kind of the page can change. When the page is a canvas, or a plain page that sent `page.live`, the host posts `files.changed` with the paths. Else it mounts a new frame and posts `scroll.restore` after the frame loads. A plain message with no event name loads the frame again.
 
 The host shows an "Updated" pill on `page.patched {changes}`: "Updated · <label 1>, <label 2>", and `+N` for more. The pill stays 8 seconds, longer while it has the pointer or the focus. Its Show button posts `live.jump` with the `target` of a change, and each click goes to the next change. The close button and Escape hide it. On `page.remount {anchor}` the host makes a new frame that replaces the old one only when the new one loads, and it sends `scroll.restore` with the anchor.
@@ -110,12 +121,14 @@ the person.
 The CSP of the host page is:
 
 ```
-default-src 'none'; script-src <origin>/_t/; style-src <origin>/_t/ 'unsafe-inline'; connect-src <origin><bridge> <origin><bridge>/confirm [<origin><reload>] [<origin><export>]; frame-src <origin>/a/<cap>/; img-src data: <origin>/_t/; base-uri 'none'; form-action 'none'
+default-src 'none'; script-src <origin>/_t/; style-src <origin>/_t/ 'unsafe-inline'; connect-src <origin><bridge> <origin><bridge>/confirm [<origin><reload>] [<origin><export>] [<origin><share> <origin><share>/]; frame-src <origin>/a/<cap>/; img-src data: <origin>/_t/; base-uri 'none'; form-action 'none'
 ```
 
 - `connect-src` lists exactly the bridge route, its `/confirm` route, the
-  reload route, and the export route. It has no `'self'`, `*`, or bare
-  origin. A call to any other path, such as `/v1/...`, fails in the browser.
+  reload route, the export route, the share route, and the folder of the
+  share route with a slash, for its revoke calls. It has no `'self'`, `*`, or
+  bare origin. A call to any other path, such as `/v1/...`, fails in the
+  browser.
 - `img-src` lists `data:` (the icon of the tab) and `<origin>/_t/` (the
   apple-touch icon of the runtime folder).
 - The scripts come only from `<origin>/_t/`. The host page runs no script
@@ -132,8 +145,9 @@ default-src 'none'; script-src <origin>/_t/; style-src <origin>/_t/ 'unsafe-inli
 
 - `GET /h/<cap>/` serves the host page with `Bridge` `/bridge`.
 - `Host.ServeHost` serves one token with the `Bridge`, `Reload`, `State`,
-  `Of`, and `Export` of its options. It fills the `icon` of the config from
-  the manifest of the version.
+  `Of`, `Export`, and `Share` of its options. It fills the `icon` of the
+  config from the manifest of the version. It calls `HostOptions.Allow` after
+  it verifies the cap; `ErrCapRevoked` answers 410 with the code `revoked`.
 - `HostIcon(state)` gives the data URL of the mark of a state.
 - `Host.ServeLatest` mints a short cap for the newest version of an id and
   redirects (303) to `/h/<cap>/`. The module does not mount it: the caller

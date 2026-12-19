@@ -31,6 +31,8 @@ type HostPageOptions struct {
 	Of int
 	// Export is the export route of the host. Nil hides the Export control.
 	Export *HostExport
+	// Share is the share route of the host. Nil hides the Share control.
+	Share *HostShare
 }
 
 // HostState is the state of the artifact that a host page shows. It sets the
@@ -60,13 +62,42 @@ type HostExportConfig struct {
 	Formats []ExportFormat `json:"formats"`
 }
 
+// HostShare is the share route of the host for one artifact. URL may hold
+// {id}, which becomes the artifact id. The host page lists the shares with a
+// GET on URL, makes one with a POST of {version}, and revokes one with a POST
+// on URL/<id>/revoke. Version is the number of the open page: "Only v<n>"
+// makes a link of that version. Scopes are the scopes that the host answers.
+type HostShare struct {
+	URL     string
+	Version int
+	Scopes  []ShareScope
+}
+
+// ShareScope is one scope of a share. A scope that is off shows its reason
+// and has no button.
+type ShareScope struct {
+	Scope     string `json:"scope"`
+	Label     string `json:"label"`
+	Detail    string `json:"detail,omitempty"`
+	Available bool   `json:"available"`
+	Reason    string `json:"reason,omitempty"`
+}
+
+// HostShareConfig is the share route in the config of the host page.
+type HostShareConfig struct {
+	URL     string       `json:"url"`
+	Version int          `json:"version"`
+	Scopes  []ShareScope `json:"scopes"`
+}
+
 // HostConfig is the JSON that the host page reads at the marker. V is 1.
 // Page is the content link of the page. Cap is its token. Bridge and Reload
 // are the routes that the host page may call. Ready is the answer to hello
 // of a page with no bridge. Frames and Popups say what the page does in a
 // frame; Popups adds the popup flags to the sandbox of the page. State, N,
 // and Of make the version chip and the mark of the tab. Icon is a data URL
-// that replaces the mark. Export is the export route.
+// that replaces the mark. Export is the export route. Share is the share
+// route with its scopes.
 type HostConfig struct {
 	V      int               `json:"v"`
 	Page   string            `json:"page"`
@@ -83,27 +114,34 @@ type HostConfig struct {
 	Of     int               `json:"of,omitempty"`
 	Icon   string            `json:"icon,omitempty"`
 	Export *HostExportConfig `json:"export,omitempty"`
+	Share  *HostShareConfig  `json:"share,omitempty"`
 }
 
 // hostMarker is the place of the config in host.html.
 const hostMarker = "<!--trebi:host-->"
 
 // hostCSP is the policy of the host page. The page may run only the scripts
-// of the runtime folder, and it may call only the bridge routes of its
-// config. origin is scheme://host, with no path.
-func hostCSP(origin, bridge, reload, export, cap string) string {
-	connect := []string{origin + bridge, origin + bridge + "/confirm"}
-	if reload != "" {
-		connect = append(connect, origin+reload)
+// of the runtime folder, and it may call only the routes of its config.
+// origin is scheme://host, with no path. connect lists the routes that the
+// page may call, from the root of the origin: the bridge, its confirm route,
+// the reload, the export and the share route. The share route also lists its
+// folder with a slash, so that the revoke calls of its children pass.
+func hostCSP(origin string, connect []string, cap string) string {
+	srcs := make([]string, 0, len(connect))
+	for _, route := range connect {
+		if route != "" {
+			srcs = append(srcs, origin+route)
+		}
 	}
-	if export != "" {
-		connect = append(connect, origin+export)
+	connectSrc := "'none'"
+	if len(srcs) > 0 {
+		connectSrc = strings.Join(srcs, " ")
 	}
 	return strings.Join([]string{
 		"default-src 'none'",
 		"script-src " + origin + "/_t/",
 		"style-src " + origin + "/_t/ 'unsafe-inline'",
-		"connect-src " + strings.Join(connect, " "),
+		"connect-src " + connectSrc,
 		"frame-src " + origin + "/a/" + cap + "/",
 		"img-src data: " + origin + "/_t/",
 		"base-uri 'none'",
@@ -113,8 +151,8 @@ func hostCSP(origin, bridge, reload, export, cap string) string {
 
 // ServeHost writes the host page of the content link token. It verifies the
 // cap, reads the version, fills the config, and writes host.html with the
-// host CSP. Errors: ErrBadCap, ErrCapExpired, ErrNotFound, and the errors of
-// the store.
+// host CSP. Errors: ErrBadCap, ErrCapExpired, ErrCapRevoked, ErrNotFound, and
+// the errors of the store.
 func (h *Host) ServeHost(w http.ResponseWriter, r *http.Request, token string, o HostPageOptions) error {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		writeError(w, http.StatusMethodNotAllowed, "invalid", "the host page answers GET")
@@ -122,6 +160,9 @@ func (h *Host) ServeHost(w http.ResponseWriter, r *http.Request, token string, o
 	}
 	c, err := h.linker.Verify(token)
 	if err != nil {
+		return err
+	}
+	if err := h.allow(r.Context(), c); err != nil {
 		return err
 	}
 	v, err := h.store.Version(r.Context(), c.ArtifactID, c.N)
@@ -165,6 +206,11 @@ func (h *Host) ServeHost(w http.ResponseWriter, r *http.Request, token string, o
 		exportURL = strings.ReplaceAll(o.Export.URL, "{id}", c.ArtifactID)
 		cfg.Export = &HostExportConfig{URL: exportURL, Formats: o.Export.Formats}
 	}
+	var shareURL string
+	if o.Share != nil && o.Share.URL != "" {
+		shareURL = strings.ReplaceAll(o.Share.URL, "{id}", c.ArtifactID)
+		cfg.Share = &HostShareConfig{URL: shareURL, Version: o.Share.Version, Scopes: o.Share.Scopes}
+	}
 	if v.Manifest != nil && v.Manifest.Icon != "" {
 		cfg.Icon = h.iconOf(r.Context(), v)
 	}
@@ -186,7 +232,11 @@ func (h *Host) ServeHost(w http.ResponseWriter, r *http.Request, token string, o
 		scheme = "https"
 	}
 	hdr := w.Header()
-	hdr.Set("Content-Security-Policy", hostCSP(scheme+"://"+host, bridge, o.Reload, exportURL, token))
+	connect := []string{bridge, bridge + "/confirm", o.Reload, exportURL}
+	if shareURL != "" {
+		connect = append(connect, shareURL, shareURL+"/")
+	}
+	hdr.Set("Content-Security-Policy", hostCSP(scheme+"://"+host, connect, token))
 	hdr.Set("X-Content-Type-Options", "nosniff")
 	hdr.Set("Referrer-Policy", "no-referrer")
 	hdr.Set("X-Frame-Options", "DENY")

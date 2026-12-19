@@ -9,6 +9,7 @@ import {
 	type ScrollAnchor,
 } from "../runtime/protocol";
 import { type ExportConfig, menuRows, type Row, runExport, safeName } from "./export";
+import type { PopoverState, Share, ShareConfig } from "./share";
 import { applyState, type HostState, type StateView } from "./state";
 
 /** The config that the server puts at the marker of host.html. */
@@ -28,6 +29,7 @@ interface HostConfig {
 	of?: number;
 	icon?: string;
 	export?: ExportConfig;
+	share?: ShareConfig;
 }
 
 type Frame = Record<string, unknown> & { type: string };
@@ -768,6 +770,182 @@ document.addEventListener("pointerdown", (ev) => {
 	if (exportMenu.hidden || ev.target === exportBtn || exportMenu.contains(ev.target as Node))
 		return;
 	closeExport();
+});
+
+// The Share control. share.ts is a lazy chunk: the host page loads it at the first click.
+const shareBtn = document.getElementById("share") as HTMLButtonElement;
+const sharePop = document.getElementById("share-pop") as HTMLDivElement;
+if (cfg.share) shareBtn.hidden = false;
+
+let shareList: Share[] = [];
+let shareLatest = true;
+let shareModule: Promise<typeof import("./share")> | null = null;
+
+function loadShare(): Promise<typeof import("./share")> {
+	shareModule ??= import("./share");
+	return shareModule;
+}
+
+/** The state of the popover: the scopes of the config, the shares of the host, and the toggle. */
+function shareState(): PopoverState | null {
+	if (!cfg.share) return null;
+	return {
+		scopes: cfg.share.scopes,
+		shares: shareList,
+		version: cfg.share.version,
+		latest: shareLatest,
+	};
+}
+
+/** The key of a control of the popover, to find it again after a render. */
+function controlKey(el: HTMLElement): string | null {
+	const control = el.closest<HTMLElement>("[data-share]");
+	if (control) return `action:${control.dataset.share ?? ""}:${control.dataset.id ?? ""}`;
+	const input = el as HTMLInputElement;
+	if (input.name === "share-version") return `radio:${input.value}`;
+	return null;
+}
+
+/** Puts the focus back on the control that a render replaced. */
+function focusControl(key: string): void {
+	const [kind, action, id] = key.split(":");
+	if (kind === "radio") {
+		sharePop.querySelector<HTMLInputElement>(`input[value="${action}"]`)?.focus();
+		return;
+	}
+	if (kind !== "action") return;
+	const buttons = [...sharePop.querySelectorAll<HTMLButtonElement>(`[data-share="${action}"]`)];
+	(buttons.find((b) => b.dataset.id === id) ?? buttons[0])?.focus();
+}
+
+/** Renders the popover when it is open. The module is loaded by then. The render replaces the nodes, so the focus comes back to its control. */
+async function renderShare(): Promise<void> {
+	const state = shareState();
+	if (!state || sharePop.hidden) return;
+	const mod = await loadShare();
+	if (sharePop.hidden) return;
+	const active = sharePop.ownerDocument.activeElement as HTMLElement | null;
+	const focused = active && sharePop.contains(active) ? controlKey(active) : null;
+	mod.renderPopover(sharePop, state);
+	if (focused) focusControl(focused);
+}
+
+function closeShare(): void {
+	if (sharePop.hidden) return;
+	sharePop.hidden = true;
+	sharePop.replaceChildren();
+	shareBtn.setAttribute("aria-expanded", "false");
+}
+
+/** Opens the popover, then loads the list of the shares. An error shows in the banner. */
+async function openShare(): Promise<void> {
+	if (!cfg.share) return;
+	sharePop.hidden = false;
+	shareBtn.setAttribute("aria-expanded", "true");
+	await renderShare();
+	sharePop.querySelector<HTMLElement>("input, button")?.focus();
+	try {
+		const mod = await loadShare();
+		shareList = (await mod.listShares(cfg.share)).shares;
+		await renderShare();
+	} catch (err) {
+		showBanner(err instanceof Error ? err.message : String(err));
+	}
+}
+
+shareBtn.addEventListener("click", () => {
+	if (sharePop.hidden) void openShare();
+	else closeShare();
+});
+
+/** The text of an error of the share routes. */
+function shareError(err: unknown): string {
+	return err instanceof Error ? err.message : String(err);
+}
+
+sharePop.addEventListener("click", async (ev) => {
+	const control = (ev.target as HTMLElement).closest<HTMLElement>("[data-share]");
+	const action = control?.dataset.share;
+	if (!action || !control || !cfg.share) return;
+	const mod = await loadShare();
+	const button = control as HTMLButtonElement;
+	try {
+		if (action === "make") {
+			button.disabled = true;
+			const share = await mod.makeShare(cfg.share, shareLatest ? 0 : cfg.share.version);
+			shareList = [...shareList.filter((s) => s.id !== share.id), share];
+			await renderShare();
+			sharePop.querySelector<HTMLElement>('[data-share="copy"]')?.focus();
+			return;
+		}
+		if (action === "copy") {
+			const state = shareState();
+			const share = state ? mod.currentShare(state) : undefined;
+			if (!share) return;
+			if (await mod.copyText(document, share.url)) {
+				button.textContent = "Copied";
+				return;
+			}
+			// The clipboard refused: the popover selects the link, so the reader copies it by hand.
+			const a = sharePop.querySelector<HTMLAnchorElement>(".link a");
+			if (a) {
+				const range = document.createRange();
+				range.selectNodeContents(a);
+				const selection = window.getSelection();
+				selection?.removeAllRanges();
+				selection?.addRange(range);
+			}
+			return;
+		}
+		if (action === "revoke") {
+			button.disabled = true;
+			const id = control.dataset.id ?? "";
+			await mod.revokeShare(cfg.share, id);
+			shareList = shareList.filter((s) => s.id !== id);
+			await renderShare();
+		}
+	} catch (err) {
+		button.disabled = false;
+		showBanner(shareError(err));
+	}
+});
+
+// The toggle Latest / Only v<n> renders the link of that choice.
+sharePop.addEventListener("change", (ev) => {
+	const input = ev.target as HTMLInputElement;
+	if (input.name !== "share-version") return;
+	shareLatest = input.value === "latest";
+	void renderShare();
+});
+
+// Escape closes the popover; Tab stays inside it while it is open.
+sharePop.addEventListener("keydown", (ev) => {
+	if (ev.key === "Escape") {
+		ev.preventDefault();
+		closeShare();
+		shareBtn.focus();
+		return;
+	}
+	if (ev.key !== "Tab") return;
+	const items = [...sharePop.querySelectorAll<HTMLElement>("input, button, a[href]")].filter(
+		(item) => !(item as HTMLButtonElement).disabled,
+	);
+	const first = items[0];
+	const last = items[items.length - 1];
+	if (!first || !last) return;
+	if (ev.shiftKey && document.activeElement === first) {
+		ev.preventDefault();
+		last.focus();
+	} else if (!ev.shiftKey && document.activeElement === last) {
+		ev.preventDefault();
+		first.focus();
+	}
+});
+
+// A click elsewhere closes the popover.
+document.addEventListener("pointerdown", (ev) => {
+	if (sharePop.hidden || ev.target === shareBtn || sharePop.contains(ev.target as Node)) return;
+	closeShare();
 });
 
 window.addEventListener("message", (ev: MessageEvent) => {

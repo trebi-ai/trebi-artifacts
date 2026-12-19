@@ -29,7 +29,27 @@ var (
 	ErrBadCap = errors.New("content link is not valid")
 	// ErrCapExpired is a content link that is past its expiry.
 	ErrCapExpired = errors.New("content link has expired")
+	// ErrCapRevoked is a content link of a share that the owner took back.
+	ErrCapRevoked = errors.New("this share link was revoked")
 )
+
+// The viewers of a content link. An owner reads and writes; an export makes a
+// file; a share reader reads a page that the owner shared.
+const (
+	ViewerOwner  = "owner"
+	ViewerExport = "export"
+	// viewerSharePrefix starts the viewer of a share reader; the rest is the id of the share.
+	viewerSharePrefix = "share:"
+)
+
+// ShareViewer gives the viewer of the share id.
+func ShareViewer(id string) string { return viewerSharePrefix + id }
+
+// Share gives the id of the share of a share cap, and whether the cap is one.
+func (c Cap) Share() (id string, ok bool) {
+	id, ok = strings.CutPrefix(c.Viewer, viewerSharePrefix)
+	return id, ok && id != ""
+}
 
 // DefaultLinkTTL is how long a content link works.
 const DefaultLinkTTL = 12 * time.Hour
@@ -223,6 +243,10 @@ type HostOptions struct {
 	// Reload is the SSE URL of the changes of the folder. The host page listens to it
 	// and loads a frame again on each event. Empty means no reload.
 	Reload string
+	// Allow checks a cap before the host serves its page, its content, or a call
+	// of its bridge. Nil allows each cap. A non-nil error refuses the load or the
+	// call; ErrCapRevoked answers 410 with the code revoked.
+	Allow func(ctx context.Context, c Cap) error
 }
 
 // Host serves the pages of the artifacts of a store: the content links, the
@@ -252,6 +276,14 @@ func NewHost(s Store, key []byte, o HostOptions) (*Host, error) {
 		}
 	}
 	return &Host{store: s, linker: &Linker{key: key, now: now}, opts: o}, nil
+}
+
+// allow checks a cap with the host, after its signature and its expiry.
+func (h *Host) allow(ctx context.Context, c Cap) error {
+	if h.opts.Allow == nil {
+		return nil
+	}
+	return h.opts.Allow(ctx, c)
 }
 
 // Link makes a content link to version n of id. n 0 is the newest version.
@@ -648,7 +680,12 @@ func (h *Host) ServeContent(w http.ResponseWriter, r *http.Request, token, path 
 	if r.URL.Query().Get("live") == "1" {
 		o.Live = true
 	}
-	rc, f, _, err := h.OpenLink(r.Context(), token, path, o)
+	rc, f, c, err := h.OpenLink(r.Context(), token, path, o)
+	if err == nil {
+		if err = h.allow(r.Context(), c); err != nil {
+			_ = rc.Close()
+		}
+	}
 	if err != nil {
 		// A sandboxed page sends Origin: null, so an error reply needs the CORS header too.
 		w.Header().Set("Access-Control-Allow-Origin", "*")
@@ -744,6 +781,8 @@ func writeHostError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusForbidden, "forbidden", err.Error())
 	case errors.Is(err, ErrCapExpired):
 		writeError(w, http.StatusForbidden, "link_expired", err.Error())
+	case errors.Is(err, ErrCapRevoked):
+		writeError(w, http.StatusGone, CodeRevoked, err.Error())
 	case errors.Is(err, ErrForbidden):
 		writeError(w, http.StatusForbidden, "forbidden", err.Error())
 	case errors.Is(err, ErrNotFound):

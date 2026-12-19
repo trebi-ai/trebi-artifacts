@@ -34,6 +34,7 @@ interface HostTestConfig {
 	of?: number;
 	icon?: string;
 	export?: { url: string; formats: string[] };
+	share?: { url: string; version: number; scopes: unknown[] };
 }
 
 /** Mirrors artifacts.hostCSP with absolute routes. */
@@ -41,6 +42,7 @@ function hostCSP(cfg: HostTestConfig): string {
 	const connect = [cfg.bridge ?? "", `${cfg.bridge ?? ""}/confirm`];
 	if (cfg.reload) connect.push(cfg.reload);
 	if (cfg.export) connect.push(cfg.export.url);
+	if (cfg.share) connect.push(cfg.share.url, `${cfg.share.url}/`);
 	return [
 		"default-src 'none'",
 		`script-src ${cfg.pack}/_t/`,

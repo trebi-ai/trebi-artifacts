@@ -133,6 +133,12 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 	const pendingConfirms = new Map<string, string>();
 	// The calls that the export route of a test got.
 	const exportLog: { format: string; board: string | null }[] = [];
+	// The shares of a test, by key, and the calls that the share route got.
+	const shares = new Map<
+		string,
+		{ id: string; url: string; version: number; created_at: string }[]
+	>();
+	const shareLog: { key: string; method: string; version: number | null }[] = [];
 
 	const send = (
 		res: ServerResponse,
@@ -387,6 +393,52 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 			);
 		if (url.pathname === "/__export/log")
 			return send(res, 200, JSON.stringify(exportLog), { "Content-Type": "application/json" });
+		if (url.pathname === "/__share/log")
+			return send(res, 200, JSON.stringify(shareLog), { "Content-Type": "application/json" });
+		// The share route of a test: GET lists, POST makes one, POST <id>/revoke ends one.
+		let sm = /^\/__share\/([^/]+)$/.exec(url.pathname);
+		if (sm) {
+			const key = sm[1] as string;
+			const list = shares.get(key) ?? [];
+			if (req.method === "GET") {
+				shareLog.push({ key, method: "GET", version: null });
+				return send(res, 200, JSON.stringify({ shares: list }), {
+					"Content-Type": "application/json",
+				});
+			}
+			if (req.method === "POST") {
+				const chunks: Buffer[] = [];
+				req.on("data", (c: Buffer) => chunks.push(c));
+				req.on("end", () => {
+					const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}") as {
+						version?: number;
+					};
+					const version = typeof body.version === "number" ? body.version : 0;
+					shareLog.push({ key, method: "POST", version });
+					const id = `sh${list.length + 1}`;
+					const made = {
+						id,
+						url: `${origin}/share/${key}/${id}`,
+						version,
+						created_at: "2026-12-18T10:00:00.000Z",
+					};
+					shares.set(key, [...list, made]);
+					send(res, 200, JSON.stringify(made), { "Content-Type": "application/json" });
+				});
+				return;
+			}
+		}
+		sm = /^\/__share\/([^/]+)\/([^/]+)\/revoke$/.exec(url.pathname);
+		if (sm && req.method === "POST") {
+			const key = sm[1] as string;
+			const id = sm[2] as string;
+			shareLog.push({ key, method: "REVOKE", version: null });
+			shares.set(
+				key,
+				(shares.get(key) ?? []).filter((share) => share.id !== id),
+			);
+			return send(res, 200, "{}", { "Content-Type": "application/json" });
+		}
 		// The export route of a test: a wait, then a file or an error envelope of the daemon.
 		// /__export/slow waits 700 ms; /__export/fail answers the error of the daemon.
 		if (url.pathname === "/__export" || url.pathname.startsWith("/__export/")) {
