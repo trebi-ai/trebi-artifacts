@@ -58,7 +58,7 @@ This repository may name Trebi. `trebi` owns the contract. This repository follo
 | `elements/test/unit/` | Node tests. `contract.test.ts` checks the codec against `contract/`. |
 | `elements/test/browser/` | Browser tests for chromium and WebKit. |
 | `elements/scripts/` | `size.mjs` is the size gate. `duckdb-files.ts` is the Vite plugin that emits the DuckDB WASM, its worker, and the Parquet extension as files. `preload-graph.ts` is the Vite plugin that emits `preload.json`: the static import closure of each entry and of each lazy part (`markdown`, `data`, `chart`, `chart:<mark>`, `duckdb`). The daemon reads it to write `modulepreload` tags. `pack.mjs` writes the committed packs in `elements/packs/` (`elements@1/`, `react@1/`, and `ssr@1/`), with their `manifest.json`, the tarball `trebi-artifacts_<version>.tar.gz`, and `SHA256SUMS`. `check-packs.mjs` builds the packs fresh and compares the decoded bytes and `raw_sha256`. It checks that each path in `preload.json` is packed. `ssr-check.mjs` runs `dist-ssr/chart.js` in a bare `node:vm` context, as `trebi` runs it in goja. |
-| `elements/dist/`, `elements/dist-react/`, `elements/dist-ssr/`, `elements/packs/` | The build outputs of the elements, of `react@1`, of `ssr@1`, and of `pack.mjs`. They are not in git. |
+| `elements/dist/`, `elements/dist-react/`, `elements/dist-ssr/` | The build outputs of the elements, of `react@1`, and of `ssr@1`. They are not in git. |
 | `.github/workflows/` | `check.yml` (go, js, browser, packs, contract) and `release.yml`. |
 
 ## Docs
@@ -144,6 +144,7 @@ Use pnpm.
 ```bash
 cd elements
 pnpm install
+pnpm check           # lint, types, unit tests, build, the SSR check, size, and the committed packs
 pnpm lint            # biome
 pnpm typecheck       # tsc
 pnpm test            # unit tests in node
@@ -188,7 +189,7 @@ A wire type moves to the module only when `trebi` defines no method on it. Then 
 - `js` runs lint, types, unit tests, build, the SSR check, and size in `elements/` on Linux.
 - `browser` runs the browser tests on macOS in `elements/`. The chart tests save screenshots in `elements/test/browser/__screenshots__/`, which is not in git. The Linux runner is Ubuntu 20.04, which Playwright no longer supports.
 - `packs` runs `check-packs.mjs`.
-- `contract` runs the Go fixture test and the JS codec test against `contract/`.
+- `contract` runs the Go fixture test against `contract/`. The JS codec test runs in `js` (`pnpm test`).
 
 A runner registers to one repository. See "CI runners" in the `AGENTS.md` at the root of the workspace.
 
@@ -196,5 +197,5 @@ A runner registers to one repository. See "CI runners" in the `AGENTS.md` at the
 
 1. Merge the change and run `pnpm check` in `elements/`.
 2. Bump `elements/package.json`, run `pnpm build && node scripts/pack.mjs`, and commit `elements/packs/`.
-3. Tag `vX.Y.Z` and push the tag. `release.yml` checks that the tag, `package.json`, and the manifests agree. Then it attaches `trebi-artifacts_X.Y.Z.tar.gz`, `SHA256SUMS`, and the three pack manifests.
+3. Tag `vX.Y.Z` and push the tag. `release.yml` checks that the tag, `package.json`, and the manifests agree. Then it attaches `trebi-artifacts_X.Y.Z.tar.gz`, `SHA256SUMS`, and the three pack manifests. The release also holds the CLI tarballs of darwin and linux, and it updates the formula in `trebi-ai/homebrew-tap`.
 4. In `trebi`, bump `require github.com/trebi-ai/trebi-artifacts vX.Y.Z` and release `trebi`.
