@@ -77,8 +77,27 @@ describe("trebi-artifact/1 fixtures", () => {
 		);
 	});
 
+	it("encodes the body of a call from an app page with no cap", () => {
+		const hello = fixture("app-bridge-call.hello") as { hello: unknown };
+		expect({ hello: encodeHello("trebi.js/1") }).toEqual(hello);
+		const call = fixture("app-bridge-call.request") as {
+			request: { id: string; capability: string; method: string };
+		};
+		expect({
+			request: encode(
+				{ capability: call.request.capability, method: call.request.method } as CallRequest,
+				call.request.id,
+			),
+		}).toEqual(call);
+	});
+
 	it("decodes each response fixture", () => {
-		const frames = [...names("response."), ...names("error."), ...names("event."), "ready"];
+		const frames = [
+			...names("response."),
+			...names("error."),
+			...names("event."),
+			...names("ready"),
+		];
 		for (const name of frames) {
 			const f = fixture(name) as { type: string };
 			const got = decode(f);

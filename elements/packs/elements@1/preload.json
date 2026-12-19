@@ -14,17 +14,17 @@
 			"index.js",
 			"chunks/registry-BWO-glrF.js",
 			"trebi.js",
-			"chunks/protocol-Beqd64te.js"
+			"chunks/protocol-CjGOsxoK.js"
 		],
 		"host.js": [
 			"host.js",
-			"chunks/protocol-Beqd64te.js"
+			"chunks/protocol-CjGOsxoK.js"
 		],
 		"index.js": [
 			"index.js",
 			"chunks/registry-BWO-glrF.js",
 			"trebi.js",
-			"chunks/protocol-Beqd64te.js"
+			"chunks/protocol-CjGOsxoK.js"
 		],
 		"live.js": [
 			"live.js",
@@ -32,7 +32,7 @@
 		],
 		"trebi.js": [
 			"trebi.js",
-			"chunks/protocol-Beqd64te.js"
+			"chunks/protocol-CjGOsxoK.js"
 		]
 	},
 	"lazy": {

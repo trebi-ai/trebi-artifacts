@@ -213,6 +213,198 @@ describe("Bridge", () => {
 	});
 });
 
+describe("Bridge on an app page", () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	const reply = (status: number, body: unknown) =>
+		new Response(JSON.stringify(body), {
+			status,
+			headers: { "content-type": "application/json" },
+		});
+
+	/** Puts the page at pathname. Each call of its bridge route gets the answer of answer(body). */
+	function appPage(pathname: string, answer: (body: Record<string, unknown>) => Response) {
+		vi.stubGlobal("location", { pathname });
+		const fetchMock = vi.fn(async (_input: string | URL | Request, init?: RequestInit) =>
+			answer(init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {}),
+		);
+		vi.stubGlobal("fetch", fetchMock);
+		return fetchMock;
+	}
+
+	const idOf = (body: Record<string, unknown>) => (body.request as { id: string }).id;
+
+	it("uses the fetch transport under /apps/<name>/", async () => {
+		const fetchMock = appPage("/apps/shopping-list/items/3", () => reply(200, ready(["db"])));
+		const win = new FakeWindow();
+		const bridge = new Bridge(win);
+		await expect(bridge.connect()).resolves.toEqual(ready(["db"]));
+		// The base is /apps/<name>/, also under a deeper path.
+		expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(["/apps/shopping-list/_trebi/bridge"]);
+		// No frame goes to a parent, also not an event of the page.
+		bridge.emit("page.error", { message: "nobody listens" });
+		expect(win.parent.frames).toEqual([]);
+	});
+
+	it("posts to <base>_trebi/bridge with JSON", async () => {
+		const fetchMock = appPage("/apps/notes/", (body) =>
+			"hello" in body
+				? reply(200, ready(["user"]))
+				: reply(200, response(idOf(body), { name: "Emma", role: "viewer" })),
+		);
+		const p = new Bridge(new FakeWindow()).request({ capability: "user", method: "get" });
+		await vi.advanceTimersByTimeAsync(0);
+		await expect(p).resolves.toEqual({ name: "Emma", role: "viewer" });
+		const [hello, request] = fetchMock.mock.calls;
+		expect(hello?.[0]).toBe("/apps/notes/_trebi/bridge");
+		// The body is the shape of bridge-call with no cap.
+		expect(hello?.[1]).toMatchObject({
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ hello: { v: PROTOCOL, type: "hello", runtime: "trebi.js/1" } }),
+		});
+		expect(request?.[0]).toBe("/apps/notes/_trebi/bridge");
+		expect(request?.[1]?.body).toBe(
+			JSON.stringify({
+				request: { v: PROTOCOL, type: "request", id: "r1", capability: "user", method: "get" },
+			}),
+		);
+	});
+
+	it("maps 202 to error.held", async () => {
+		appPage("/apps/notes/", (body) =>
+			"hello" in body
+				? reply(200, ready(["connectors"]))
+				: reply(202, { outbox_id: "ob_1", inbox_id: "ib_1" }),
+		);
+		const p = new Bridge(new FakeWindow()).request({
+			capability: "connectors",
+			method: "call",
+			args: { connection: "mail", operation: "send" },
+		});
+		const err = (await p.catch((e: unknown) => e)) as BridgeError;
+		expect(err).toBeInstanceOf(BridgeError);
+		expect(err.code).toBe("held");
+		expect(err.message).toBe("The call is held.");
+		expect(err.details).toEqual({ outbox_id: "ob_1", inbox_id: "ib_1" });
+	});
+
+	it("answers an error envelope as the error frame, with no dialog", async () => {
+		const confirm = { confirm_id: "cf_1", title: "Send mail" };
+		appPage("/apps/notes/", (body) =>
+			"hello" in body
+				? reply(200, ready(["connectors"]))
+				: reply(409, {
+						error: {
+							code: "confirm_required",
+							message: "mail.send needs the confirmation of the user",
+							details: confirm,
+						},
+					}),
+		);
+		const p = new Bridge(new FakeWindow()).request({
+			capability: "connectors",
+			method: "call",
+			args: { connection: "mail", operation: "send" },
+		});
+		const err = (await p.catch((e: unknown) => e)) as BridgeError;
+		expect(err.code).toBe("confirm_required");
+		expect(err.message).toBe("mail.send needs the confirmation of the user");
+		expect(err.details).toEqual(confirm);
+	});
+
+	it("fails the handshake with the code of the route", async () => {
+		appPage("/apps/notes/", () =>
+			reply(401, { error: { code: "unauthorized", message: "log in to the private network" } }),
+		);
+		await expect(new Bridge(new FakeWindow()).connect()).rejects.toMatchObject({
+			code: "unauthorized",
+			message: "log in to the private network",
+		});
+		// A route that does not answer gives unavailable.
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => {
+				throw new TypeError("Failed to fetch");
+			}),
+		);
+		await expect(new Bridge(new FakeWindow()).connect()).rejects.toMatchObject({
+			code: "unavailable",
+			message: "The call did not reach the app.",
+		});
+	});
+
+	it("keeps postMessage for a /a/ page", async () => {
+		const fetchMock = appPage("/a/tok.sig/", () => reply(200, ready(["db"])));
+		const win = new FakeWindow();
+		const bridge = new Bridge(win, { helloEveryMs: 100 });
+		const p = bridge.connect();
+		await vi.advanceTimersByTimeAsync(100);
+		expect(win.parent.ofType("hello").length).toBe(2);
+		expect(fetchMock).not.toHaveBeenCalled();
+		win.deliver(ready(["db"]));
+		await expect(p).resolves.toMatchObject({ type: "ready" });
+	});
+
+	it("saves a downloads.save file itself and keeps the limits of a host", async () => {
+		const links: string[] = [];
+		vi.stubGlobal("document", {
+			createElement: () => {
+				const a: { download: string; href: string; click: () => void; remove: () => void } = {
+					download: "",
+					href: "",
+					click: () => {
+						links.push(`${a.download} ${a.href}`);
+					},
+					remove: () => {},
+				};
+				return a;
+			},
+			body: { appendChild() {} },
+		});
+		const fetchMock = appPage("/apps/notes/", () => reply(200, ready(["db", "downloads"])));
+		const bridge = new Bridge(new FakeWindow());
+		const save = (content: string, name = "notes.txt") =>
+			bridge.request({
+				capability: "downloads",
+				method: "save",
+				args: { name, mime: "text/plain", content_base64: btoa(content) },
+			});
+		await expect(save("hi")).resolves.toEqual({ name: "notes.txt", bytes: 2 });
+		await save("hi");
+		// The name of the file loses its path.
+		await save("hi", "../../etc/passwd");
+		expect(links).toHaveLength(3);
+		expect(links[2]?.startsWith("passwd blob:")).toBe(true);
+		// No call goes to the route for a download.
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		// The fourth save in one minute waits: nobody can ask the person.
+		const err = (await save("hi").catch((e: unknown) => e)) as BridgeError;
+		expect(err.code).toBe("rate_limited");
+		expect(err.details?.retry_after_ms).toBeGreaterThan(0);
+		expect(err.details?.retry_after_ms).toBeLessThanOrEqual(60_000);
+		expect(links).toHaveLength(3);
+		// A minute later the page saves again.
+		await vi.advanceTimersByTimeAsync(60_000);
+		await expect(save("again")).resolves.toEqual({ name: "notes.txt", bytes: 5 });
+		// A file over 64 MiB is too large.
+		await expect(
+			bridge.request({
+				capability: "downloads",
+				method: "save",
+				args: {
+					name: "big.bin",
+					mime: "application/octet-stream",
+					content_base64: "A".repeat(89_478_487),
+				},
+			}),
+		).rejects.toMatchObject({ code: "too_large" });
+		expect(links).toHaveLength(4);
+	});
+});
+
 describe("Trebi.use", () => {
 	it("returns null for a capability that ready does not list", async () => {
 		const win = new FakeWindow();

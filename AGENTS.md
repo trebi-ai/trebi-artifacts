@@ -11,7 +11,7 @@ Instructions for humans and coding agents who work in `trebi-artifacts`.
 - The committed packs in `elements/packs/`. They are the output of `elements/scripts/pack.mjs`.
 - The stateless CLI in `cli/` and `cmd/trebi-artifacts/`: `check <dir>`, `build <dir> --portable -o <out>`, `export <dir>`, `render <dir>`, and `serve <dir>`. It reads a folder and writes a folder. It has no store, no accounts, and no connectors. trebi mounts the commands under `trebi artifact`.
 
-A page runs in a sandboxed frame with an opaque origin. The page never reaches `/v1`. It posts frames to the host, and the host calls the daemon.
+A page runs in a sandboxed frame with an opaque origin. The page never reaches `/v1`. It posts frames to the host, and the host calls the daemon. A page of an app is different: Trebi serves it at `/apps/<name>/` as the top window, and its runtime calls the bridge route of the app with `fetch` (see "App pages" in `contract/CONTRACT.md`).
 
 A host shows a page through the public host page at `/h/<cap>/`. The host page is the only page on the origin of the host. Its CSP allows scripts from `/_t/` only, `connect-src` only the bridge, its `/confirm` route, the export route, and the reload URL, `img-src` only `data:` and `/_t/`, and `frame-src` only `/a/<cap>/`. It also sets `X-Frame-Options: DENY`. So the page in the frame never reaches `/v1`, and a site that frames the host page gets nothing. `contract/HOST.md` has the config and the rule.
 

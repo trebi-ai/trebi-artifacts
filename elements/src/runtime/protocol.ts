@@ -53,7 +53,7 @@ export interface ReadyFrame {
 	type: "ready";
 	artifact: { id: string; version: number; title: string; type: string };
 	capabilities: CapabilityName[];
-	/** `owner`, `share` (the id is the share), or `export`. */
+	/** `owner`, `share` (the id is the share), `export`, or `network`: a person of the private network on a page of an app (the id is `tailnet:<login>`). */
 	viewer: { kind: string; id: string };
 	params?: Record<string, string>;
 }

@@ -123,7 +123,7 @@ func TestBuildPortable(t *testing.T) {
 		if p.Static || p.Report.Tier != TierB || strings.Join(p.Runtime, ",") != "elements@1" {
 			t.Fatalf("portable = %+v", p)
 		}
-		for _, f := range []string{"index.html", "canvas.json", "b.html", "t/elements@1/canvas.js", "t/elements@1/trebi.js", "t/elements@1/board.js", "t/elements@1/chunks/protocol-Beqd64te.js"} {
+		for _, f := range []string{"index.html", "canvas.json", "b.html", "t/elements@1/canvas.js", "t/elements@1/trebi.js", "t/elements@1/board.js", "t/elements@1/chunks/protocol-CjGOsxoK.js"} {
 			if !slices.Contains(p.Files, f) {
 				t.Fatalf("files %v lack %s", p.Files, f)
 			}

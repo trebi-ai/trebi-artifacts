@@ -1,4 +1,4 @@
-import { P as W } from "./chunks/protocol-Beqd64te.js";
+import { P as W } from "./chunks/protocol-CjGOsxoK.js";
 const Se = {
   pdf: "pdf",
   png: "png",
