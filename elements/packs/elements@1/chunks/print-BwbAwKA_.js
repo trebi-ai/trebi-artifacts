@@ -1,4 +1,4 @@
-import { b } from "./canvas-LgSCb8lF.js";
+import { b } from "./canvas-BB3ShDCY.js";
 const w = 15e3;
 async function k(c, s) {
   const n = document.documentElement;
