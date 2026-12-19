@@ -129,7 +129,7 @@ class Component extends DCLogic { renderVals() { return { title: "Menu" }; } }
 	dc := strings.Index(got, `<script type="module" src="/_t/react@1/dc.js"></script>`)
 	board := strings.Index(got, `<script type="module" src="/_t/elements@1/board.js"></script>`)
 	mapping := strings.Index(got, `<script type="importmap">{"imports":{"react":"/_t/react@1/react.js"`)
-	if dc < 0 || board < 0 || mapping < 0 || !(mapping < dc && dc < board) {
+	if dc < 0 || board < 0 || mapping < 0 || mapping >= dc || dc >= board {
 		t.Fatalf("import map %d, dc.js %d, board.js %d: %s", mapping, dc, board, got)
 	}
 	if strings.Count(got, "board.js") != 1 || strings.Count(got, "dc.js") != 1 {
