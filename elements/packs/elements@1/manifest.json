@@ -1,8 +1,13 @@
 {
 	"lib": "elements",
 	"major": "1",
-	"version": "1.16.0",
+	"version": "1.17.0",
 	"files": {
+		"assets/apple-touch-icon.png": {
+			"sha256": "fd3109714bf71bc8ef3d4c913de41059a1dd1bcd4077a24daf2eef9432f7a5dc",
+			"size": 5581,
+			"immutable": true
+		},
 		"assets/duckdb-browser-eh.worker-CwdVMcbT.js": {
 			"sha256": "c2f68af84d26d679498af89dcac74efa482053f1e5d087bd0bf94a3cee5faa60",
 			"size": 188713,
@@ -225,13 +230,13 @@
 			"immutable": false
 		},
 		"host.html": {
-			"sha256": "eca36788f492607261f03278def3bfccb21ecd0232f9e7ea2e69293f6c3db448",
-			"size": 4511,
+			"sha256": "16e5f6acdac51e30ff640811bd06411d55aff2a0d22f9823a02f356eed96eae8",
+			"size": 7329,
 			"immutable": false
 		},
 		"host.js": {
-			"sha256": "0bd06d1ad2126feeba21e7da9821608b057b5496ef07d4cd78062e62344b6b24",
-			"size": 13924,
+			"sha256": "2ee3866a7e2eb9783daede81d713c661ed4b331915b272e0cd61e13f1202f088",
+			"size": 20584,
 			"immutable": false
 		},
 		"index.js": {

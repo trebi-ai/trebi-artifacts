@@ -3,6 +3,7 @@ package artifacts
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io/fs"
 	"maps"
 	"path"
@@ -127,6 +128,9 @@ func Check(ctx context.Context, fsys fs.FS, o CheckOptions) (Report, error) {
 	entry, errs := resolveEntry(m, paths)
 	if len(errs) > 0 {
 		return Report{}, &InvalidError{Fields: errs}
+	}
+	if m != nil && m.Icon != "" && !slices.Contains(paths, m.Icon) {
+		return Report{}, &InvalidError{Fields: []FieldError{{Field: "manifest.icon", Message: fmt.Sprintf("file %s is not in the bundle", m.Icon)}}}
 	}
 	rep := Report{Entry: entry, Files: len(paths), Bytes: total}
 	kind := KindApp

@@ -12,6 +12,40 @@ import (
 	"github.com/trebi-ai/trebi-artifacts/contract"
 )
 
+func TestParseManifestIcon(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name, body, field string
+	}{
+		{"png", `{"entry":"index.html","icon":"logo.png"}`, ""},
+		{"in a folder", `{"entry":"index.html","icon":"assets/logo.svg"}`, ""},
+		{"webp", `{"entry":"index.html","icon":"logo.webp"}`, ""},
+		{"ico", `{"entry":"index.html","icon":"logo.ico"}`, ""},
+		{"empty", `{"entry":"index.html","icon":""}`, ""},
+		{"text", `{"entry":"index.html","icon":"logo.txt"}`, "manifest.icon"},
+		{"upper case", `{"entry":"index.html","icon":"assets/logo.PNG"}`, "manifest.icon"},
+		{"absolute", `{"entry":"index.html","icon":"/logo.png"}`, "manifest.icon"},
+		{"parent", `{"entry":"index.html","icon":"../logo.png"}`, "manifest.icon"},
+		{"a number", `{"entry":"index.html","icon":1}`, "manifest"},
+	}
+	for _, c := range cases {
+		m, errs := ParseManifest([]byte(c.body))
+		if c.field == "" {
+			if len(errs) != 0 || m == nil {
+				t.Errorf("%s: %+v %v", c.name, m, errs)
+			}
+			continue
+		}
+		if len(errs) != 1 || errs[0].Field != c.field {
+			t.Errorf("%s: %v, want one error on %s", c.name, errs, c.field)
+		}
+	}
+	m, errs := ParseManifest([]byte(`{"entry":"index.html","icon":"assets/logo.svg"}`))
+	if len(errs) != 0 || m.Icon != "assets/logo.svg" {
+		t.Errorf("icon = %q, %v", m.Icon, errs)
+	}
+}
+
 func TestCheckPaths(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

@@ -36,7 +36,7 @@ const (
 // user (see RequiredOps). The db capability names the collections of the
 // page. Params are the values that a person can change; a dataset source
 // takes them as "{param.x}". Trebi stores the other capabilities and does not
-// use them yet.
+// use them yet. Icon is the path of the picture of the tab of the host page.
 type Manifest struct {
 	Type         Kind                       `json:"type"`
 	Entry        string                     `json:"entry"`
@@ -45,9 +45,13 @@ type Manifest struct {
 	Datasets     map[string]json.RawMessage `json:"datasets,omitempty"`
 	Params       json.RawMessage            `json:"params,omitempty"`
 	Report       *ReportSpec                `json:"report,omitempty"`
+	Icon         string                     `json:"icon,omitempty"`
 }
 
 var elementsRE = regexp.MustCompile(`^[0-9]+$`)
+
+// iconRE is the end of the path of the icon of a manifest.
+var iconRE = regexp.MustCompile(`\.(png|svg|ico|webp)$`)
 
 // capabilityKeys is the set of keys that a manifest can use under capabilities.
 //
@@ -91,6 +95,13 @@ func ParseManifest(data []byte) (*Manifest, []FieldError) {
 	if m.Elements != "" && !elementsRE.MatchString(m.Elements) {
 		errs = append(errs, FieldError{Field: "manifest.elements", Message: "must be a major version number such as 1"})
 	}
+	if m.Icon != "" {
+		if msg := pathProblem(m.Icon); msg != "" {
+			errs = append(errs, FieldError{Field: "manifest.icon", Message: fmt.Sprintf("%q %s", m.Icon, msg)})
+		} else if !iconRE.MatchString(m.Icon) {
+			errs = append(errs, FieldError{Field: "manifest.icon", Message: fmt.Sprintf("%q must be a .png, .svg, .ico, or .webp file", m.Icon)})
+		}
+	}
 	for key := range m.Capabilities {
 		if !slices.Contains(capabilityKeys, key) {
 			errs = append(errs, FieldError{Field: "manifest.capabilities." + key, Message: "unknown capability"})
@@ -117,14 +128,14 @@ func ParseManifest(data []byte) (*Manifest, []FieldError) {
 // the data at Data, checks the data against Schema, and stores the result as
 // the entry of the version. ParseManifest sets the defaults.
 type ReportSpec struct {
-	Template string         `json:"template,omitempty"`
-	Schema   string         `json:"schema,omitempty"`
-	Data     string         `json:"data,omitempty"`
-	Example  string         `json:"example,omitempty"`
-	Subject  string         `json:"subject,omitempty"`
-	To       []string       `json:"to,omitempty"`
-	Locale   string         `json:"locale,omitempty"`
-	Theme    *Theme         `json:"theme,omitempty"`
+	Template string   `json:"template,omitempty"`
+	Schema   string   `json:"schema,omitempty"`
+	Data     string   `json:"data,omitempty"`
+	Example  string   `json:"example,omitempty"`
+	Subject  string   `json:"subject,omitempty"`
+	To       []string `json:"to,omitempty"`
+	Locale   string   `json:"locale,omitempty"`
+	Theme    *Theme   `json:"theme,omitempty"`
 }
 
 // Theme changes the house style of a report page or a mail. An empty field

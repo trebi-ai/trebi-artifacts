@@ -8,6 +8,11 @@ declare module "*.css?raw" {
 	export default css;
 }
 
+declare module "*.svg?raw" {
+	const svg: string;
+	export default svg;
+}
+
 declare module "virtual:duckdb-files" {
 	export const wasmUrl: string;
 	export const workerUrl: string;

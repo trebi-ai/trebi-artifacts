@@ -24,6 +24,8 @@ const types: Record<string, string> = {
 	".json": "application/json",
 	".html": "text/html; charset=utf-8",
 	".wasm": "application/wasm",
+	".png": "image/png",
+	".svg": "image/svg+xml",
 };
 
 /** Mirrors artifacts.ContentCSP in trebi: the policy of a page and its files. The canvas viewer page gets frames. */
@@ -129,6 +131,8 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 	// The calls that the stand-in bridge got, by cap. A test reads them at /__bridge.
 	const bridgeLog: { cap: string; body: Record<string, unknown> }[] = [];
 	const pendingConfirms = new Map<string, string>();
+	// The calls that the export route of a test got.
+	const exportLog: { format: string; board: string | null }[] = [];
 
 	const send = (
 		res: ServerResponse,
@@ -381,6 +385,37 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 				JSON.stringify(bridgeLog.filter((b) => b.cap === url.searchParams.get("id"))),
 				{ "Content-Type": "application/json" },
 			);
+		if (url.pathname === "/__export/log")
+			return send(res, 200, JSON.stringify(exportLog), { "Content-Type": "application/json" });
+		// The export route of a test: a wait, then a file or an error envelope of the daemon.
+		// /__export/slow waits 700 ms; /__export/fail answers the error of the daemon.
+		if (url.pathname === "/__export" || url.pathname.startsWith("/__export/")) {
+			const format = url.searchParams.get("format") ?? "";
+			exportLog.push({ format, board: url.searchParams.get("board") });
+			const answer = () => {
+				if (res.destroyed) return;
+				const expose = { "Access-Control-Expose-Headers": "Content-Disposition" };
+				if (url.pathname === "/__export/fail")
+					return send(
+						res,
+						500,
+						JSON.stringify({
+							error: { code: "operation_failed", message: "The export failed: no paper" },
+						}),
+						{ "Content-Type": "application/json", ...expose },
+					);
+				const type =
+					format === "pdf" ? "application/pdf" : format === "png" ? "image/png" : "text/html";
+				send(res, 200, `the ${format} file`, {
+					"Content-Type": type,
+					"Content-Disposition": `attachment; filename="pricing.${format}"`,
+					...expose,
+				});
+			};
+			if (url.pathname === "/__export/slow") setTimeout(answer, 700);
+			else answer();
+			return;
+		}
 		if (url.pathname === "/__log/reset") {
 			for (let i = log.length - 1; i >= 0; i--) if (log[i]?.id === logId) log.splice(i, 1);
 			return send(res, 200, "ok");

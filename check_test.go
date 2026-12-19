@@ -67,6 +67,14 @@ func TestCheck(t *testing.T) {
 			want:  Report{Kind: KindHTML, Entry: "index.html", Tier: TierC, Uses: []string{"claude.use"}, Files: 1},
 		},
 		{
+			name: "icon not in the bundle",
+			files: map[string]string{
+				"index.html": "<p>ok</p>",
+				"trebi.json": `{"type":"app","entry":"index.html","icon":"logo.png"}`,
+			},
+			err: "manifest.icon",
+		},
+		{
 			name: "doc",
 			files: map[string]string{
 				"trebi.json": `{"type":"doc"}`,

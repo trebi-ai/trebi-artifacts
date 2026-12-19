@@ -2,12 +2,19 @@ package artifacts
 
 import (
 	"bytes"
+	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
+	"io/fs"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/trebi-ai/trebi-artifacts/contract"
 )
 
 // HostPageOptions are the options of the host page of a content link.
@@ -18,24 +25,64 @@ type HostPageOptions struct {
 	// Reload is the URL of the SSE route that sends one event when the
 	// artifact changes. Empty means no reload.
 	Reload string
+	// State is the state of the artifact. The empty value means saved.
+	State HostState
+	// Of is the number of saved versions of the artifact. 0 means not known.
+	Of int
+	// Export is the export route of the host. Nil hides the Export control.
+	Export *HostExport
+}
+
+// HostState is the state of the artifact that a host page shows. It sets the
+// mark of the tab, the prefix of the title, and the version chip.
+type HostState string
+
+const (
+	// HostSaved is a saved version. It is also the state of an empty HostState.
+	HostSaved HostState = "saved"
+	// HostLive is a live draft: its files change while it is open.
+	HostLive HostState = "live"
+	// HostWaiting is a new draft that waits for its first edit.
+	HostWaiting HostState = "waiting"
+)
+
+// HostExport is the export route of the host for one artifact. URL may hold
+// {id}, which becomes the artifact id. The host page adds format, and board
+// for one board of a canvas.
+type HostExport struct {
+	URL     string
+	Formats []ExportFormat
+}
+
+// HostExportConfig is the export route in the config of the host page.
+type HostExportConfig struct {
+	URL     string         `json:"url"`
+	Formats []ExportFormat `json:"formats"`
 }
 
 // HostConfig is the JSON that the host page reads at the marker. V is 1.
 // Page is the content link of the page. Cap is its token. Bridge and Reload
 // are the routes that the host page may call. Ready is the answer to hello
 // of a page with no bridge. Frames and Popups say what the page does in a
-// frame; Popups adds the popup flags to the sandbox of the page.
+// frame; Popups adds the popup flags to the sandbox of the page. State, N,
+// and Of make the version chip and the mark of the tab. Icon is a data URL
+// that replaces the mark. Export is the export route.
 type HostConfig struct {
-	V      int    `json:"v"`
-	Page   string `json:"page"`
-	Cap    string `json:"cap"`
-	Bridge string `json:"bridge,omitempty"`
-	Ready  *Ready `json:"ready,omitempty"`
-	Title  string `json:"title"`
-	Type   Kind   `json:"type"`
-	Frames bool   `json:"frames"`
-	Popups bool   `json:"popups"`
-	Reload string `json:"reload,omitempty"`
+	V      int               `json:"v"`
+	Page   string            `json:"page"`
+	Cap    string            `json:"cap"`
+	Bridge string            `json:"bridge,omitempty"`
+	Ready  *Ready            `json:"ready,omitempty"`
+	Title  string            `json:"title"`
+	Type   Kind              `json:"type"`
+	Frames bool              `json:"frames"`
+	Popups bool              `json:"popups"`
+	Reload string            `json:"reload,omitempty"`
+	State  HostState         `json:"state,omitempty"`
+	N      int               `json:"n,omitempty"`
+	Of     int               `json:"of,omitempty"`
+	Icon   string            `json:"icon,omitempty"`
+	Export *HostExportConfig `json:"export,omitempty"`
 }
 
 // hostMarker is the place of the config in host.html.
@@ -44,10 +91,13 @@ const hostMarker = "<!--trebi:host-->"
 // hostCSP is the policy of the host page. The page may run only the scripts
 // of the runtime folder, and it may call only the bridge routes of its
 // config. origin is scheme://host, with no path.
-func hostCSP(origin, bridge, reload, cap string) string {
+func hostCSP(origin, bridge, reload, export, cap string) string {
 	connect := []string{origin + bridge, origin + bridge + "/confirm"}
 	if reload != "" {
 		connect = append(connect, origin+reload)
+	}
+	if export != "" {
+		connect = append(connect, origin+export)
 	}
 	return strings.Join([]string{
 		"default-src 'none'",
@@ -55,7 +105,7 @@ func hostCSP(origin, bridge, reload, cap string) string {
 		"style-src " + origin + "/_t/ 'unsafe-inline'",
 		"connect-src " + strings.Join(connect, " "),
 		"frame-src " + origin + "/a/" + cap + "/",
-		"img-src data:",
+		"img-src data: " + origin + "/_t/",
 		"base-uri 'none'",
 		"form-action 'none'",
 	}, "; ")
@@ -105,6 +155,19 @@ func (h *Host) ServeHost(w http.ResponseWriter, r *http.Request, token string, o
 		Popups: viewers[v.Kind].popups,
 		Reload: o.Reload,
 	}
+	if o.State == HostLive || o.State == HostWaiting {
+		cfg.State = o.State
+	}
+	cfg.N = c.N
+	cfg.Of = o.Of
+	var exportURL string
+	if o.Export != nil && o.Export.URL != "" && len(o.Export.Formats) > 0 {
+		exportURL = strings.ReplaceAll(o.Export.URL, "{id}", c.ArtifactID)
+		cfg.Export = &HostExportConfig{URL: exportURL, Formats: o.Export.Formats}
+	}
+	if v.Manifest != nil && v.Manifest.Icon != "" {
+		cfg.Icon = h.iconOf(r.Context(), v)
+	}
 	raw, err := json.Marshal(cfg)
 	if err != nil {
 		return err
@@ -123,7 +186,7 @@ func (h *Host) ServeHost(w http.ResponseWriter, r *http.Request, token string, o
 		scheme = "https"
 	}
 	hdr := w.Header()
-	hdr.Set("Content-Security-Policy", hostCSP(scheme+"://"+host, bridge, o.Reload, token))
+	hdr.Set("Content-Security-Policy", hostCSP(scheme+"://"+host, bridge, o.Reload, exportURL, token))
 	hdr.Set("X-Content-Type-Options", "nosniff")
 	hdr.Set("Referrer-Policy", "no-referrer")
 	hdr.Set("X-Frame-Options", "DENY")
@@ -134,6 +197,58 @@ func (h *Host) ServeHost(w http.ResponseWriter, r *http.Request, token string, o
 		_, _ = w.Write(body) // the client went away
 	}
 	return nil
+}
+
+// HostIcon gives the data URL of the mark of a state, for the tab of a host
+// page. An unknown state gives the saved mark.
+func HostIcon(s HostState) string {
+	state := HostSaved
+	if s == HostLive || s == HostWaiting {
+		state = s
+	}
+	raw, err := fs.ReadFile(contract.FS(), "host-icons/"+string(state)+".svg")
+	if err != nil {
+		return ""
+	}
+	return "data:image/svg+xml," + url.PathEscape(strings.TrimSpace(string(raw)))
+}
+
+// hostIconMax is the most bytes of the icon file of a manifest.
+const hostIconMax = 64 * 1024
+
+// iconOf reads the icon file of the version and gives its data URL. A file
+// over 64 KiB, a type other than PNG, SVG, ICO, or WebP, or a read error
+// gives an empty string: the tab then shows the mark of the state.
+func (h *Host) iconOf(ctx context.Context, v Version) string {
+	rc, _, err := h.store.OpenFile(ctx, v.ArtifactID, v.N, v.Manifest.Icon)
+	if err != nil {
+		return ""
+	}
+	defer rc.Close() //nolint:errcheck // a read-only file
+	raw, err := io.ReadAll(io.LimitReader(rc, hostIconMax+1))
+	if err != nil || len(raw) > hostIconMax {
+		return ""
+	}
+	mime := iconMIME(raw)
+	if mime == "" {
+		return ""
+	}
+	return "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(raw)
+}
+
+// iconMIME gives the MIME type of an icon file by its bytes, or "" when the
+// file is not a PNG, an SVG, an ICO, or a WebP image.
+func iconMIME(raw []byte) string {
+	if ct := http.DetectContentType(raw); strings.HasPrefix(ct, "image/png") ||
+		strings.HasPrefix(ct, "image/webp") || strings.HasPrefix(ct, "image/x-icon") {
+		return strings.TrimSpace(strings.SplitN(ct, ";", 2)[0])
+	}
+	// An SVG is XML, which the sniffer does not know.
+	head := bytes.TrimLeft(raw, " \t\r\n\xef\xbb\xbf")
+	if bytes.HasPrefix(head, []byte("<")) && bytes.Contains(raw, []byte("<svg")) {
+		return "image/svg+xml"
+	}
+	return ""
 }
 
 // ServeLatest mints a short cap for the newest version of id and redirects

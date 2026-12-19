@@ -8,6 +8,8 @@ import {
 	type ResponseFrame,
 	type ScrollAnchor,
 } from "../runtime/protocol";
+import { type ExportConfig, menuRows, type Row, runExport, safeName } from "./export";
+import { applyState, type HostState, type StateView } from "./state";
 
 /** The config that the server puts at the marker of host.html. */
 interface HostConfig {
@@ -21,6 +23,11 @@ interface HostConfig {
 	frames: boolean;
 	popups: boolean;
 	reload?: string;
+	state?: HostState;
+	n?: number;
+	of?: number;
+	icon?: string;
+	export?: ExportConfig;
 }
 
 type Frame = Record<string, unknown> & { type: string };
@@ -53,11 +60,17 @@ let frame = document.getElementById("page") as HTMLIFrameElement;
 
 const canvas = cfg.type === "canvas";
 if (canvas) play.hidden = false;
+
+/** The state of the artifact: a draft becomes live at its first change, and never goes back. */
+let state: HostState = cfg.state === "live" || cfg.state === "waiting" ? cfg.state : "saved";
+function view(): StateView {
+	return { state, title: cfg.title, n: cfg.n ?? 0, of: cfg.of ?? 0, icon: cfg.icon };
+}
 if (cfg.title) {
-	document.title = cfg.title;
 	const title = document.getElementById("title");
 	if (title) title.textContent = cfg.title;
 }
+applyState(document, view());
 
 const sandbox = ["allow-scripts"];
 if (cfg.popups) sandbox.push("allow-popups", "allow-popups-to-escape-sandbox");
@@ -434,13 +447,6 @@ function decodeBase64(b64: string): Uint8Array {
 	return out;
 }
 
-/** A file name that is safe to save: no path parts, no control characters. */
-function safeName(name: string): string {
-	// biome-ignore lint/suspicious/noControlCharactersInRegex: this removes them
-	const clean = (name.split(/[\\/]/).pop() ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim();
-	return /^\.*$/.test(clean) ? "download" : clean;
-}
-
 const saves: number[] = [];
 
 /** Records one save. False means that the host must ask the person first. */
@@ -507,6 +513,9 @@ function boardOfAddress(): string | null {
 	return new URL(location.href).searchParams.get("board");
 }
 
+/** The board in Play. The viewer tells it with canvas.open; "PNG of this board" needs it. */
+let openBoard: string | undefined;
+
 function address(path: string | null, replace: boolean): void {
 	const u = new URL(location.href);
 	if (path === null) u.searchParams.delete("board");
@@ -519,8 +528,13 @@ function address(path: string | null, replace: boolean): void {
 function fromAddress(): void {
 	if (!readyNow) return;
 	const board = boardOfAddress();
-	if (isBoardPath(board)) post(event("canvas.play", { board }));
-	else post(event("canvas.stop"));
+	if (isBoardPath(board)) {
+		openBoard = board;
+		post(event("canvas.play", { board }));
+	} else {
+		openBoard = undefined;
+		post(event("canvas.stop"));
+	}
 }
 
 function onPageEvent(f: EventFrame): void {
@@ -536,10 +550,12 @@ function onPageEvent(f: EventFrame): void {
 		case "canvas.open": {
 			const board = isRecord(f.data) && typeof f.data.board === "string" ? f.data.board : "";
 			const cur = boardOfAddress();
-			if (canvas && isBoardPath(board) && cur !== board) address(board, cur !== null);
+			openBoard = isBoardPath(board) ? board : undefined;
+			if (canvas && openBoard !== undefined && cur !== board) address(board, cur !== null);
 			return;
 		}
 		case "canvas.close":
+			openBoard = undefined;
 			if (canvas && boardOfAddress() !== null) address(null, false);
 			return;
 		case "page.scroll": {
@@ -638,9 +654,121 @@ play.addEventListener("click", () => {
 document.addEventListener("keydown", (ev) => {
 	if (ev.key !== "Escape" || ev.defaultPrevented || confirmEl.open || boardOfAddress() === null)
 		return;
+	openBoard = undefined;
 	post(event("canvas.stop"));
 });
 window.addEventListener("popstate", fromAddress);
+
+const exportBtn = document.getElementById("export") as HTMLButtonElement;
+const exportMenu = document.getElementById("export-menu") as HTMLDivElement;
+if (cfg.export && cfg.export.formats.length > 0) exportBtn.hidden = false;
+
+function closeExport(): void {
+	if (exportMenu.hidden) return;
+	exportMenu.hidden = true;
+	exportMenu.replaceChildren();
+	exportBtn.setAttribute("aria-expanded", "false");
+}
+
+/** Runs one row. The row is busy until the file saves; the other rows stay usable. */
+async function runRow(
+	cfgExport: ExportConfig,
+	row: Row,
+	b: HTMLButtonElement,
+	busy: HTMLElement,
+): Promise<void> {
+	if (b.getAttribute("aria-busy") === "true") return;
+	b.setAttribute("aria-busy", "true");
+	busy.hidden = false;
+	try {
+		await runExport(cfgExport, row, openBoard);
+		closeExport();
+		exportBtn.focus();
+	} catch (err) {
+		showBanner(err instanceof Error ? err.message : String(err));
+	} finally {
+		b.removeAttribute("aria-busy");
+		busy.hidden = true;
+	}
+}
+
+function openExport(): void {
+	const cfgExport = cfg.export;
+	if (!cfgExport) return;
+	const list = menuRows(cfg.type, cfgExport.formats, openBoard);
+	if (list.length === 0) return;
+	exportMenu.replaceChildren(
+		...list.map((row) => {
+			const b = document.createElement("button");
+			b.type = "button";
+			b.className = "row";
+			b.setAttribute("role", "menuitem");
+			const text = document.createElement("span");
+			const label = document.createElement("span");
+			label.className = "label";
+			label.textContent = row.label;
+			const detail = document.createElement("small");
+			detail.textContent = row.detail;
+			text.append(label, detail);
+			const busy = document.createElement("span");
+			busy.className = "busy";
+			busy.hidden = true;
+			busy.setAttribute("aria-hidden", "true");
+			b.append(text, busy);
+			b.addEventListener("click", () => void runRow(cfgExport, row, b, busy));
+			return b;
+		}),
+	);
+	exportMenu.hidden = false;
+	exportBtn.setAttribute("aria-expanded", "true");
+	exportMenu.querySelector<HTMLButtonElement>(".row")?.focus();
+}
+
+exportBtn.addEventListener("click", () => {
+	if (exportMenu.hidden) openExport();
+	else closeExport();
+});
+exportBtn.addEventListener("keydown", (ev) => {
+	if (ev.key !== "ArrowDown") return;
+	ev.preventDefault();
+	if (exportMenu.hidden) openExport();
+});
+exportMenu.addEventListener("keydown", (ev) => {
+	const items = [...exportMenu.querySelectorAll<HTMLButtonElement>(".row")];
+	const at = items.indexOf(document.activeElement as HTMLButtonElement);
+	switch (ev.key) {
+		case "ArrowDown":
+			ev.preventDefault();
+			items[(at + 1) % items.length]?.focus();
+			return;
+		case "ArrowUp":
+			ev.preventDefault();
+			items[(at - 1 + items.length) % items.length]?.focus();
+			return;
+		case "Home":
+			ev.preventDefault();
+			items[0]?.focus();
+			return;
+		case "End":
+			ev.preventDefault();
+			items[items.length - 1]?.focus();
+			return;
+		case "Escape":
+			ev.preventDefault();
+			closeExport();
+			exportBtn.focus();
+			return;
+		case "Tab":
+			closeExport();
+			return;
+	}
+});
+// A click elsewhere closes the menu. The button toggles it with its own click.
+document.addEventListener("pointerdown", (ev) => {
+	if (exportMenu.hidden || ev.target === exportBtn || exportMenu.contains(ev.target as Node))
+		return;
+	closeExport();
+});
 
 window.addEventListener("message", (ev: MessageEvent) => {
 	if (!frame.contentWindow || ev.source !== frame.contentWindow) return;
@@ -673,6 +801,11 @@ if (cfg.reload) {
 	};
 	// The change stream names the files that changed.
 	source.addEventListener("files", (ev) => {
+		if (state === "waiting") {
+			// The first change of the files makes a waiting draft live.
+			state = "live";
+			applyState(document, view());
+		}
 		const paths = changedPaths(ev.data);
 		if (paths.includes("trebi.json")) {
 			// The kind of the page can change: the host page loads again in full.

@@ -15,7 +15,8 @@ const schema: Plugin = {
 
 // The viewer pages of a doc and of a canvas are static files. The daemon serves each one at
 // the root of the content link of its type. The host page is a static file too; the daemon
-// puts the config at its marker.
+// puts the config at its marker. Its apple-touch icon keeps a fixed name, because the page
+// names it.
 const viewer: Plugin = {
 	name: "trebi-viewers",
 	generateBundle() {
@@ -23,6 +24,7 @@ const viewer: Plugin = {
 			["doc.html", "src/doc/doc.html"],
 			["canvas.html", "src/canvas/canvas.html"],
 			["host.html", "src/host/host.html"],
+			["assets/apple-touch-icon.png", "src/host/assets/apple-touch-icon.png"],
 		] as const) {
 			this.emitFile({ type: "asset", fileName, source: readFileSync(src) });
 		}

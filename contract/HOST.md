@@ -26,9 +26,15 @@ element. The host page has no inline script.
 | `frames` | bool | The page shows the files of its link in frames (a canvas). |
 | `popups` | bool | A link of the page opens a new tab (a doc). It adds the popup flags to the sandbox. |
 | `reload` | string? | The URL of an SSE route. `event: files` with `{paths}` goes to a canvas as `files.changed`, and to a plain page that sent `page.live`; when `trebi.json` is in the paths, the host page loads again in full. For other kinds, the host loads the frame again with `live=1` and sends `scroll.restore` with the last `page.scroll`. A plain message with no event name loads the frame again. |
+| `state` | `HostState`? | `live` or `waiting`. Absent means a saved version. It sets the mark of the tab, the prefix of the title, and the version chip. |
+| `n` | int? | The number of the version. |
+| `of` | int? | The number of saved versions of the artifact. Absent or `0` means not known. |
+| `icon` | string? | A data URL of the picture of the tab, made from the `icon` file of the manifest (PNG, SVG, ICO, or WebP, at most 64 KiB). When it is absent, the tab shows the mark of the state. |
+| `export` | `Export`? | The export route of the host: `url` (the route, with the id of the artifact in place of `{id}`) and `formats` (the formats that the route answers, in the order of the menu). Absent hides the Export control. |
 
-The fixtures are `host-config.json` (with `bridge`) and
-`host-config.static.json` (with `ready`).
+The fixtures are `host-config.json` (with `bridge`),
+`host-config.static.json` (with `ready`), `host-config.export.json` (with
+`export`), and `host-config.live.json` (with `state`).
 
 ## The frame
 
@@ -38,6 +44,47 @@ adds `allow-same-origin`: the page keeps the opaque origin and the CSP of
 its `/a/` reply. It adds `?theme=` from `prefers-color-scheme`, `?live=1` when
 `reload` is set, and the plain `#hash` of its own address
 (`/^[A-Za-z0-9_.-]{1,128}$/`).
+
+## The header
+
+The bar shows the title, the version chip, and Play for a canvas. At the
+right, the "Updated" pill comes before the group of controls. The group
+holds Export.
+
+- **The chip.** A saved version shows `v<n> · latest` when `n` equals `of`,
+  `v<n> of <of>` when `of` is known, and `v<n>` when `of` is not known. A
+  live draft and a waiting draft show a green dot and "Live draft". The word
+  "Live" is in the chip, so the color is not the only signal.
+- **Export.** The control shows when `export.formats` has a format of the
+  kind. The menu lists the formats of the kind that are in `formats`, each
+  with a line that tells what the file is:
+  - a canvas: PDF (all boards, one page each), PNG (all boards as a .zip, 2×),
+    PNG of this board (only while a board is open), and HTML (portable copy,
+    .zip);
+  - a page: PDF (the whole page, paged), PNG (the whole page), and HTML
+    (portable copy, one file);
+  - a doc: PDF, Word (.docx), Markdown (.md), and HTML (one file).
+  A click or Enter on a row runs it: the host page calls
+  `GET <export.url>?format=<format>`, with `&board=<path>` for the board in
+  Play, and saves the file with the name of `Content-Disposition`. The row is
+  busy until the answer comes; the other rows stay usable. An error shows in
+  the banner with the text of the server.
+- **The keys of the menu.** Tab reaches Export. Enter or Space opens the
+  menu. The arrow keys move between the rows. Escape closes the menu and
+  returns the focus to Export. Tab closes it.
+- **The tab.** The icon of the tab is the mark of the state: a dark tile with
+  a ring. A saved version has a blue ring and a light center dot. A live
+  draft has a green ring and a green dot. A waiting draft has an amber dashed
+  ring and no dot. The marks are in `contract/host-icons/<state>.svg`, and
+  `HostIcon` gives each one as a data URL. The title of the tab starts with
+  the state in words for a draft: "Live · <title>" and "Waiting · <title>". A
+  saved version has no prefix. When `icon` is set, the tab shows that picture
+  and the title keeps the prefix. A phone that adds the page to its home
+  screen uses `/_t/elements@1/assets/apple-touch-icon.png`: the saved mark at
+  180 px, with square corners, because iOS rounds them.
+- **From waiting to live.** The first change of the files of a waiting draft
+  sets its state to live: the mark and the title change. A host page never
+  goes back to waiting.
 
 ## The routes
 
@@ -49,6 +96,7 @@ The host page calls only the routes of its config, and only with `fetch`:
   `POST <bridge>/confirm` with `{cap, confirm_id, decision: "once"}` and
   "Deny" posts `decision: "deny"`. Any other error envelope becomes an
   `error` frame for the request id.
+- `GET <export.url>?format=<format>[&board=<path>]` for the Export menu. The reply is the file, with `Content-Disposition: attachment; filename="..."`. An error is the error envelope of the host.
 - `GET <reload>` as an `EventSource`. It writes `: connected`, then `event: files` and `data: {"paths":[...]}` for each change. When `trebi.json` is in the paths, the host page loads again in full: the kind of the page can change. When the page is a canvas, or a plain page that sent `page.live`, the host posts `files.changed` with the paths. Else it mounts a new frame and posts `scroll.restore` after the frame loads. A plain message with no event name loads the frame again.
 
 The host shows an "Updated" pill on `page.patched {changes}`: "Updated · <label 1>, <label 2>", and `+N` for more. The pill stays 8 seconds, longer while it has the pointer or the focus. Its Show button posts `live.jump` with the `target` of a change, and each click goes to the next change. The close button and Escape hide it. On `page.remount {anchor}` the host makes a new frame that replaces the old one only when the new one loads, and it sends `scroll.restore` with the anchor.
@@ -62,12 +110,14 @@ the person.
 The CSP of the host page is:
 
 ```
-default-src 'none'; script-src <origin>/_t/; style-src <origin>/_t/ 'unsafe-inline'; connect-src <origin><bridge> <origin><bridge>/confirm [<origin><reload>]; frame-src <origin>/a/<cap>/; img-src data:; base-uri 'none'; form-action 'none'
+default-src 'none'; script-src <origin>/_t/; style-src <origin>/_t/ 'unsafe-inline'; connect-src <origin><bridge> <origin><bridge>/confirm [<origin><reload>] [<origin><export>]; frame-src <origin>/a/<cap>/; img-src data: <origin>/_t/; base-uri 'none'; form-action 'none'
 ```
 
-- `connect-src` lists exactly the bridge route, its `/confirm` route, and
-  the reload route. It has no `'self'`, `*`, or bare origin. A call to any
-  other path, such as `/v1/...`, fails in the browser.
+- `connect-src` lists exactly the bridge route, its `/confirm` route, the
+  reload route, and the export route. It has no `'self'`, `*`, or bare
+  origin. A call to any other path, such as `/v1/...`, fails in the browser.
+- `img-src` lists `data:` (the icon of the tab) and `<origin>/_t/` (the
+  apple-touch icon of the runtime folder).
 - The scripts come only from `<origin>/_t/`. The host page runs no script
   from the bundle.
 - The page accepts a message only from the window of its own frame, and only
@@ -81,8 +131,10 @@ default-src 'none'; script-src <origin>/_t/; style-src <origin>/_t/ 'unsafe-inli
 ## The module routes
 
 - `GET /h/<cap>/` serves the host page with `Bridge` `/bridge`.
-- `Host.ServeHost` serves one token with the `Bridge` and `Reload` of its
-  options.
+- `Host.ServeHost` serves one token with the `Bridge`, `Reload`, `State`,
+  `Of`, and `Export` of its options. It fills the `icon` of the config from
+  the manifest of the version.
+- `HostIcon(state)` gives the data URL of the mark of a state.
 - `Host.ServeLatest` mints a short cap for the newest version of an id and
   redirects (303) to `/h/<cap>/`. The module does not mount it: the caller
   mounts it at `GET /h/id/<id>` behind its own auth.

@@ -29,19 +29,25 @@ interface HostTestConfig {
 	type?: string;
 	frames?: boolean;
 	popups?: boolean;
+	state?: string;
+	n?: number;
+	of?: number;
+	icon?: string;
+	export?: { url: string; formats: string[] };
 }
 
 /** Mirrors artifacts.hostCSP with absolute routes. */
 function hostCSP(cfg: HostTestConfig): string {
 	const connect = [cfg.bridge ?? "", `${cfg.bridge ?? ""}/confirm`];
 	if (cfg.reload) connect.push(cfg.reload);
+	if (cfg.export) connect.push(cfg.export.url);
 	return [
 		"default-src 'none'",
 		`script-src ${cfg.pack}/_t/`,
 		`style-src ${cfg.pack}/_t/ 'unsafe-inline'`,
 		`connect-src ${connect.join(" ")}`,
 		`frame-src ${cfg.pack}/a/${cfg.cap}/`,
-		"img-src data:",
+		`img-src data: ${cfg.pack}/_t/`,
 		"base-uri 'none'",
 		"form-action 'none'",
 	].join("; ");
@@ -115,6 +121,10 @@ export function hostPagesPlugin(): Plugin {
 				html = html.replace(
 					'src="/_t/elements@1/host.js"',
 					`src="${cfg.pack}/_t/elements@1/host.js"`,
+				);
+				html = html.replace(
+					'href="/_t/elements@1/assets/apple-touch-icon.png"',
+					`href="${cfg.pack}/_t/elements@1/assets/apple-touch-icon.png"`,
 				);
 				const script = `<script type="application/json" id="trebi-host">${escapeJson(JSON.stringify(cfg))}</script>`;
 				html = html.replace("<!--trebi:host-->", script);

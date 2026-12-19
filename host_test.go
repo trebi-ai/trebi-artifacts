@@ -3,8 +3,10 @@ package artifacts_test
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -16,6 +18,7 @@ import (
 	"time"
 
 	"github.com/trebi-ai/trebi-artifacts"
+	"github.com/trebi-ai/trebi-artifacts/contract"
 	"github.com/trebi-ai/trebi-artifacts/dirstore"
 	"github.com/trebi-ai/trebi-artifacts/elements"
 )
@@ -664,5 +667,161 @@ func TestExportURLExpires(t *testing.T) {
 	}
 	if _, _, _, err := later.OpenLink(context.Background(), token, "doc.md", artifacts.OpenOpts{}); !errors.Is(err, artifacts.ErrCapExpired) {
 		t.Errorf("err = %v, want ErrCapExpired", err)
+	}
+}
+
+// servedConfig serves the host page of the token with the options and gives its config.
+func servedConfig(t *testing.T, h *artifacts.Host, token string, o artifacts.HostPageOptions) (artifacts.HostConfig, *httptest.ResponseRecorder) {
+	t.Helper()
+	w := httptest.NewRecorder()
+	if err := h.ServeHost(w, httptest.NewRequest(http.MethodGet, "/h/"+token+"/", nil), token, o); err != nil {
+		t.Fatal(err)
+	}
+	const marker = `<script type="application/json" id="trebi-host">`
+	body := w.Body.String()
+	i := strings.Index(body, marker)
+	if i < 0 {
+		t.Fatalf("body has no config marker:\n%s", body)
+	}
+	end := strings.Index(body[i:], "</script>")
+	var cfg artifacts.HostConfig
+	if err := json.Unmarshal([]byte(body[i+len(marker):i+end]), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	return cfg, w
+}
+
+func TestHostIcon(t *testing.T) {
+	t.Parallel()
+	colors := map[artifacts.HostState]string{
+		artifacts.HostSaved:   "#5AAEE8",
+		artifacts.HostLive:    "#1FB386",
+		artifacts.HostWaiting: "#E9A21A",
+	}
+	for state, color := range colors {
+		got := artifacts.HostIcon(state)
+		if !strings.HasPrefix(got, "data:image/svg+xml,") {
+			t.Fatalf("%s: %q", state, got)
+		}
+		raw, err := url.PathUnescape(strings.TrimPrefix(got, "data:image/svg+xml,"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, err := fs.ReadFile(contract.FS(), "host-icons/"+string(state)+".svg")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if raw != strings.TrimSpace(string(want)) {
+			t.Errorf("%s: %s", state, raw)
+		}
+		if !strings.Contains(raw, `stroke="`+color+`"`) {
+			t.Errorf("%s: no ring of %s", state, color)
+		}
+		if state == artifacts.HostWaiting {
+			if !strings.Contains(raw, `stroke-dasharray="5 4"`) || strings.Count(raw, "<circle") != 1 {
+				t.Errorf("waiting: %s", raw)
+			}
+		} else if strings.Count(raw, "<circle") != 2 {
+			t.Errorf("%s: %s", state, raw)
+		}
+	}
+	saved := artifacts.HostIcon(artifacts.HostSaved)
+	if artifacts.HostIcon("") != saved || artifacts.HostIcon("later") != saved {
+		t.Errorf("an unknown state must give the saved mark")
+	}
+}
+
+func TestServeHostState(t *testing.T) {
+	t.Parallel()
+	h, _ := bundleHost(t, map[string]string{"index.html": "<!doctype html><html><body>plain</body></html>"}, artifacts.HostOptions{})
+	token := linkToken(t, h)
+	cfg, _ := servedConfig(t, h, token, artifacts.HostPageOptions{State: artifacts.HostLive, Of: 6})
+	if cfg.State != artifacts.HostLive || cfg.N != 1 || cfg.Of != 6 {
+		t.Errorf("live: %+v", cfg)
+	}
+	cfg, w := servedConfig(t, h, token, artifacts.HostPageOptions{State: artifacts.HostWaiting})
+	if cfg.State != artifacts.HostWaiting || cfg.Of != 0 {
+		t.Errorf("waiting: %+v", cfg)
+	}
+	if strings.Contains(w.Body.String(), `"of"`) {
+		t.Errorf("of 0 is in the config: %s", w.Body.String())
+	}
+	cfg, w = servedConfig(t, h, token, artifacts.HostPageOptions{})
+	if cfg.State != "" || strings.Contains(w.Body.String(), `"state"`) {
+		t.Errorf("saved: %+v", cfg)
+	}
+}
+
+func TestServeHostIcon(t *testing.T) {
+	t.Parallel()
+	png := func(n int) string {
+		return string(append([]byte("\x89PNG\r\n\x1a\n"), bytes.Repeat([]byte{0}, n)...))
+	}
+	cases := []struct {
+		name, file, body, mime string
+	}{
+		{"a png", "logo.png", png(100), "image/png"},
+		{"an svg", "logo.svg", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"/>`, "image/svg+xml"},
+		{"too large", "logo.png", png(70 * 1024), ""},
+		{"text as a png", "logo.png", "plain words", ""},
+	}
+	for _, c := range cases {
+		files := map[string]string{
+			"index.html": "<!doctype html><html><body>plain</body></html>",
+			"trebi.json": `{"type":"app","entry":"index.html","icon":"` + c.file + `"}`,
+			c.file:       c.body,
+		}
+		h, _ := bundleHost(t, files, artifacts.HostOptions{})
+		cfg, _ := servedConfig(t, h, linkToken(t, h), artifacts.HostPageOptions{})
+		if c.mime == "" {
+			if cfg.Icon != "" {
+				t.Errorf("%s: icon = %q", c.name, cfg.Icon)
+			}
+			continue
+		}
+		prefix := "data:" + c.mime + ";base64,"
+		if !strings.HasPrefix(cfg.Icon, prefix) {
+			t.Errorf("%s: icon = %q", c.name, cfg.Icon)
+			continue
+		}
+		raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(cfg.Icon, prefix))
+		if err != nil || string(raw) != c.body {
+			t.Errorf("%s: the icon differs from the file: %v", c.name, err)
+		}
+	}
+	// No icon in the manifest: no icon in the config.
+	h, _ := bundleHost(t, map[string]string{"index.html": "<!doctype html><html><body>plain</body></html>"}, artifacts.HostOptions{})
+	if cfg, _ := servedConfig(t, h, linkToken(t, h), artifacts.HostPageOptions{}); cfg.Icon != "" {
+		t.Errorf("icon = %q", cfg.Icon)
+	}
+}
+
+func TestServeHostExport(t *testing.T) {
+	t.Parallel()
+	h, _ := bundleHost(t, map[string]string{"index.html": "<!doctype html><html><body>plain</body></html>"}, artifacts.HostOptions{})
+	token := linkToken(t, h)
+	o := artifacts.HostPageOptions{Export: &artifacts.HostExport{
+		URL:     "/v1/artifacts/{id}/export",
+		Formats: []artifacts.ExportFormat{artifacts.ExportPDF, artifacts.ExportPNG},
+	}}
+	cfg, w := servedConfig(t, h, token, o)
+	if cfg.Export == nil || cfg.Export.URL != "/v1/artifacts/art_1/export" || len(cfg.Export.Formats) != 2 {
+		t.Fatalf("export = %+v", cfg.Export)
+	}
+	csp := w.Header().Get("Content-Security-Policy")
+	if connect := cspDirective(csp, "connect-src"); connect != "http://example.com/bridge http://example.com/bridge/confirm http://example.com/v1/artifacts/art_1/export" {
+		t.Errorf("connect-src = %q", connect)
+	}
+	if img := cspDirective(csp, "img-src"); img != "data: http://example.com/_t/" {
+		t.Errorf("img-src = %q", img)
+	}
+	// No export route: the CSP has no route, and the config has no export.
+	_, w = servedConfig(t, h, token, artifacts.HostPageOptions{})
+	if connect := cspDirective(w.Header().Get("Content-Security-Policy"), "connect-src"); connect != "http://example.com/bridge http://example.com/bridge/confirm" {
+		t.Errorf("connect-src = %q", connect)
+	}
+	_, w = servedConfig(t, h, token, artifacts.HostPageOptions{Export: &artifacts.HostExport{URL: "/v1/artifacts/{id}/export"}})
+	if body := w.Body.String(); strings.Contains(body, `"export"`) || !strings.Contains(cspDirective(w.Header().Get("Content-Security-Policy"), "connect-src"), "http://example.com/bridge/confirm") || strings.Contains(cspDirective(w.Header().Get("Content-Security-Policy"), "connect-src"), "export") {
+		t.Errorf("an export route with no format must not be in the page: %s", body)
 	}
 }

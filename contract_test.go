@@ -61,7 +61,7 @@ func TestContractFixtures(t *testing.T) {
 			v = &ConfirmCall{}
 		case base == "bridge-confirm-denied.json":
 			v = &ConfirmDenied{}
-		case base == "host-config.json" || base == "host-config.static.json":
+		case strings.HasPrefix(base, "host-config."):
 			v = &HostConfig{}
 		case base == "dataset-index.v1.json" || strings.HasSuffix(p, "_dataset.json"):
 			v = &DatasetIndex{}

@@ -53,6 +53,11 @@
     "params": {
       "description": "The parameters of the page."
     },
+    "icon": {
+      "description": "The path of the picture of the tab of the host page: a PNG, SVG, ICO, or WebP file of the bundle, at most 64 KiB.",
+      "type": "string",
+      "pattern": "^[^/].*\\.(png|svg|ico|webp)$"
+    },
     "report": {
       "description": "Makes a doc a report: Trebi checks the data file against the schema and fills the template into the entry on each save. Only a doc can be a report.",
       "type": "object",
