@@ -1,7 +1,7 @@
 {
 	"lib": "elements",
 	"major": "1",
-	"version": "1.12.1",
+	"version": "1.13.0",
 	"files": {
 		"assets/duckdb-browser-eh.worker-CwdVMcbT.js": {
 			"sha256": "c2f68af84d26d679498af89dcac74efa482053f1e5d087bd0bf94a3cee5faa60",
@@ -160,6 +160,11 @@
 			"raw_sha256": "287efc0609ddd9a108390a661cabfd906ba3c9c2c3288843b21f84f39a331705",
 			"encoding": "gzip"
 		},
+		"chunks/patch-BsiQ_deN.js": {
+			"sha256": "0aa31af7e401cdce0ac0669a633cd2d55e9621f0e45b4865f8a46c22f2b8cca1",
+			"size": 12018,
+			"immutable": true
+		},
 		"chunks/point-CsWbttzn.js": {
 			"sha256": "da08c1b8e399a0ef577cb61304d5ad0ac61b95891a87a777ac30abe55c432754",
 			"size": 9468,
@@ -203,13 +208,13 @@
 			"immutable": false
 		},
 		"host.html": {
-			"sha256": "698c6bd06cbc4c37c1a2799b06b184f088615b472f3ebe0f000c8f275f70d142",
-			"size": 3382,
+			"sha256": "eca36788f492607261f03278def3bfccb21ecd0232f9e7ea2e69293f6c3db448",
+			"size": 4511,
 			"immutable": false
 		},
 		"host.js": {
-			"sha256": "dfc7f8cd7683af22237589a1fb1b70a5500dca8071e6d0f09c592048c4d0fe6b",
-			"size": 11608,
+			"sha256": "396dbe38bc26fdcadb050a9dbbb55ad623ff0bdc31e3f59fa9eb58cdd50d0613",
+			"size": 13864,
 			"immutable": false
 		},
 		"index.js": {
@@ -220,8 +225,8 @@
 			"encoding": "gzip"
 		},
 		"live.js": {
-			"sha256": "687e856dfc4362155db3e74c8814293b4a0c55a2c88c5967dc0cce749b5a1af2",
-			"size": 660,
+			"sha256": "ff47c2a28222890a8f730f3eee1fa7fda729d81e387cbd73716948b74df1a673",
+			"size": 2047,
 			"immutable": false
 		},
 		"preload.json": {

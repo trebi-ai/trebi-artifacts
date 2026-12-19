@@ -1,0 +1,15 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "event",
+  "name": "page.scroll",
+  "data": {
+    "x": 0,
+    "y": 812,
+    "anchor": {
+      "path": "0/2/5",
+      "id": "limits",
+      "text": "Limits",
+      "offset": 12
+    }
+  }
+}

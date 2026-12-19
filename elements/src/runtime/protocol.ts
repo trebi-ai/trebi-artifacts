@@ -109,10 +109,12 @@ export interface HostEventData {
 	"canvas.play": { board?: string };
 	/** The canvas viewer ends Play. */
 	"canvas.stop": undefined;
-	/** The files of the folder that changed. The host page sends it to a canvas. */
+	/** The files of the folder that changed. The host page sends it to a canvas, and to a page that sent `page.live`. */
 	"files.changed": { paths: string[] };
-	/** The scroll position to restore after a reload. */
-	"scroll.restore": { x: number; y: number };
+	/** The scroll position to restore after a reload. `anchor` returns the view to the same element. */
+	"scroll.restore": { x: number; y: number; anchor?: ScrollAnchor };
+	/** Shows a change of the page: `target` is the opaque id of a `page.patched` change, `board` a board of a canvas. */
+	"live.jump": { target?: string; board?: string };
 }
 export type HostEventName = keyof HostEventData;
 
@@ -131,8 +133,29 @@ export interface PageEventData {
 	/** A click on a comment anchor (`comment`) or on a block (`block`). */
 	"comment.focus": { comment?: string; block?: string };
 	/** The scroll position of the page. live.js sends it, at most once each 200 ms. */
-	"page.scroll": { x: number; y: number };
+	"page.scroll": { x: number; y: number; anchor?: ScrollAnchor };
 	"snapshot.result": { request: string; images: Record<string, BlockImage> };
+	/** The page can patch itself in place: the host sends `files.changed` from now on. */
+	"page.live": { patch: boolean };
+	/** What a patch of the page changed. `board` is set by the canvas viewer. */
+	"page.patched": { changes: Change[]; board?: string };
+	/** The page cannot patch: the host makes a new frame and returns to `anchor`. */
+	"page.remount": { anchor?: ScrollAnchor };
+}
+
+/** The element that keeps the place of the reader across a change. `path` is a child-index path from `body`. */
+export interface ScrollAnchor {
+	path: string;
+	id?: string;
+	text?: string;
+	offset: number;
+}
+
+/** One change that a patch of the page made. `target` is an opaque id for `live.jump`. */
+export interface Change {
+	kind: string;
+	label: string;
+	target: string;
 }
 export type PageEventName = keyof PageEventData;
 

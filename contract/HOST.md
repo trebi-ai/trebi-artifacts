@@ -25,7 +25,7 @@ element. The host page has no inline script.
 | `type` | `Kind` | `app`, `doc`, `canvas`, or the kind of a plain page. |
 | `frames` | bool | The page shows the files of its link in frames (a canvas). |
 | `popups` | bool | A link of the page opens a new tab (a doc). It adds the popup flags to the sandbox. |
-| `reload` | string? | The URL of an SSE route. `event: files` with `{paths}` goes to a canvas as `files.changed`; when `trebi.json` is in the paths, the host page loads again in full. For other kinds, the host loads the frame again with `live=1` and sends `scroll.restore` with the last `page.scroll`. A plain message with no event name loads the frame again. |
+| `reload` | string? | The URL of an SSE route. `event: files` with `{paths}` goes to a canvas as `files.changed`, and to a plain page that sent `page.live`; when `trebi.json` is in the paths, the host page loads again in full. For other kinds, the host loads the frame again with `live=1` and sends `scroll.restore` with the last `page.scroll`. A plain message with no event name loads the frame again. |
 
 The fixtures are `host-config.json` (with `bridge`) and
 `host-config.static.json` (with `ready`).
@@ -49,7 +49,9 @@ The host page calls only the routes of its config, and only with `fetch`:
   `POST <bridge>/confirm` with `{cap, confirm_id, decision: "once"}` and
   "Deny" posts `decision: "deny"`. Any other error envelope becomes an
   `error` frame for the request id.
-- `GET <reload>` as an `EventSource`. It writes `: connected`, then `event: files` and `data: {"paths":[...]}` for each change. When `trebi.json` is in the paths, the host page loads again in full: the kind of the page can change. When the page is a canvas, the host posts `files.changed` with the paths. Else it mounts a new frame and posts `scroll.restore` after the frame loads. A plain message with no event name loads the frame again.
+- `GET <reload>` as an `EventSource`. It writes `: connected`, then `event: files` and `data: {"paths":[...]}` for each change. When `trebi.json` is in the paths, the host page loads again in full: the kind of the page can change. When the page is a canvas, or a plain page that sent `page.live`, the host posts `files.changed` with the paths. Else it mounts a new frame and posts `scroll.restore` after the frame loads. A plain message with no event name loads the frame again.
+
+The host shows an "Updated" pill on `page.patched {changes}`: "Updated · <label 1>, <label 2>", and `+N` for more. The pill stays 8 seconds, longer while it has the pointer or the focus. Its Show button posts `live.jump` with the `target` of a change, and each click goes to the next change. The close button and Escape hide it. On `page.remount {anchor}` the host makes a new frame that replaces the old one only when the new one loads, and it sends `scroll.restore` with the anchor.
 
 `downloads.save` never reaches the bridge: the host saves the file itself,
 with a 64 MiB cap, a safe file name, and three saves a minute before it asks

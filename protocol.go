@@ -78,6 +78,15 @@ const (
 	EventPageScroll = "page.scroll"
 	// EventScrollRestore goes from the host page to a new frame: the scroll to restore.
 	EventScrollRestore = "scroll.restore"
+	// EventPageLive says that the page can patch itself in place. From then on the host
+	// page sends files.changed to the page.
+	EventPageLive = "page.live"
+	// EventPagePatched tells the host page what a patch of the page changed.
+	EventPagePatched = "page.patched"
+	// EventPageRemount asks the host page for a new frame, at the same element.
+	EventPageRemount = "page.remount"
+	// EventLiveJump asks the page to show a change of the last patch.
+	EventLiveJump = "live.jump"
 )
 
 // Error codes of a bridge error frame. A code is also the code of the /v1
@@ -256,10 +265,53 @@ type FilesChanged struct {
 	Paths []string `json:"paths"`
 }
 
+// ScrollAnchor is the element that keeps the place of the reader across a
+// change. Path is a child-index path from body, for example "0/2/5". ID is
+// the id of the element, Text the first 64 characters of its text, Offset its
+// top in pixels from the top of the viewport.
+type ScrollAnchor struct {
+	Path   string  `json:"path"`
+	ID     string  `json:"id,omitempty"`
+	Text   string  `json:"text,omitempty"`
+	Offset float64 `json:"offset"`
+}
+
 // Scroll is the data of page.scroll and scroll.restore.
 type Scroll struct {
-	X float64 `json:"x"`
-	Y float64 `json:"y"`
+	X      float64       `json:"x"`
+	Y      float64       `json:"y"`
+	Anchor *ScrollAnchor `json:"anchor,omitempty"`
+}
+
+// PageLiveData is the data of page.live: the page can patch itself in place.
+type PageLiveData struct {
+	Patch bool `json:"patch"`
+}
+
+// PageChange is one change that a patch made. Kind is text, added, removed,
+// style, image or board. Target is an opaque id for live.jump.
+type PageChange struct {
+	Kind   string `json:"kind"`
+	Label  string `json:"label"`
+	Target string `json:"target"`
+}
+
+// PagePatchedData is the data of page.patched: what the patch changed.
+type PagePatchedData struct {
+	Changes []PageChange `json:"changes"`
+	Board   string       `json:"board,omitempty"`
+}
+
+// PageRemountData is the data of page.remount: the page cannot patch, so the
+// host makes a new frame. Anchor returns the view to the same element.
+type PageRemountData struct {
+	Anchor *ScrollAnchor `json:"anchor,omitempty"`
+}
+
+// LiveJumpData is the data of live.jump: the page shows this change.
+type LiveJumpData struct {
+	Target string `json:"target,omitempty"`
+	Board  string `json:"board,omitempty"`
 }
 
 // BridgeCall is the body of POST /v1/artifacts/{id}/bridge. It holds Hello or

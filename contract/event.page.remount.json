@@ -1,0 +1,13 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "event",
+  "name": "page.remount",
+  "data": {
+    "anchor": {
+      "path": "0/2/5",
+      "id": "limits",
+      "text": "Limits",
+      "offset": 12
+    }
+  }
+}

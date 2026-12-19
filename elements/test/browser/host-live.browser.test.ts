@@ -1,121 +1,170 @@
-import { afterEach, describe, expect, inject, it } from "vitest";
-import { until, wait } from "../helpers/page";
-import { pushFiles, reloadURL } from "../helpers/reload";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+	ask,
+	live,
+	livePage,
+	openHost,
+	probe,
+	settled,
+	stream,
+	waitFor,
+	writePage,
+} from "../helpers/live";
+import { pushFiles } from "../helpers/reload";
 
-// The public host page of the module with a change stream: a plain page keeps its scroll
-// when its files change, and a change of trebi.json loads the host page again. The page
-// of the test loads live.js itself, so the stand-in daemon needs no injection.
-
-const origin = inject("packServer");
-const here = location.origin;
-const top = window.top ?? window;
+// The public host page of the module with a change stream: a plain page keeps its place when its
+// files change, the Updated pill tells what changed, and a change of trebi.json loads the host
+// page again. The page of the test loads live.js itself, so the stand-in daemon needs no injection.
 
 const frames: HTMLIFrameElement[] = [];
-const probes: { source: unknown; y: number }[] = [];
-const onProbe = (e: MessageEvent) => {
-	const d = e.data as { probe?: string; y?: unknown } | null;
-	if (d?.probe === "scroll" && typeof d.y === "number") probes.push({ source: e.source, y: d.y });
-};
 
 afterEach(() => {
-	top.removeEventListener("message", onProbe);
 	for (const f of frames.splice(0)) f.remove();
-	probes.length = 0;
 });
 
-/** A plain page that loads live.js and scrolls on a message of the test. */
-const livePage = `<!doctype html><body style="height: 4000px"><p>index</p>
-<script type="module" src="/_t/elements@1/live.js"></script>
-<script>
-addEventListener("message", (ev) => {
-	const d = ev.data;
-	if (d && d.probe === "scrollto") scrollTo(0, d.y);
-});
-addEventListener("scroll", () => top.postMessage({ probe: "scroll", y: scrollY }, "*"));
-</script></body>`;
+const uid = () => `hl${Math.random().toString(36).slice(2, 8)}`;
 
-async function registerPage(): Promise<string> {
-	const id = `hl${Math.random().toString(36).slice(2, 8)}`;
-	const res = await fetch(`${origin}/__pages/${id}`, {
-		method: "POST",
-		body: JSON.stringify({ html: livePage, files: {} }),
-	});
-	expect(res.status, await res.clone().text()).toBe(200);
-	return id;
-}
+/** A plain page that loads live.js, scrolls on a message of the test, and answers its probes. */
+const page = (body: string, head = "") => livePage(head, body);
 
-async function openHost(pageId: string, reload: string) {
-	top.addEventListener("message", onProbe);
-	const res = await fetch(`${here}/__hosts`, {
-		method: "POST",
-		body: JSON.stringify({
-			pack: origin,
-			page: `${origin}/a/${pageId}/`,
-			cap: pageId,
-			reload,
-			title: "Live",
-			type: "page",
-			frames: false,
-			popups: false,
-		}),
-	});
-	expect(res.status).toBe(200);
-	const id = await res.text();
-	const frame = document.createElement("iframe");
-	frame.style.cssText = "width: 900px; height: 600px; border: 0";
-	frames.push(frame);
-	const loaded = new Promise<void>((resolve) =>
-		frame.addEventListener("load", () => resolve(), { once: true }),
-	);
-	frame.src = `${here}/h/${id}/`;
-	document.body.append(frame);
-	await loaded;
-	const doc = frame.contentDocument as Document;
-	await until(() => !!doc.getElementById("page")?.getAttribute("src"), 10_000);
-	return {
-		frame,
-		win: frame.contentWindow as Window,
-		doc,
-		page: () => doc.getElementById("page") as HTMLIFrameElement,
-	};
-}
-
-/** Waits for the stream of the host page, then sends the paths. */
-async function push(reload: string, paths: string[]): Promise<void> {
-	const end = Date.now() + 10_000;
-	for (;;) {
-		try {
-			await pushFiles(reload, paths);
-			return;
-		} catch (err) {
-			if (Date.now() > end) throw err;
-			await wait(50);
+async function open(
+	html: string,
+	files: Record<string, string> = {},
+	extra: { ready?: unknown } = {},
+) {
+	const pageId = uid();
+	await writePage(pageId, { "index.html": html, ...files });
+	const reload = `r${Math.random().toString(36).slice(2, 8)}`;
+	const h = await openHost(pageId, stream(reload), extra);
+	frames.push(h.frame);
+	const win = h.page().contentWindow as Window;
+	await probe(win);
+	const push = async (paths: string[]) => {
+		const end = Date.now() + 10_000;
+		for (;;) {
+			try {
+				await pushFiles(reload, paths);
+				return;
+			} catch (err) {
+				if (Date.now() > end) throw err;
+				await new Promise((r) => setTimeout(r, 50));
+			}
 		}
-	}
+	};
+	const opened = { ...h, win, pageId, reload, push };
+	await live(opened);
+	return opened;
 }
+
+/** A page with two sections that a test changes. The space below lets Show scroll a change to the top. */
+const two = (pricing: string, limits: string) =>
+	page(
+		`<h2>Pricing</h2><p data-watch data-anchor>${pricing}</p><h2>Limits</h2><p>${limits}</p><div style="height: 1200px"></div>`,
+	);
 
 describe("host page live changes", () => {
 	it("a page keeps its scroll on files", async () => {
-		const pageId = await registerPage();
-		const reload = `r${Math.random().toString(36).slice(2, 8)}`;
-		const h = await openHost(pageId, reloadURL(reload));
-		const first = h.page().contentWindow as Window;
-		first.postMessage({ probe: "scrollto", y: 800 }, "*");
-		await until(() => probes.some((p) => p.source === first && p.y === 800), 10_000);
-		await wait(300);
-		await push(reload, ["index.html"]);
-		await until(() => h.page().contentWindow !== first, 10_000);
-		const second = h.page().contentWindow as Window;
-		await until(() => probes.some((p) => p.source === second && p.y === 800), 10_000);
+		const h = await open(page('<p>index</p><div style="height: 4000px"></div>'));
+		const first = h.page();
+		h.win.postMessage({ cmd: "scrollto", y: 800 }, "*");
+		await waitFor(async () => (await probe(h.win)).y === 800, 10_000);
+		await h.push(["index.html"]);
+		// The page patches itself: no new frame, and the same place.
+		await new Promise((r) => setTimeout(r, 1200));
+		expect(h.page()).toBe(first);
+		expect((await probe(h.win)).y).toBe(800);
 	});
 
 	it("trebi.json in files loads the host page again", async () => {
-		const pageId = await registerPage();
-		const reload = `r${Math.random().toString(36).slice(2, 8)}`;
-		const h = await openHost(pageId, reloadURL(reload));
-		(h.win as unknown as { marker?: number }).marker = 1;
-		await push(reload, ["trebi.json"]);
-		await until(() => (h.win as unknown as { marker?: number }).marker === undefined, 10_000);
-		expect((h.win as unknown as { marker?: number }).marker).toBeUndefined();
+		const h = await open(page("<p>index</p>"));
+		// A property of the window of the host page is gone when the page loads again.
+		const win = h.frame.contentWindow as unknown as { marker?: number };
+		win.marker = 1;
+		await h.push(["trebi.json"]);
+		await waitFor(() => win.marker === undefined, 10_000);
+		expect(win.marker).toBeUndefined();
+	});
+
+	it("the pill shows the labels and Show jumps", async () => {
+		const h = await open(two("Old pricing.", "Old limits."));
+		await writePage(h.pageId, { "index.html": two("New pricing.", "New limits.") });
+		await h.push(["index.html"]);
+		const pill = () => h.doc.getElementById("updated") as HTMLDivElement;
+		await waitFor(() => pill().hidden === false, 10_000);
+		expect(h.doc.getElementById("updated-text")?.textContent).toBe("Updated · Pricing, Limits");
+		h.doc.getElementById("updated-show")?.click();
+		await waitFor(async () => (await probe(h.win)).ring, 10_000);
+		// A smooth scroll takes a moment: read the place when it settles.
+		const place = await settled(h.win);
+		expect(Math.abs(place.at as number)).toBeLessThanOrEqual(2);
+	});
+
+	it("the close button and Escape hide the pill", async () => {
+		const h = await open(two("Old pricing.", "Old limits."));
+		const pill = () => h.doc.getElementById("updated") as HTMLDivElement;
+		await writePage(h.pageId, { "index.html": two("New pricing.", "Old limits.") });
+		await h.push(["index.html"]);
+		await waitFor(() => pill().hidden === false, 10_000);
+		h.doc.getElementById("updated-close")?.click();
+		expect(pill().hidden).toBe(true);
+		await writePage(h.pageId, { "index.html": two("Newer pricing.", "Old limits.") });
+		await h.push(["index.html"]);
+		await waitFor(() => pill().hidden === false, 10_000);
+		h.doc.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+		expect(pill().hidden).toBe(true);
+	});
+
+	it("the pill goes away after 8 s", async () => {
+		const h = await open(two("Old pricing.", "Old limits."));
+		const pill = () => h.doc.getElementById("updated") as HTMLDivElement;
+		await writePage(h.pageId, { "index.html": two("New pricing.", "New limits.") });
+		await h.push(["index.html"]);
+		await waitFor(() => pill().hidden === false, 10_000);
+		await new Promise((r) => setTimeout(r, 8500));
+		expect(pill().hidden).toBe(true);
+	});
+
+	it("a remount restores by element", async () => {
+		const body = (extra: string, script: string) =>
+			page(
+				// The page is taller than the frame, so the reader can scroll to the anchor.
+				`${extra}<h2>Top</h2><p>One.</p><p>Two.</p><p>Three.</p><p>Four.</p><p>Five.</p><p>Six.</p><p>Seven.</p><p>Eight.</p><p>Nine.</p><p>Ten.</p><div data-anchor style="height: 40px">Anchor</div><p>After.</p><div style="height: 1500px"></div><script>${script}</script>`,
+			);
+		const h = await open(body("", "window.__v = 1;"));
+		const first = h.page();
+		const before = await ask(h.win, "anchor");
+		expect(before.at).not.toBeNull();
+		// A block above the view, and a change of a script: the page asks for a new frame.
+		await writePage(h.pageId, {
+			"index.html": body(
+				"<h2>Added above</h2><p>A whole new block above the reader.</p>",
+				"window.__v = 2;",
+			),
+		});
+		await h.push(["index.html"]);
+		await waitFor(() => h.page() !== first, 10_000);
+		const next = h.page().contentWindow as Window;
+		// The new frame restores the place when its lazy chunk loads: read it when it settles.
+		const after = await settled(next);
+		expect(Math.abs((after.at as number) - (before.at as number))).toBeLessThanOrEqual(2);
+	});
+
+	it("the theme reaches the page after a patch", async () => {
+		const ready = {
+			v: "trebi-artifact/1",
+			type: "ready",
+			artifact: { id: "a1", version: 1, title: "T", type: "page" },
+			capabilities: [],
+			viewer: { kind: "owner", id: "o1" },
+		};
+		const h = await open(two("Old pricing.", "Old limits."), {}, { ready });
+		await writePage(h.pageId, { "index.html": two("New pricing.", "Old limits.") });
+		await h.push(["index.html"]);
+		await waitFor(() => h.doc.getElementById("updated")?.hidden === false, 10_000);
+		const themed = await waitFor(async () => {
+			const p = await ask(h.win, "hello");
+			return p.theme !== "" ? p.theme : false;
+		}, 10_000);
+		expect(["light", "dark"]).toContain(themed);
 	});
 });

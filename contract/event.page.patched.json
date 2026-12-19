@@ -1,0 +1,19 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "event",
+  "name": "page.patched",
+  "data": {
+    "changes": [
+      {
+        "kind": "text",
+        "label": "Export table",
+        "target": "c1"
+      },
+      {
+        "kind": "added",
+        "label": "Limits",
+        "target": "c2"
+      }
+    ]
+  }
+}

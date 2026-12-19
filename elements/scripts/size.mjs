@@ -52,6 +52,8 @@ const dataChunks = {
 	"chunks/markdown-": 24 * 1024,
 	"chunks/hyparquet-": 32 * 1024,
 	"chunks/duckdb-": 64 * 1024,
+	// The live patch of a page. Only a page that changes while it is open loads it.
+	"chunks/patch-": 6 * 1024,
 };
 
 // The files that DuckDB loads from assets/. The limits are gzip sizes in bytes.

@@ -49,8 +49,20 @@ Each frame is a JSON object with `v` (always `"trebi-artifact/1"`) and `type`. A
 | `snapshot` | host to page | `{request, blocks?}`: make an image of each element block, or of the listed blocks |
 | `snapshot.result` | page to host | `{request, images: {<block id>: {png?, svg?}}}`; `png` is base64 text, `svg` is SVG text |
 | `files.changed` | host to page | `{paths}`, the files of the folder that changed |
-| `page.scroll` | page to host | `{x, y}`, the scroll position of the page |
-| `scroll.restore` | host to page | `{x, y}`, the scroll position to restore after a reload |
+| `page.scroll` | page to host | `{x, y, anchor?}`, the scroll position of the page |
+| `scroll.restore` | host to page | `{x, y, anchor?}`, the scroll position to restore after a reload |
+| `page.live` | page to host | `{patch}`, the page can patch itself in place; see "Live patch" |
+| `page.patched` | page to host | `{changes: [{kind, label, target}], board?}`, what a patch changed |
+| `page.remount` | page to host | `{anchor?}`, the page cannot patch: the host makes a new frame |
+| `live.jump` | host to page | `{target}` or `{board}`: show this change |
+
+### Live patch
+
+A plain page with `live.js` fetches its own entry at `load` with `cache: "no-store"`, keeps that source as its baseline, and sends `page.live {patch: true}`. From then on the host page sends `files.changed {paths}` to the page instead of loading the frame again. The page fetches its entry again, compares the two sources, and changes only the blocks that differ. A change of a stylesheet swaps the link; a change of an image refreshes its source. A change of a script, of a data file, or a block that the page cannot find in its live DOM gives `page.remount {anchor}`: the host makes a new frame and sends `scroll.restore` with the anchor, so the view returns to the same element, not to the same pixel.
+
+`anchor` is `{path, id?, text?, offset}`: `path` is a child-index path from `body` (for example `0/2/5`), `id` the id of the element, `text` the first 64 characters of its text, and `offset` its top in pixels from the top of the viewport.
+
+The host never sends page content to the page: the page fetches its own files. On `page.patched` the host shows an "Updated" pill with the labels of the changes; its Show button sends `live.jump` with the `target` of a change, and the page scrolls to it.
 
 A host may show a loading indicator until `page.ready` arrives, or until the `load` event of the frame. A page with no `trebi.js` never sends `page.ready`. The doc viewer sends it after its blocks settle (at most 10 seconds), the canvas viewer after `canvas.json` and the first frames load (at most 3 seconds), `board.js` at `load`, and `trebi.js` at `load` for other pages. A page whose `<html>` has `data-trebi-ready="manual"` sends it itself. A host that does not know an event ignores it.
 

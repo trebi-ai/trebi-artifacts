@@ -48,14 +48,26 @@ describe("trebi-artifact/1 fixtures", () => {
 			"canvas.link",
 			"canvas.step",
 			"page.scroll",
+			"page.live",
+			"page.patched",
+			"page.remount",
 		] as const) {
 			const f = fixture(`event.${name}`) as { data: never };
 			expect(encodeEvent(name, f.data), name).toEqual(fixture(`event.${name}`));
 		}
-		for (const name of ["files.changed", "scroll.restore"] as const) {
+		for (const name of ["files.changed", "scroll.restore", "live.jump"] as const) {
 			const f = fixture(`event.${name}`) as { data: never };
 			expect(encodeEvent(name, f.data), name).toEqual(fixture(`event.${name}`));
 		}
+		// The same events with the anchor of a remount.
+		const scrollAnchor = fixture("event.page.scroll.anchor") as { data: never };
+		expect(encodeEvent("page.scroll", scrollAnchor.data)).toEqual(
+			fixture("event.page.scroll.anchor"),
+		);
+		const restoreAnchor = fixture("event.scroll.restore.anchor") as { data: never };
+		expect(encodeEvent("scroll.restore", restoreAnchor.data)).toEqual(
+			fixture("event.scroll.restore.anchor"),
+		);
 	});
 
 	it("decodes each response fixture", () => {

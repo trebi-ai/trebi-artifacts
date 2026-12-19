@@ -82,6 +82,26 @@ func TestContractFixtures(t *testing.T) {
 				if err := json.Unmarshal(e.Data, &d); err != nil {
 					t.Errorf("%s: data = %v, %v", p, d, err)
 				}
+			case EventPageLive:
+				var d PageLiveData
+				if err := json.Unmarshal(e.Data, &d); err != nil || !d.Patch {
+					t.Errorf("%s: data = %v, %v", p, d, err)
+				}
+			case EventPagePatched:
+				var d PagePatchedData
+				if err := json.Unmarshal(e.Data, &d); err != nil || len(d.Changes) == 0 {
+					t.Errorf("%s: data = %v, %v", p, d, err)
+				}
+			case EventPageRemount:
+				var d PageRemountData
+				if err := json.Unmarshal(e.Data, &d); err != nil || d.Anchor == nil {
+					t.Errorf("%s: data = %v, %v", p, d, err)
+				}
+			case EventLiveJump:
+				var d LiveJumpData
+				if err := json.Unmarshal(e.Data, &d); err != nil || d.Target == "" {
+					t.Errorf("%s: data = %v, %v", p, d, err)
+				}
 			}
 		}
 		var encoded bytes.Buffer

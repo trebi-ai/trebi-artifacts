@@ -1,10 +1,12 @@
 import {
+	type Change,
 	type ErrorFrame,
 	type EventFrame,
 	PROTOCOL,
 	type ReadyFrame,
 	type RequestFrame,
 	type ResponseFrame,
+	type ScrollAnchor,
 } from "../runtime/protocol";
 
 /** The config that the server puts at the marker of host.html. */
@@ -43,6 +45,10 @@ const confirmEl = document.getElementById("confirm") as HTMLDialogElement;
 const confirmText = document.getElementById("confirm-text") as HTMLParagraphElement;
 const confirmOnce = document.getElementById("confirm-once") as HTMLButtonElement;
 const play = document.getElementById("play") as HTMLButtonElement;
+const updated = document.getElementById("updated") as HTMLDivElement;
+const updatedText = document.getElementById("updated-text") as HTMLSpanElement;
+const updatedShow = document.getElementById("updated-show") as HTMLButtonElement;
+const updatedClose = document.getElementById("updated-close") as HTMLButtonElement;
 let frame = document.getElementById("page") as HTMLIFrameElement;
 
 const canvas = cfg.type === "canvas";
@@ -109,7 +115,12 @@ function pageSrc(): string {
 }
 
 /** The last scroll position that the page sent. A new frame gets it after its load. */
-let lastScroll: { x: number; y: number } | null = null;
+let lastScroll: { x: number; y: number; anchor?: ScrollAnchor } | null = null;
+
+/** The page said page.live: it patches itself, so the host sends it files.changed. */
+let liveReady = false;
+/** A change came before the page could patch it: the next frame loads the new files. */
+let dirty = false;
 
 /** Reads the paths of an SSE data line of the change stream. */
 function changedPaths(data: string): string[] {
@@ -164,23 +175,70 @@ function loadSignal(signal: Signal): void {
 	if (loading !== "done") return;
 	progress.hidden = true;
 	shell.setAttribute("aria-busy", "false");
+	// A page that cannot patch loads again with the change that came while it loaded.
+	if (dirty && !liveReady) {
+		dirty = false;
+		mountFrame();
+	}
 }
 
+/** The scroll.restore that a new frame gets after its load: the last position, and an anchor when there is one. */
+function restoreEvent(anchor?: ScrollAnchor): ReturnType<typeof event> {
+	const at = lastScroll ?? { x: 0, y: 0 };
+	return anchor
+		? event("scroll.restore", { x: at.x, y: at.y, anchor })
+		: event("scroll.restore", { x: at.x, y: at.y });
+}
+
+/** What a new frame brings: no ready of the page yet, no live patch, and the wait for its load. */
+function frameLoading(): void {
+	readyPromise = null;
+	readyNow = false;
+	play.disabled = true;
+	liveReady = false;
+	dirty = false;
+	loading = "wait";
+	if (loadTimer !== null) clearTimeout(loadTimer);
+	loadTimer = null;
+	shell.setAttribute("aria-busy", "true");
+}
+
+let staleFrame: HTMLIFrameElement | null = null;
+
 /** Makes a new frame, so a reload adds no entry to the history. */
-function mountFrame(): void {
+function mountFrame(anchor?: ScrollAnchor): void {
+	staleFrame?.remove();
+	staleFrame = null;
 	const fresh = frame.cloneNode(false) as HTMLIFrameElement;
 	fresh.addEventListener("load", () => {
 		loadSignal("load");
-		if (lastScroll) post(event("scroll.restore", lastScroll));
+		if (lastScroll || anchor) post(restoreEvent(anchor));
 	});
 	fresh.src = pageSrc();
 	frame.replaceWith(fresh);
 	frame = fresh;
-	loading = "wait";
-	if (loadTimer !== null) clearTimeout(loadTimer);
-	loadTimer = null;
+	frameLoading();
 	progress.hidden = false;
-	shell.setAttribute("aria-busy", "true");
+}
+
+/** A remount that keeps the old frame on screen until the new one loads: no flash of the spinner. */
+function swapFrame(anchor?: ScrollAnchor): void {
+	staleFrame?.remove();
+	const fresh = frame.cloneNode(false) as HTMLIFrameElement;
+	fresh.addEventListener("load", () => {
+		loadSignal("load");
+		if (lastScroll || anchor) post(restoreEvent(anchor));
+		staleFrame?.remove();
+		staleFrame = null;
+	});
+	const old = frame;
+	old.removeAttribute("id");
+	old.className = "stale";
+	staleFrame = old;
+	fresh.src = pageSrc();
+	old.after(fresh);
+	frame = fresh;
+	frameLoading();
 }
 
 let readyPromise: Promise<ReadyFrame> | null = null;
@@ -486,11 +544,88 @@ function onPageEvent(f: EventFrame): void {
 			return;
 		case "page.scroll": {
 			const d = isRecord(f.data) ? f.data : {};
-			if (typeof d.x === "number" && typeof d.y === "number") lastScroll = { x: d.x, y: d.y };
+			if (typeof d.x === "number" && typeof d.y === "number") {
+				lastScroll = {
+					x: d.x,
+					y: d.y,
+					...(isRecord(d.anchor) ? { anchor: d.anchor as unknown as ScrollAnchor } : {}),
+				};
+			}
+			return;
+		}
+		case "page.live": {
+			// The page can patch itself. A change that came before its baseline loads the frame once.
+			if (!isRecord(f.data) || f.data.patch !== true) return;
+			liveReady = true;
+			if (dirty) {
+				dirty = false;
+				mountFrame();
+			}
+			return;
+		}
+		case "page.patched": {
+			const d = isRecord(f.data) ? f.data : {};
+			const changes = Array.isArray(d.changes) ? (d.changes as Change[]) : [];
+			showPill(changes, typeof d.board === "string" ? d.board : undefined);
+			return;
+		}
+		case "page.remount": {
+			const d = isRecord(f.data) ? f.data : {};
+			swapFrame(isRecord(d.anchor) ? (d.anchor as unknown as ScrollAnchor) : undefined);
 			return;
 		}
 	}
 }
+
+let pillTimer: ReturnType<typeof setTimeout> | null = null;
+let pillTargets: string[] = [];
+let pillBoard: string | undefined;
+let pillAt = 0;
+
+/** The pill of a patch: what changed, a Show button that goes through the changes, and a close button. */
+function showPill(changes: Change[], board?: string): void {
+	const labels = [...new Set(changes.map((c) => c.label).filter((l) => l !== ""))];
+	if (labels.length === 0) return;
+	const shown = labels.slice(0, 2).join(", ");
+	updatedText.textContent =
+		labels.length > 2 ? `Updated · ${shown} +${labels.length - 2}` : `Updated · ${shown}`;
+	pillTargets = changes.map((c) => c.target).filter((t) => t !== "");
+	pillBoard = board;
+	pillAt = 0;
+	updated.hidden = false;
+	armPill();
+}
+
+/** The pill stays 8 s, longer while it has the pointer or the focus. */
+function armPill(): void {
+	if (pillTimer !== null) clearTimeout(pillTimer);
+	pillTimer = setTimeout(hidePill, 8000);
+}
+
+function holdPill(): void {
+	if (pillTimer === null) return;
+	clearTimeout(pillTimer);
+	pillTimer = null;
+}
+
+function hidePill(): void {
+	holdPill();
+	updated.hidden = true;
+}
+
+updated.addEventListener("pointerenter", holdPill);
+updated.addEventListener("pointerleave", armPill);
+updated.addEventListener("focusin", holdPill);
+updated.addEventListener("focusout", armPill);
+updatedShow.addEventListener("click", () => {
+	if (pillBoard !== undefined) post(event("live.jump", { board: pillBoard }));
+	else if (pillTargets.length > 0)
+		post(event("live.jump", { target: pillTargets[pillAt++ % pillTargets.length] }));
+});
+updatedClose.addEventListener("click", hidePill);
+document.addEventListener("keydown", (ev) => {
+	if (ev.key === "Escape" && !updated.hidden) hidePill();
+});
 
 play.addEventListener("click", () => {
 	if (readyNow) post(event("canvas.play", {}));
@@ -529,9 +664,6 @@ if (cfg.reload) {
 	const source = new EventSource(cfg.reload);
 	// A plain message with no event name loads the frame again, as before.
 	source.onmessage = () => {
-		readyPromise = null;
-		readyNow = false;
-		play.disabled = true;
 		mountFrame();
 	};
 	// The change stream names the files that changed.
@@ -542,14 +674,14 @@ if (cfg.reload) {
 			location.reload();
 			return;
 		}
-		if (canvas) {
+		// A canvas and a page that can patch itself get the paths: they change in place.
+		if (canvas || liveReady) {
 			post(event("files.changed", { paths }));
 			return;
 		}
-		readyPromise = null;
-		readyNow = false;
-		play.disabled = true;
-		mountFrame();
+		// A page that cannot patch loads again. A page still loading reads the new files itself.
+		dirty = true;
+		if (loading === "done") mountFrame();
 	});
 }
 
