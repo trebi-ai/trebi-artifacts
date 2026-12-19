@@ -437,7 +437,14 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 	});
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 	origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-	return { origin, close: () => new Promise((resolve) => server.close(() => resolve())) };
+	// close() alone waits for each connection that is active, and a browser can keep one after
+	// its page goes away. The tests are over, so the connections end here.
+	const close = () =>
+		new Promise<void>((resolve) => {
+			server.close(() => resolve());
+			server.closeAllConnections();
+		});
+	return { origin, close };
 }
 
 /** Builds both packs and writes the embed tree to dir. */
