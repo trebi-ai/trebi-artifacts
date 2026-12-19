@@ -55,7 +55,7 @@ func TestContractFixtures(t *testing.T) {
 			v = &Event{}
 		case base == "cancel.json":
 			v = &Cancel{}
-		case strings.HasPrefix(base, "bridge-call."):
+		case strings.HasPrefix(base, "bridge-call."), strings.HasPrefix(base, "app-bridge-call."):
 			v = &BridgeCall{}
 		case base == "bridge-confirm.json":
 			v = &ConfirmCall{}
@@ -69,6 +69,10 @@ func TestContractFixtures(t *testing.T) {
 		if err := json.Unmarshal(raw, v); err != nil {
 			t.Errorf("%s: %v", p, err)
 			return nil
+		}
+		// The call of an app page has no cap: the app knows the person from the request.
+		if call, ok := v.(*BridgeCall); ok && strings.HasPrefix(path.Base(p), "app-bridge-call.") && call.Cap != "" {
+			t.Errorf("%s: the call of an app page has a cap", p)
 		}
 		if e, ok := v.(*Event); ok {
 			switch e.Name {

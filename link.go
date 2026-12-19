@@ -34,21 +34,37 @@ var (
 )
 
 // The viewers of a content link. An owner reads and writes; an export makes a
-// file; a share reader reads a page that the owner shared.
+// file; a share reader reads a page that the owner shared; a person of the
+// private network opens a page of an app.
 const (
 	ViewerOwner  = "owner"
 	ViewerExport = "export"
+	// ViewerNetwork is a person of the private network who opens a page of an app.
+	ViewerNetwork = "network"
 	// viewerSharePrefix starts the viewer of a share reader; the rest is the id of the share.
 	viewerSharePrefix = "share:"
+	// viewerNetworkPrefix starts the viewer of a person of the private network; the rest is the login.
+	viewerNetworkPrefix = "tailnet:"
 )
 
 // ShareViewer gives the viewer of the share id.
 func ShareViewer(id string) string { return viewerSharePrefix + id }
 
+// NetworkViewer gives the viewer of the person of the private network with
+// this login.
+func NetworkViewer(login string) string { return viewerNetworkPrefix + login }
+
 // Share gives the id of the share of a share cap, and whether the cap is one.
 func (c Cap) Share() (id string, ok bool) {
 	id, ok = strings.CutPrefix(c.Viewer, viewerSharePrefix)
 	return id, ok && id != ""
+}
+
+// Network gives the login of a cap of the private network, and whether the
+// cap is one.
+func (c Cap) Network() (login string, ok bool) {
+	login, ok = strings.CutPrefix(c.Viewer, viewerNetworkPrefix)
+	return login, ok && login != ""
 }
 
 // DefaultLinkTTL is how long a content link works.

@@ -4,7 +4,7 @@ This document is the published contract between the page of an artifact (`trebi.
 
 The public host page of `trebi-artifacts` has its own contract in `HOST.md`: the config at the marker, the bridge routes that it may call, and the page isolation rule.
 
-The page never reaches `/v1`. The page posts frames to the host with `postMessage`. The host calls the daemon and posts the answer back. The daemon never talks to the page.
+The page never reaches `/v1`. The page posts frames to the host with `postMessage`. The host calls the daemon and posts the answer back. The daemon never talks to the page. A page of an app has no host shell: it calls the bridge of its app itself (see "App pages").
 
 ## Frames
 
@@ -22,8 +22,8 @@ Each frame is a JSON object with `v` (always `"trebi-artifact/1"`) and `type`. A
 
 - `id` is a string that the page chooses. It is unique for each open request. A `response` or an `error` carries the `id` of its request.
 - `hello` is the first frame. The page sends it again until it gets `ready`. The host sends no other frame before `ready`.
-- `capabilities` lists only the capabilities that `trebi.json` declares. A page of a doc (`type: doc`) also has `comments` and `user` with no declaration. `trebi.use(name)` returns null for any other name. A request for a capability that is not in the list gets `not_declared`.
-- `viewer.kind` is `owner`, `share` or `export`. A share reader gets no `comments` and no `ask`. A handler must refuse a write of a share reader when the data is not its own: the reader writes only its own viewer data (the rule for the `shared` scope of `db`).
+- `capabilities` lists only the capabilities that `trebi.json` declares. A page of a doc (`type: doc`) also has `comments` and `user` with no declaration. A page of an app description (`trebi-app/1`) also has `user` with no declaration. `trebi.use(name)` returns null for any other name. A request for a capability that is not in the list gets `not_declared`.
+- `viewer.kind` is `owner`, `share`, `export` or `network`. A share reader and a `network` viewer get no `comments` and no `ask`. A handler must refuse a write of a share reader when the data is not its own: the reader writes only its own viewer data (the rule for the `shared` scope of `db`).
 - `error.error` has the shape of the `/v1` error object. `details` is optional.
 - A `cancel` frame withdraws the request. The host answers no more for it. A call that the daemon already runs can still finish.
 - An `event` has no answer.
@@ -91,7 +91,7 @@ A `request` names a `capability` and a `method`. `args` is the object of the tab
 | `assets` | `list` | none | `{assets: [{path, name, mime, bytes}]}` | daemon |
 | `comments` | `list` | `{version?, state?}` | `{comments: [Comment]}` | daemon |
 | `comments` | `add` | `{anchor, text, parent_id?, send?}` | the `Comment` | daemon |
-| `user` | `get` | none | `{name, role}`; `role` is `owner`, and `viewer` on a share | daemon |
+| `user` | `get` | none | `{name, role}`; `role` is `owner`, and `viewer` on a share and for a `network` viewer of an app page | daemon |
 
 - `trebi.json` declares each collection: `capabilities.db.collections.<name>.scope` is `shared` (the default) or `viewer`. A call for another collection gets `not_declared`. A document is at most 64 KiB; an artifact holds at most 10,000 documents and 16 MiB, else `too_large`.
 - A record is `{collection, key, doc, revision, updated_at}`. The viewer of a record comes from the content link, never from a frame.
@@ -106,6 +106,24 @@ A `request` names a `capability` and a `method`. `args` is the object of the tab
 ## App descriptions
 
 An app description is a `trebi.json` with `"schema": "trebi-app/1"` and `"kind": "app"`. It has `title` (1 to 80 characters), `description`, and `entry`, and it can have `icon`, `capabilities` (`connectors`, `ask`, and `db` only, where `ask` is `true` or `false`), and the app blocks `runtime`, `tools`, `service`, `data`, `access`, `skill`, and `secrets`. It has no `type`, `elements`, `datasets`, `params`, or `report`. The page host core accepts the envelope only: it sets the kind of the bundle to `app` and keeps each app block as it is. Only `trebi` reads the app blocks and checks their rules. A page, a doc, or a canvas that uses an app key, and a manifest with another schema, get 422 `invalid`. The fixtures are `manifest/valid/app-*.json`, `manifest/invalid/app-*.json`, and the bundle of `check/app-bundle/`.
+
+## App pages
+
+Trebi serves a page of an app at the address of the app, `/apps/<name>/`. The page is the top window: no host shell frames it. So the page runtime calls the bridge of the app itself with `fetch`, on the same origin. Only the apps listener answers this route. It is never a `/v1` route.
+
+| Method | Path | Request | Answer |
+|---|---|---|---|
+| POST | `/apps/<name>/_trebi/bridge` | `{hello}` (`app-bridge-call.hello`) or `{request}` (`app-bridge-call.request`) | 200, a `ready` or a `response` frame |
+
+- The body has the shape of `bridge-call` with no `cap`. The app knows the person from the request, so the page needs no content link. The `Content-Type` is `application/json`. The route takes no other content type. It refuses a request whose `Sec-Fetch-Site` is set and is not `same-origin`.
+- The runtime uses this route when `location.pathname` starts with `/apps/<name>/`. Each other page keeps `postMessage`.
+- The answers are the ones of "Host to daemon": 202 for a held call, and the error envelope for a failure. The runtime makes the frames `error.held` and `error` from them.
+- `viewer.kind` is `network` for a person of the private network of the machine, and `viewer.id` is `tailnet:<login>` (`ready.network`). On the machine itself the viewer is `owner`. `user.get` gives the name of the person and the role `viewer` (`response.user.get.network`), or `owner` with the role `owner` on the machine.
+- A page of an app description has `user` with no declaration, as a page of a doc has it. `trebi-app/1` admits only `connectors`, `ask` and `db`, so `data`, `assets` and `comments` give `not_declared`.
+- A `network` viewer is a guest, as a share reader: no `ask` and no `comments`. A connector write gives `not_picked`, and a connector read passes. `db` reads and writes pass in both scopes. The scope `viewer` keeps the records of each viewer apart.
+- The page has no host that shows the confirm dialog. A write that needs the approval of the person gets the error frame `confirm_required`. Its `details` is the `Confirm`. The owner sets the operation to allow on the page of the connection.
+- The page gets no host event: no `theme`, `params` or `access.changed`. The theme follows `prefers-color-scheme`. The events of the page reach nobody.
+- The runtime answers `downloads.save` with a download link. A file over 64 MiB gives `too_large`. Nobody can ask the person, so the fourth save in one minute gives `rate_limited`.
 
 ## Docs
 

@@ -162,7 +162,8 @@ type ReadyArtifact struct {
 	Type    string `json:"type"`
 }
 
-// Viewer is who looks at the page. Kind is "owner" now.
+// Viewer is who looks at the page. Kind is ViewerOwner, "share" with the id of
+// the share, ViewerNetwork with the viewer of NetworkViewer, or ViewerExport.
 type Viewer struct {
 	Kind string `json:"kind"`
 	ID   string `json:"id"`
@@ -318,10 +319,11 @@ type LiveJumpData struct {
 	Board  string `json:"board,omitempty"`
 }
 
-// BridgeCall is the body of POST /v1/artifacts/{id}/bridge. It holds Hello or
-// Request.
+// BridgeCall is the body of POST /v1/artifacts/{id}/bridge and of the bridge
+// route of an app page. It holds Hello or Request. The body of an app page has
+// no Cap: the app knows the person from the request.
 type BridgeCall struct {
-	Cap     string   `json:"cap"`
+	Cap     string   `json:"cap,omitempty"`
 	Hello   *Hello   `json:"hello,omitempty"`
 	Request *Request `json:"request,omitempty"`
 }
@@ -533,8 +535,8 @@ type (
 		ParentID string `json:"parent_id,omitempty"`
 		Send     bool   `json:"send,omitempty"`
 	}
-	// UserGetResult is who looks at the page. Role is owner here and viewer
-	// on a share.
+	// UserGetResult is who looks at the page. Role is owner, and viewer on a
+	// share or for a person of the private network who opens a page of an app.
 	UserGetResult struct {
 		Name string `json:"name"`
 		Role string `json:"role"`

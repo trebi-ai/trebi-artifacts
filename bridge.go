@@ -68,10 +68,14 @@ func (b *Bridge) Hello(ctx context.Context, token string, hello Hello) (Ready, e
 }
 
 // viewerOf gives the viewer of a ready frame from the cap of the page: a share
-// reader with the id of its share, an export of the library, else the owner.
+// reader with the id of its share, a person of the private network with the
+// login, an export of the library, else the owner.
 func viewerOf(c Cap) Viewer {
 	if id, ok := c.Share(); ok {
 		return Viewer{Kind: "share", ID: id}
+	}
+	if _, ok := c.Network(); ok {
+		return Viewer{Kind: ViewerNetwork, ID: c.Viewer}
 	}
 	if c.Viewer == ViewerExport {
 		return Viewer{Kind: ViewerExport, ID: ViewerExport}
@@ -134,13 +138,15 @@ func (b *Bridge) open(ctx context.Context, token string) (Page, error) {
 }
 
 // capabilities lists the declared capabilities that have a handler, plus
-// downloads. A share reader and an export reader get no comments and no ask:
-// the comments are the ones of the owner, and ask runs the AI of the owner.
+// downloads. A share reader, a person of the private network, and an export
+// reader get no comments and no ask: the comments are the ones of the owner,
+// and ask runs the AI of the owner.
 func (b *Bridge) capabilities(p Page) []Capability {
 	var out []Capability
 	declared := p.declared()
 	_, share := p.Cap.Share()
-	guest := share || p.Cap.Viewer == ViewerExport
+	_, network := p.Cap.Network()
+	guest := share || network || p.Cap.Viewer == ViewerExport
 	for _, c := range bridgeCaps {
 		if c == CapDownloads {
 			// The host saves a file itself, so downloads needs no handler.
@@ -161,7 +167,8 @@ func (b *Bridge) capabilities(p Page) []Capability {
 }
 
 // declared lists the capabilities that the manifest of the page names. A doc
-// page has comments and user with no declaration.
+// page has comments and user with no declaration. A page of an app description
+// has user with no declaration.
 func (p Page) declared() map[Capability]bool {
 	out := map[Capability]bool{}
 	var m *Manifest
@@ -177,7 +184,8 @@ func (p Page) declared() map[Capability]bool {
 		}
 		if _, named := m.Capabilities[string(c)]; named {
 			out[c] = true
-		} else if m.Type == KindDoc && (c == CapComments || c == CapUser) {
+		} else if (c == CapComments && m.Type == KindDoc) ||
+			(c == CapUser && (m.Type == KindDoc || m.Schema == AppSchema)) {
 			out[c] = true
 		}
 	}
