@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -630,5 +631,38 @@ func TestHostOptionsReload(t *testing.T) {
 	}
 	if !strings.Contains(w.Header().Get("Content-Security-Policy"), "/_reload") {
 		t.Fatalf("csp %q", w.Header().Get("Content-Security-Policy"))
+	}
+}
+
+func TestExportURLExpires(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
+	h, store := bundleHost(t, map[string]string{"doc.md": "# T\n"}, artifacts.HostOptions{Now: func() time.Time { return now }})
+	makeURL, err := h.ExportURL(context.Background(), "art_1", 1, "http://127.0.0.1:8080")
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := makeURL("doc.md", url.Values{"print": {"1"}})
+	rest := strings.TrimPrefix(u, "http://127.0.0.1:8080/a/")
+	token, path, _ := strings.Cut(rest, "/")
+	if token == "" || path != "doc.md?print=1" {
+		t.Fatalf("url = %s", u)
+	}
+	_, _, cap, err := h.OpenLink(context.Background(), token, "doc.md", artifacts.OpenOpts{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cap.Viewer != "export" || !cap.Expires.Equal(now.Add(5*time.Minute)) {
+		t.Errorf("cap = %+v", cap)
+	}
+	// Six minutes later the link is expired.
+	later, err := artifacts.NewHost(store, bytes.Repeat([]byte{7}, 32), artifacts.HostOptions{
+		Now: func() time.Time { return now.Add(6 * time.Minute) },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := later.OpenLink(context.Background(), token, "doc.md", artifacts.OpenOpts{}); !errors.Is(err, artifacts.ErrCapExpired) {
+		t.Errorf("err = %v, want ErrCapExpired", err)
 	}
 }

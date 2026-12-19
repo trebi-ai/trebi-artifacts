@@ -3,6 +3,7 @@ package artifacts
 import (
 	"archive/zip"
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -13,10 +14,15 @@ import (
 	"html"
 	"io/fs"
 	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/trebi-ai/trebi-artifacts/elements"
 	"github.com/yuin/goldmark/v2/ast"
 	"github.com/yuin/goldmark/v2/extension"
 	exast "github.com/yuin/goldmark/v2/extension/ast"
@@ -31,6 +37,8 @@ const (
 	ExportMarkdown ExportFormat = "md"
 	ExportHTML     ExportFormat = "html"
 	ExportDocx     ExportFormat = "docx"
+	ExportPDF      ExportFormat = "pdf"
+	ExportPNG      ExportFormat = "png"
 )
 
 // ExportFile is the result of an export.
@@ -89,6 +97,9 @@ const (
 	exportTableRows = 20
 	maxExportImages = 200
 	mimeDocx        = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+	mimePDF         = "application/pdf"
+	mimePNG         = "image/png"
+	mimeZIP         = "application/zip"
 
 	// The sanitizer drops other schemes, so a picture goes in as a link to
 	// these hosts first. The names never resolve. The export swaps each one for a data URI.
@@ -472,4 +483,455 @@ func assetPath(dest string) (string, bool) {
 		return "", false
 	}
 	return p, true
+}
+
+// PrintOptions are the options of a PDF render.
+type PrintOptions struct {
+	// Paper is letter, a4, or css. css uses the @page size of the page.
+	Paper string
+	// Landscape turns the paper.
+	Landscape bool
+}
+
+// ShotOptions are the options of a PNG render.
+type ShotOptions struct {
+	Width  int
+	Height int
+	Full   bool
+	Scale  float64
+}
+
+// Renderer renders a page that a host serves.
+type Renderer interface {
+	PDF(ctx context.Context, url string, o PrintOptions) ([]byte, error)
+	PNG(ctx context.Context, url string, o ShotOptions) ([]byte, error)
+}
+
+// ErrNoRenderer says that pdf and png need Chrome or Chromium.
+var ErrNoRenderer = errors.New("pdf and png need Chrome or Chromium on this machine")
+
+// BundleExport is one export of a whole bundle. URL gives the absolute URL of
+// a file of the served version; a nil URL means that the host serves nothing,
+// and pdf and png give ErrNoRenderer. Name is the base of the file name.
+type BundleExport struct {
+	Format   ExportFormat
+	Board    string
+	Paper    string
+	Name     string
+	Title    string
+	Elements *elements.Library
+	Renderer Renderer
+	URL      func(path string, query url.Values) string
+	Images   map[string]BlockImage
+}
+
+// FormatsOf gives the export formats of a checked bundle, in menu order: a
+// doc, a Markdown file or a report give pdf, docx, md and html; a canvas
+// gives pdf, png and html; another page gives pdf, png and html. html is left
+// out when a portable copy of the page needs a host. email, json and table
+// give nil.
+func FormatsOf(rep Report) []ExportFormat {
+	switch rep.Kind {
+	case KindDoc, KindMarkdown:
+		return []ExportFormat{ExportPDF, ExportDocx, ExportMarkdown, ExportHTML}
+	case KindCanvas:
+		return []ExportFormat{ExportPDF, ExportPNG, ExportHTML}
+	case KindEmail, KindJSON, KindTable:
+		return nil
+	}
+	if rep.Tier == TierC && !portableRuntime(rep) {
+		return []ExportFormat{ExportPDF, ExportPNG}
+	}
+	return []ExportFormat{ExportPDF, ExportPNG, ExportHTML}
+}
+
+// ExportBundle exports a bundle in one format of its kind. The doc formats
+// go through Export. pdf and png need a Renderer and a URL: the renderer
+// loads the page from the host. html builds a portable copy: one file when
+// every part can be inline, else a zip. Errors: *InvalidError for a format or
+// a board that the bundle does not have, ErrNoRenderer, and the errors of
+// Check, BuildPortable, Export and the renderer.
+func ExportBundle(ctx context.Context, fsys fs.FS, o BundleExport) (ExportFile, error) {
+	rep, err := Check(ctx, fsys, CheckOptions{Elements: o.Elements})
+	if err != nil {
+		return ExportFile{}, err
+	}
+	if !slices.Contains(FormatsOf(rep), o.Format) {
+		return ExportFile{}, invalid("format", "%s is not a format of a %s bundle", o.Format, rep.Kind)
+	}
+	switch o.Format {
+	case ExportMarkdown, ExportDocx:
+		return exportDocBundle(ctx, fsys, rep, o)
+	case ExportHTML:
+		if rep.Kind == KindDoc || rep.Kind == KindMarkdown {
+			return exportDocBundle(ctx, fsys, rep, o)
+		}
+		return exportHTMLBundle(ctx, fsys, rep, o)
+	}
+	if o.Renderer == nil || o.URL == nil {
+		return ExportFile{}, ErrNoRenderer
+	}
+	switch o.Format {
+	case ExportPDF:
+		return exportPDF(ctx, rep, o)
+	case ExportPNG:
+		if rep.Kind == KindCanvas {
+			return exportCanvasPNG(ctx, fsys, rep, o)
+		}
+		body, err := o.Renderer.PNG(ctx, o.URL(rep.Entry, pageQuery()), ShotOptions{Width: 1280, Full: true, Scale: 2})
+		if err != nil {
+			return ExportFile{}, err
+		}
+		return ExportFile{Name: o.Name + ".png", MIME: mimePNG, Body: body}, nil
+	}
+	return ExportFile{}, invalid("format", "must be pdf, png, html, md, or docx")
+}
+
+// exportPDF renders the viewer of a doc or a canvas, or the entry of a page.
+func exportPDF(ctx context.Context, rep Report, o BundleExport) (ExportFile, error) {
+	var body []byte
+	var err error
+	switch rep.Kind {
+	case KindCanvas:
+		body, err = o.Renderer.PDF(ctx, o.URL("", printQuery()), PrintOptions{Paper: "css"})
+	case KindDoc, KindMarkdown:
+		body, err = o.Renderer.PDF(ctx, o.URL("", printQuery()), PrintOptions{Paper: o.Paper})
+	default:
+		body, err = o.Renderer.PDF(ctx, o.URL(rep.Entry, pageQuery()), PrintOptions{Paper: o.Paper})
+	}
+	if err != nil {
+		return ExportFile{}, err
+	}
+	return ExportFile{Name: o.Name + ".pdf", MIME: mimePDF, Body: body}, nil
+}
+
+// exportCanvasPNG shoots each board of a canvas at its size, in order, into a
+// zip. Board names one board; then the export is one PNG.
+func exportCanvasPNG(ctx context.Context, fsys fs.FS, rep Report, o BundleExport) (ExportFile, error) {
+	files, err := readBundle(fsys)
+	if err != nil {
+		return ExportFile{}, err
+	}
+	mimes := map[string]string{}
+	for p := range files {
+		mimes[p] = fileMIME(p, files[p])
+	}
+	canvas, errs := ParseCanvas(files[rep.Entry], mimes)
+	if len(errs) > 0 {
+		return ExportFile{}, &InvalidError{Fields: errs}
+	}
+	if o.Board != "" {
+		b, ok := canvas.Boards[o.Board]
+		if !ok {
+			return ExportFile{}, invalid("board", "%q is not a board of the canvas", o.Board)
+		}
+		body, err := o.Renderer.PNG(ctx, o.URL(o.Board, nil), ShotOptions{Width: int(b.W), Height: int(b.H), Scale: 2})
+		if err != nil {
+			return ExportFile{}, err
+		}
+		return ExportFile{Name: o.Name + ".png", MIME: mimePNG, Body: body}, nil
+	}
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for i, p := range canvas.Order {
+		b := canvas.Boards[p]
+		body, err := o.Renderer.PNG(ctx, o.URL(p, nil), ShotOptions{Width: int(b.W), Height: int(b.H), Scale: 2})
+		if err != nil {
+			return ExportFile{}, err
+		}
+		w, err := zw.Create(fmt.Sprintf("%d-%s.png", i+1, strings.TrimSuffix(path.Base(p), path.Ext(p))))
+		if err != nil {
+			return ExportFile{}, err
+		}
+		if _, err := w.Write(body); err != nil {
+			return ExportFile{}, err
+		}
+	}
+	if err := zw.Close(); err != nil {
+		return ExportFile{}, err
+	}
+	return ExportFile{Name: o.Name + ".zip", MIME: mimeZIP, Body: buf.Bytes()}, nil
+}
+
+// exportDocBundle gives the doc formats of a doc, a Markdown file, or a report.
+func exportDocBundle(ctx context.Context, fsys fs.FS, rep Report, o BundleExport) (ExportFile, error) {
+	src, err := docSource(fsys, rep, o.Name)
+	if err != nil {
+		return ExportFile{}, err
+	}
+	return Export(ctx, src, ExportOptions{Format: o.Format, Images: o.Images})
+}
+
+// docSource gives the doc of a bundle: the entry file, or the Markdown of a
+// report filled with its data file.
+func docSource(fsys fs.FS, rep Report, name string) (ExportSource, error) {
+	title := strings.TrimSuffix(path.Base(rep.Entry), path.Ext(rep.Entry))
+	m, err := manifestOf(fsys)
+	if err != nil {
+		return ExportSource{}, err
+	}
+	if m == nil || m.Report == nil {
+		doc, err := fs.ReadFile(fsys, rep.Entry)
+		return ExportSource{Name: name, Title: title, Doc: doc, Files: fsys}, err
+	}
+	t, err := LoadReport(fsys, *m.Report)
+	if err != nil {
+		return ExportSource{}, err
+	}
+	data, err := reportDataOf(fsys, m.Report.Data)
+	if err != nil {
+		return ExportSource{}, err
+	}
+	out, err := t.Render(data, RenderOptions{Field: "data"})
+	if err != nil {
+		return ExportSource{}, err
+	}
+	return ExportSource{Name: name, Title: cmp.Or(out.Subject, title), Doc: out.Markdown, Files: fsys}, nil
+}
+
+// manifestOf reads trebi.json of a bundle. A missing manifest gives nil.
+func manifestOf(fsys fs.FS) (*Manifest, error) {
+	raw, err := fs.ReadFile(fsys, ManifestPath)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	m, errs := ParseManifest(raw)
+	if len(errs) > 0 {
+		return nil, &InvalidError{Fields: errs}
+	}
+	return m, nil
+}
+
+// reportDataOf reads the data file of a report as a JSON object. A missing
+// file gives no data.
+func reportDataOf(fsys fs.FS, file string) (map[string]any, error) {
+	raw, err := fs.ReadFile(fsys, file)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var data map[string]any
+	if err := json.Unmarshal(raw, &data); err != nil {
+		return nil, invalid("data", "is not a JSON object: %s", err)
+	}
+	return data, nil
+}
+
+// exportHTMLBundle makes a portable copy of a page or a canvas: one HTML file
+// when every part can be inline, else a zip of the copy.
+func exportHTMLBundle(ctx context.Context, fsys fs.FS, rep Report, o BundleExport) (ExportFile, error) {
+	dir, err := os.MkdirTemp("", "trebi-export-")
+	if err != nil {
+		return ExportFile{}, err
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	site := filepath.Join(dir, "site")
+	if _, err := BuildPortable(ctx, fsys, PortableOptions{Out: site, Elements: o.Elements}); err != nil {
+		return ExportFile{}, err
+	}
+	if rep.Kind != KindCanvas {
+		body, ok, err := inlinePortable(site, "index.html")
+		if err != nil {
+			return ExportFile{}, err
+		}
+		if ok {
+			return ExportFile{Name: o.Name + ".html", MIME: "text/html; charset=utf-8", Body: body}, nil
+		}
+	}
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	err = filepath.WalkDir(site, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		rel, err := filepath.Rel(site, p)
+		if err != nil {
+			return err
+		}
+		w, err := zw.Create(filepath.ToSlash(rel))
+		if err != nil {
+			return err
+		}
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		_, err = w.Write(raw)
+		return err
+	})
+	if err != nil {
+		return ExportFile{}, err
+	}
+	if err := zw.Close(); err != nil {
+		return ExportFile{}, err
+	}
+	return ExportFile{Name: o.Name + ".zip", MIME: mimeZIP, Body: buf.Bytes()}, nil
+}
+
+// pageQuery is the query of a page for a render: the light theme and the
+// print view.
+func pageQuery() url.Values {
+	return url.Values{"theme": {"light"}, "print": {"1"}}
+}
+
+// printQuery is the query of a viewer for a render.
+func printQuery() url.Values {
+	return url.Values{"print": {"1"}}
+}
+
+// maxInlineFile is the largest file that goes into a one-file HTML export.
+const maxInlineFile = 8 << 20
+
+var (
+	linkTagRE   = regexp.MustCompile(`(?is)<link\b[^>]*>`)
+	hrefAttrRE  = regexp.MustCompile(`(?i)\bhref\s*=\s*["']([^"']+)["']`)
+	relAttrRE   = regexp.MustCompile(`(?i)\brel\s*=\s*["']?([^"'\s>]+)`)
+	scriptTagRE = regexp.MustCompile(`(?is)<script\b([^>]*)>\s*</script>`)
+	srcAttrRE   = regexp.MustCompile(`(?i)\bsrc\s*=\s*["']([^"']+)["']`)
+	mediaTagRE  = regexp.MustCompile(`(?is)<(img|source|image)\b[^>]*>`)
+	importRefRE = regexp.MustCompile(`(?i)(?:from|import)\s*["']([^"']+)["']`)
+)
+
+// inlinePortable makes one HTML file of a portable page: stylesheets, images,
+// fonts and module scripts go inline. ok is false when a part cannot be
+// inline: a worker, WASM, a file over 8 MiB, or a file that the page still
+// loads. The caller then makes a zip of the copy.
+func inlinePortable(dir, entry string) ([]byte, bool, error) {
+	raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(entry)))
+	if err != nil {
+		return nil, false, err
+	}
+	ok := true
+	base := path.Dir(entry)
+	read := func(ref string) ([]byte, string, bool) {
+		p := portableRef(base, ref)
+		if p == "" {
+			return nil, "", false
+		}
+		b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(p)))
+		if err != nil {
+			ok = false
+			return nil, "", false
+		}
+		if len(b) > maxInlineFile {
+			ok = false
+			return nil, "", false
+		}
+		return b, fileMIME(p, b), true
+	}
+	dataURI := func(ref string) (string, bool) {
+		b, mime, found := read(ref)
+		if !found {
+			return "", false
+		}
+		return "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(b), true
+	}
+	// Stylesheets: the link becomes a style tag with its urls inline.
+	raw = linkTagRE.ReplaceAllFunc(raw, func(m []byte) []byte {
+		rel := relAttrRE.FindSubmatch(m)
+		if rel == nil || !strings.Contains(strings.ToLower(string(rel[1])), "stylesheet") {
+			return m
+		}
+		href := hrefAttrRE.FindSubmatch(m)
+		if href == nil {
+			return m
+		}
+		css, _, found := read(string(href[1]))
+		if !found {
+			return m
+		}
+		css = inlineCSS(css, base, dataURI)
+		return append(append([]byte("<style>"), css...), []byte("</style>")...)
+	})
+	// Module scripts: the source goes between the tags.
+	raw = scriptTagRE.ReplaceAllFunc(raw, func(m []byte) []byte {
+		src := srcAttrRE.FindSubmatch(m)
+		if src == nil {
+			return m
+		}
+		body, _, found := read(string(src[1]))
+		if !found {
+			return m
+		}
+		attrs := srcAttrRE.ReplaceAll(m, nil)
+		attrs = bytes.TrimSpace(attrs)
+		return append(append(append([]byte("<script"), attrs...), '>'), append(body, []byte("</script>")...)...)
+	})
+	// Images: a data URI.
+	raw = mediaTagRE.ReplaceAllFunc(raw, func(m []byte) []byte {
+		attr := srcAttrRE
+		if bytes.HasPrefix(bytes.ToLower(m), []byte("<image")) {
+			attr = hrefAttrRE
+		}
+		ref := attr.FindSubmatch(m)
+		if ref == nil {
+			return m
+		}
+		uri, ok2 := dataURI(string(ref[1]))
+		if !ok2 {
+			return m
+		}
+		return attr.ReplaceAllFunc(m, func(a []byte) []byte {
+			out := append([]byte(nil), a...)
+			return bytes.Replace(out, ref[1], []byte(uri), 1)
+		})
+	})
+	// A part that the page still loads from the copy: not one file.
+	for _, re := range []*regexp.Regexp{srcAttrRE, hrefAttrRE, cssURLRE, importRefRE} {
+		for _, m := range re.FindAllSubmatch(raw, -1) {
+			if p := portableRef(base, string(m[1])); p != "" {
+				if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(p))); err == nil {
+					ok = false
+				}
+			}
+		}
+	}
+	lower := bytes.ToLower(raw)
+	if bytes.Contains(lower, []byte("new worker(")) || bytes.Contains(lower, []byte("webassembly")) || bytes.Contains(lower, []byte(".wasm")) {
+		ok = false
+	}
+	return raw, ok, nil
+}
+
+// inlineCSS replaces each url() of a stylesheet that a file of the copy
+// answers with a data URI.
+func inlineCSS(css []byte, base string, dataURI func(string) (string, bool)) []byte {
+	return cssURLRE.ReplaceAllFunc(css, func(m []byte) []byte {
+		ref := cssURLRE.FindSubmatch(m)
+		if ref == nil {
+			return m
+		}
+		uri, ok := dataURI(string(ref[1]))
+		if !ok {
+			return m
+		}
+		out := append([]byte("url("), []byte(uri)...)
+		return append(out, ')')
+	})
+}
+
+// portableRef gives the path of a file of the copy that ref names, or "" for
+// another site, an anchor, or a path out of the copy.
+func portableRef(base, ref string) string {
+	if ref == "" || strings.HasPrefix(ref, "#") || strings.HasPrefix(ref, "data:") ||
+		strings.HasPrefix(ref, "//") || strings.Contains(ref, "://") {
+		return ""
+	}
+	r, err := url.Parse(ref)
+	if err != nil {
+		return ""
+	}
+	p := path.Clean(path.Join(base, r.Path))
+	if strings.HasPrefix(p, "..") {
+		return ""
+	}
+	return p
 }

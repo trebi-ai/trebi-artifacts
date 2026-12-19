@@ -220,3 +220,39 @@ describe("doc.html in a sandbox frame", () => {
 		expect(order.indexOf("page.ready")).toBeGreaterThan(order.indexOf("request"));
 	});
 });
+
+describe("print view", () => {
+	it("the doc viewer draws at the top level with print=1 and sets data-print-ready", async () => {
+		const origin = inject("packServer");
+		const id = `dp${Math.random().toString(36).slice(2, 8)}`;
+		const res = await fetch(`${origin}/__pages/${id}`, {
+			method: "POST",
+			body: JSON.stringify({
+				html: "<!doctype html><p>index</p>",
+				files: { "doc.md": "# Plan\n\nDo it.\n" },
+				frames: false,
+			}),
+		});
+		expect(res.status, await res.clone().text()).toBe(200);
+		const html = (await (await fetch(`${origin}/_t/elements@1/doc.html`)).text())
+			.replaceAll('src="/_t/', `src="${origin}/_t/`)
+			.replace("<head>", `<head><base href="${origin}/a/${id}/index.html?print=1">`);
+		const frame = document.createElement("iframe");
+		frame.style.cssText = "width: 800px; height: 600px; border: 0";
+		frame.srcdoc = html;
+		document.body.append(frame);
+		try {
+			await until(
+				() => frame.contentDocument?.documentElement.hasAttribute("data-print-ready") === true,
+				15_000,
+			);
+			const doc = frame.contentDocument as Document;
+			expect(doc.documentElement.dataset.theme).toBe("light");
+			expect(doc.documentElement.hasAttribute("data-print-wait")).toBe(true);
+			const md = doc.querySelector("t-markdown") as TMarkdown;
+			expect(md.shadowRoot?.querySelector("h1")?.textContent).toBe("Plan");
+		} finally {
+			frame.remove();
+		}
+	});
+});

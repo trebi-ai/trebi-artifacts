@@ -35,6 +35,8 @@
 	.t-skel { display: block; width: 100%; box-sizing: border-box; border-radius: var(--t-radius, 8px); background: var(--t-muted, color-mix(in srgb, CanvasText 8%, transparent)); animation: t-pulse 1.4s ease-in-out infinite; }
 	@keyframes t-pulse { 50% { opacity: 0.55; } }
 	@media (prefers-reduced-motion: reduce) { .t-skel { animation: none; } }
+	@media print { .t-skel { animation: none; } }
+	html[data-print-wait] .t-skel { animation: none; }
 </style>
 </head>
 <body>

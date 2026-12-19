@@ -1,37 +1,39 @@
 package cli
 
 import (
-	"bytes"
-	"cmp"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
+	"net/http"
 	"os"
-	"os/exec"
-	"path"
 	"path/filepath"
-	"runtime"
-	"strings"
 
 	"github.com/urfave/cli/v3"
 
 	"github.com/trebi-ai/trebi-artifacts"
+	"github.com/trebi-ai/trebi-artifacts/chrome"
+	"github.com/trebi-ai/trebi-artifacts/dirstore"
+	"github.com/trebi-ai/trebi-artifacts/elements"
 )
 
 const (
-	exportArgs = "<dir> --format html|docx|md|pdf -o <file>"
+	exportArgs = "<dir> --format pdf|png|html|md|docx [--board PATH] [--paper letter|a4] -o <file>"
 	renderArgs = "<dir> [--data f.json] [-o <file>]"
 )
 
 func (a *app) exportCommand() *cli.Command {
 	return &cli.Command{
 		Name:      "export",
-		Usage:     "Export the doc of a folder as a file",
+		Usage:     "Export a doc, a page, or a canvas as a file",
 		ArgsUsage: exportArgs,
 		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "format", Aliases: []string{"f"}, Value: "md", Usage: "md | html | docx | pdf"},
+			&cli.StringFlag{Name: "format", Aliases: []string{"f"}, Value: "md", Usage: "pdf | png | html | md | docx"},
+			&cli.StringFlag{Name: "board", Usage: "one board of a canvas; the default is each board in a zip"},
+			&cli.StringFlag{Name: "paper", Value: "letter", Usage: "letter | a4"},
 			&cli.StringFlag{Name: "out", Aliases: []string{"o"}, Usage: "the file that receives the export"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
@@ -45,25 +47,16 @@ func (a *app) exportCommand() *cli.Command {
 			}
 			format := cmd.String("format")
 			switch format {
-			case "md", "html", "docx", "pdf":
+			case "pdf", "png", "html", "md", "docx":
 			default:
-				a.errorf("error: unknown format %q; use md, html, docx, or pdf\n", format)
+				a.errorf("error: unknown format %q; use pdf, png, html, md, or docx\n", format)
 				return exit(1)
 			}
-			if format == "pdf" {
-				file, err := a.exportDoc(ctx, dir, artifacts.ExportHTML)
-				if err != nil {
-					a.printErr(err)
-					return exit(1)
-				}
-				if err := a.printPDF(file.Body, out); err != nil {
-					a.printErr(err)
-					return exit(1)
-				}
-				a.printf("wrote %s\n", out)
-				return nil
+			paper := cmd.String("paper")
+			if paper != "letter" && paper != "a4" {
+				return a.usageErr(cmd, "paper must be letter or a4")
 			}
-			file, err := a.exportDoc(ctx, dir, artifacts.ExportFormat(format))
+			file, err := a.exportBundle(ctx, dir, artifacts.ExportFormat(format), cmd.String("board"), paper)
 			if err != nil {
 				a.printErr(err)
 				return exit(1)
@@ -76,6 +69,51 @@ func (a *app) exportCommand() *cli.Command {
 			return nil
 		},
 	}
+}
+
+// exportBundle exports dir in one format. It serves the folder on
+// 127.0.0.1:0 with the same host as serve, so that a render can load the
+// page. A nil Renderer uses Chrome or Chromium.
+func (a *app) exportBundle(ctx context.Context, dir string, format artifacts.ExportFormat, board, paper string) (artifacts.ExportFile, error) {
+	lib := a.elements
+	if lib == nil {
+		var err error
+		if lib, err = elements.New(elements.FS()); err != nil {
+			return artifacts.ExportFile{}, err
+		}
+	}
+	renderer := a.renderer
+	if renderer == nil {
+		path, err := chrome.FindBrowser()
+		if err != nil {
+			return artifacts.ExportFile{}, err
+		}
+		renderer = chrome.New(path, chrome.Options{})
+	}
+	key := make([]byte, 32)
+	if _, err := rand.Read(key); err != nil {
+		return artifacts.ExportFile{}, err
+	}
+	h, err := artifacts.NewHost(dirstore.NewBundle(dir, "local"), key, artifacts.HostOptions{Elements: lib})
+	if err != nil {
+		return artifacts.ExportFile{}, err
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return artifacts.ExportFile{}, err
+	}
+	defer func() { _ = ln.Close() }()
+	srv := &http.Server{Handler: h.Handler()}
+	go func() { _ = srv.Serve(ln) }()
+	defer func() { _ = srv.Close() }()
+	makeURL, err := h.ExportURL(ctx, "local", 1, "http://"+ln.Addr().String())
+	if err != nil {
+		return artifacts.ExportFile{}, err
+	}
+	return artifacts.ExportBundle(ctx, os.DirFS(dir), artifacts.BundleExport{
+		Format: format, Board: board, Paper: paper, Name: filepath.Base(dir),
+		Elements: lib, Renderer: renderer, URL: makeURL,
+	})
 }
 
 func (a *app) renderCommand() *cli.Command {
@@ -137,54 +175,6 @@ func (a *app) renderCommand() *cli.Command {
 	}
 }
 
-// exportDoc reads the doc of dir and gives it in one format. A report is
-// filled with its data file; another doc is its entry file.
-func (a *app) exportDoc(ctx context.Context, dir string, format artifacts.ExportFormat) (artifacts.ExportFile, error) {
-	fsys := os.DirFS(dir)
-	rep, err := artifacts.Check(ctx, fsys, artifacts.CheckOptions{Elements: a.elements})
-	if err != nil {
-		return artifacts.ExportFile{}, err
-	}
-	switch rep.Kind {
-	case artifacts.KindDoc, artifacts.KindMarkdown, artifacts.KindEmail:
-	default:
-		return artifacts.ExportFile{}, fmt.Errorf("export needs a doc; %s is a %s bundle", dir, rep.Kind)
-	}
-	doc, title, err := docOf(fsys, rep)
-	if err != nil {
-		return artifacts.ExportFile{}, err
-	}
-	return artifacts.Export(ctx, artifacts.ExportSource{Name: filepath.Base(dir), Title: title, Doc: doc, Files: fsys},
-		artifacts.ExportOptions{Format: format})
-}
-
-// docOf gives the doc of a bundle and its title. A report is filled with its
-// data; another doc is its entry file.
-func docOf(fsys fs.FS, rep artifacts.Report) ([]byte, string, error) {
-	title := strings.TrimSuffix(path.Base(rep.Entry), path.Ext(rep.Entry))
-	m, err := readManifest(fsys)
-	if err != nil {
-		return nil, "", err
-	}
-	if m == nil || m.Report == nil {
-		doc, err := fs.ReadFile(fsys, rep.Entry)
-		return doc, title, err
-	}
-	t, err := artifacts.LoadReport(fsys, *m.Report)
-	if err != nil {
-		return nil, "", err
-	}
-	data, err := reportData("", fsys, m.Report.Data)
-	if err != nil {
-		return nil, "", err
-	}
-	out, err := t.Render(data, artifacts.RenderOptions{Field: "data"})
-	if err != nil {
-		return nil, "", err
-	}
-	return out.Markdown, cmp.Or(out.Subject, title), nil
-}
-
 // readManifest reads trebi.json of a bundle. A missing manifest gives nil.
 func readManifest(fsys fs.FS) (*artifacts.Manifest, error) {
 	raw, err := fs.ReadFile(fsys, artifacts.ManifestPath)
@@ -228,50 +218,4 @@ func parseData(raw []byte) (map[string]any, error) {
 		return nil, artifacts.Invalid("data", "is not a JSON object: %s", err)
 	}
 	return data, nil
-}
-
-// printPDF writes the PDF of an HTML page with headless Chrome or Chromium.
-// A machine with no browser gives an error that names it.
-func (a *app) printPDF(page []byte, out string) error {
-	browser, err := findBrowser()
-	if err != nil {
-		return err
-	}
-	f, err := os.CreateTemp("", "trebi-artifacts-*.html")
-	if err != nil {
-		return err
-	}
-	defer func() { _ = os.Remove(f.Name()) }()
-	if _, err := f.Write(page); err != nil {
-		_ = f.Close()
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	args := []string{"--headless", "--disable-gpu", "--no-pdf-header-footer", "--print-to-pdf=" + out, "file://" + f.Name()}
-	var stderr bytes.Buffer
-	cmd := exec.Command(browser, args...)
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("%s did not print the PDF: %v: %s", browser, err, strings.TrimSpace(stderr.String()))
-	}
-	return nil
-}
-
-// findBrowser gives the path of Chrome or Chromium: a name of PATH, else the
-// app of macOS.
-func findBrowser() (string, error) {
-	for _, name := range []string{"google-chrome", "chromium", "chromium-browser", "chrome"} {
-		if p, err := exec.LookPath(name); err == nil {
-			return p, nil
-		}
-	}
-	if runtime.GOOS == "darwin" {
-		const app = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-		if _, err := os.Stat(app); err == nil {
-			return app, nil
-		}
-	}
-	return "", errors.New("pdf needs Chrome or Chromium; install one, or use --format html")
 }

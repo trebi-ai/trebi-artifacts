@@ -30,11 +30,25 @@ export class DocViewer {
 }
 
 // The page doc.html has this attribute on <html>. A test that imports the class does not.
+// With ?print=1 the page shows the light theme and sets data-print-ready when the doc drew.
 if (typeof document !== "undefined" && document.documentElement.hasAttribute("data-trebi-doc")) {
 	const doc = document.querySelector<TMarkdown>("t-markdown");
 	const trebi = window.trebi;
+	const print = new URL(document.baseURI).searchParams.get("print") === "1";
+	if (print) {
+		document.documentElement.dataset.theme = "light";
+		document.documentElement.style.colorScheme = "light";
+		document.documentElement.setAttribute("data-print-wait", "");
+	}
+	const ready = () => {
+		if (print) document.documentElement.setAttribute("data-print-ready", "");
+		trebi?.ready();
+	};
 	if (doc && trebi) {
 		new DocViewer(doc, trebi).start();
-		void doc.settled().then(() => trebi.ready());
-	} else trebi?.ready();
+		void doc.settled().then(ready);
+	} else {
+		if (print) document.documentElement.setAttribute("data-print-ready", "");
+		trebi?.ready();
+	}
 }

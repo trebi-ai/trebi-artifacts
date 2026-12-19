@@ -853,3 +853,54 @@ describe("forwardLinks", () => {
 		t.done();
 	});
 });
+
+describe("print view", () => {
+	it("print view at the top level lays out each board at its size and sets data-print-ready", async () => {
+		const id = `cp${Math.random().toString(36).slice(2, 8)}`;
+		const files: Record<string, string> = { "canvas.json": JSON.stringify(sample) };
+		for (const p of Object.keys(sample.boards)) {
+			files[p] =
+				`<!doctype html><body style="margin:0"><h1>${p}</h1><script type="module" src="/_t/elements@1/board.js"></script></body>`;
+		}
+		const res = await fetch(`${origin}/__pages/${id}`, {
+			method: "POST",
+			body: JSON.stringify({ html: "<!doctype html><p>index</p>", files, frames: true }),
+		});
+		expect(res.status, await res.clone().text()).toBe(200);
+		// The viewer page on the origin of the test, so the test can read its DOM. Its base
+		// points at the page of the stand-in daemon, with the print query.
+		const html = (await (await fetch(`${origin}/_t/elements@1/canvas.html`)).text())
+			.replaceAll('src="/_t/', `src="${origin}/_t/`)
+			.replace("<head>", `<head><base href="${origin}/a/${id}/index.html?print=1">`);
+		const frame = document.createElement("iframe");
+		frame.style.cssText = "width: 1200px; height: 800px; border: 0";
+		frame.srcdoc = html;
+		document.body.append(frame);
+		try {
+			await until(
+				() => frame.contentDocument?.documentElement.hasAttribute("data-print-ready") === true,
+				20_000,
+			);
+			const doc = frame.contentDocument as Document;
+			const pages = [...doc.querySelectorAll<HTMLElement>(".pg")];
+			expect(pages.map((p) => p.querySelector("iframe")?.title)).toEqual(
+				(sample.order ?? []).map((p) => (sample.boards[p] as { title?: string }).title || p),
+			);
+			for (const [i, p] of (sample.order ?? []).entries()) {
+				const spec = sample.boards[p] as { w: number; h: number };
+				const f = pages[i]?.querySelector("iframe") as HTMLIFrameElement;
+				expect(f.width, `${p} width`).toBe(String(spec.w));
+				expect(f.height, `${p} height`).toBe(String(spec.h));
+			}
+			expect(
+				[...doc.querySelectorAll("style")].some((s) =>
+					s.textContent?.includes("@page b0 { size: 1440px 1100px"),
+				),
+			).toBe(true);
+			// No toolbar, no notes, no camera: the body holds the pages only.
+			expect(doc.body.querySelector(".zc, .nt, .vp")).toBeNull();
+		} finally {
+			frame.remove();
+		}
+	});
+});

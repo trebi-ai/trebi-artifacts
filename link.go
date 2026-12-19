@@ -271,6 +271,35 @@ func (h *Host) Link(ctx context.Context, id string, n int, viewer string, ttl ti
 	return Link{URL: u, HostURL: "/h/" + token + "/", Entry: v.Entry, ExpiresAt: exp}, nil
 }
 
+// exportTTL is how long a content link of the export viewer works.
+const exportTTL = 5 * time.Minute
+
+// ExportURL mints a content link of five minutes for the export viewer and
+// gives the URL maker of the files of the version. The maker joins the path
+// to the link and adds the query. Errors: the errors of the store.
+func (h *Host) ExportURL(ctx context.Context, id string, n int, origin string) (func(path string, query url.Values) string, error) {
+	v, err := h.store.Version(ctx, id, n)
+	if err != nil {
+		return nil, err
+	}
+	exp := h.linker.now().Add(exportTTL).Truncate(time.Second)
+	token := h.linker.Mint(Cap{ArtifactID: id, N: v.N, Viewer: "export", Expires: exp})
+	return func(p string, query url.Values) string {
+		u := strings.TrimSuffix(origin, "/") + "/a/" + token + "/"
+		if p != "" {
+			segs := strings.Split(p, "/")
+			for i, seg := range segs {
+				segs[i] = url.PathEscape(seg)
+			}
+			u += strings.Join(segs, "/")
+		}
+		if len(query) > 0 {
+			u += "?" + query.Encode()
+		}
+		return u
+	}, nil
+}
+
 // linkURL is the path of the page of the content link token: /a/<cap>/,
 // plus the entry path when the entry is in a folder and the version has no
 // viewer, so the relative paths of the page resolve.

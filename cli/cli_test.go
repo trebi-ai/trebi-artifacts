@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/urfave/cli/v3"
 
+	"github.com/trebi-ai/trebi-artifacts"
 	"github.com/trebi-ai/trebi-artifacts/elements"
 )
 
@@ -196,22 +198,6 @@ func TestCommandExport(t *testing.T) {
 			t.Fatalf("file %q %v", b, err)
 		}
 	})
-	t.Run("pdf", func(t *testing.T) {
-		bin := t.TempDir()
-		script := "#!/bin/sh\nfor a in \"$@\"; do case \"$a\" in --print-to-pdf=*) out=\"${a#--print-to-pdf=}\";; esac; done\nprintf '%%PDF-1.4 fake\\n' >\"$out\"\n"
-		if err := os.WriteFile(filepath.Join(bin, "google-chrome"), []byte(script), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		t.Setenv("PATH", bin)
-		out := filepath.Join(t.TempDir(), "plan.pdf")
-		code, _, errOut := run(t, Options{}, "export", dir, "--format", "pdf", "-o", out)
-		if code != 0 || errOut != "" {
-			t.Fatalf("code %d err %q", code, errOut)
-		}
-		if b, err := os.ReadFile(out); err != nil || !bytes.HasPrefix(b, []byte("%PDF")) {
-			t.Fatalf("file %q %v", b, err)
-		}
-	})
 	t.Run("unknown format", func(t *testing.T) {
 		code, _, errOut := run(t, Options{}, "export", dir, "--format", "rtf", "-o", "plan.rtf")
 		if code != 1 || !strings.Contains(errOut, "unknown format") {
@@ -256,4 +242,52 @@ func TestCommandRender(t *testing.T) {
 			t.Fatalf("file %q %v", b, err)
 		}
 	})
+}
+
+// fakeRenderer records the URLs of the renders and gives a fixed body.
+type fakeRenderer struct {
+	pdfs []string
+	pngs []string
+}
+
+func (f *fakeRenderer) PDF(_ context.Context, url string, _ artifacts.PrintOptions) ([]byte, error) {
+	f.pdfs = append(f.pdfs, url)
+	return []byte("%PDF-fake"), nil
+}
+
+func (f *fakeRenderer) PNG(_ context.Context, url string, _ artifacts.ShotOptions) ([]byte, error) {
+	f.pngs = append(f.pngs, url)
+	return []byte("PNG-fake"), nil
+}
+
+func TestCommandExportPage(t *testing.T) {
+	t.Parallel()
+	dir := write(t, map[string]string{"index.html": "<!doctype html><p>hi</p>"})
+	r := &fakeRenderer{}
+	out := filepath.Join(t.TempDir(), "page.pdf")
+	code, stdout, errOut := run(t, Options{Renderer: r}, "export", dir, "--format", "pdf", "-o", out)
+	if code != 0 || errOut != "" || !strings.Contains(stdout, "wrote "+out) {
+		t.Fatalf("code %d out %q err %q", code, stdout, errOut)
+	}
+	if b, err := os.ReadFile(out); err != nil || string(b) != "%PDF-fake" {
+		t.Fatalf("file %q %v", b, err)
+	}
+	if len(r.pdfs) != 1 || !strings.Contains(r.pdfs[0], "/a/") {
+		t.Fatalf("pdfs = %v", r.pdfs)
+	}
+	// A png goes through the same host.
+	r = &fakeRenderer{}
+	out = filepath.Join(t.TempDir(), "page.png")
+	code, _, errOut = run(t, Options{Renderer: r}, "export", dir, "--format", "png", "-o", out)
+	if code != 0 || errOut != "" || len(r.pngs) != 1 {
+		t.Fatalf("png: code %d err %q pngs %v", code, errOut, r.pngs)
+	}
+	if b, err := os.ReadFile(out); err != nil || string(b) != "PNG-fake" {
+		t.Fatalf("file %q %v", b, err)
+	}
+	// A page has no md: the format is refused.
+	code, _, errOut = run(t, Options{Renderer: r}, "export", dir, "--format", "md", "-o", filepath.Join(t.TempDir(), "page.md"))
+	if code == 0 || !strings.Contains(errOut, "format") {
+		t.Fatalf("md of a page: err %q", errOut)
+	}
 }

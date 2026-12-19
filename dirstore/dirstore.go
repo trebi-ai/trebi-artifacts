@@ -53,6 +53,16 @@ func NewBundle(dir, id string) *Store {
 	return &Store{root: dir, id: id, bundle: true}
 }
 
+// FS gives the files of version n of id as a file system. n 0 is the newest
+// version. Errors: ErrNotFound.
+func (s *Store) FS(id string, n int) (fs.FS, error) {
+	dir, _, err := s.versionDir(id, n)
+	if err != nil {
+		return nil, err
+	}
+	return os.DirFS(dir), nil
+}
+
 // Version reads version n of id. n 0 is the newest version.
 func (s *Store) Version(ctx context.Context, id string, n int) (artifacts.Version, error) {
 	dir, n, err := s.versionDir(id, n)

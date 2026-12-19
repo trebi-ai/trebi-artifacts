@@ -2,6 +2,8 @@ package dirstore
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -80,5 +82,58 @@ func TestDirStore(t *testing.T) {
 	got, ok, err := s.LoadBuild(ctx, "a", 0)
 	if err != nil || !ok || string(got.JS) != "x" {
 		t.Fatalf("build = %+v, %v, %v", got, ok, err)
+	}
+}
+
+func TestDirStoreFS(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	s, err := New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if _, err := s.Put(ctx, "a", fstest.MapFS{"index.html": &fstest.MapFile{Data: []byte("<p>one</p>")}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Put(ctx, "a", fstest.MapFS{"index.html": &fstest.MapFile{Data: []byte("<p>two</p>")}, "logo.svg": &fstest.MapFile{Data: []byte("<svg/>")}}); err != nil {
+		t.Fatal(err)
+	}
+	// Version 2 holds its files.
+	fsys, err := s.FS("a", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[string]bool{}
+	err = fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() {
+			names[p] = true
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(names) != 2 || !names["index.html"] || !names["logo.svg"] {
+		t.Errorf("files = %v", names)
+	}
+	// n 0 gives the newest version.
+	fsys, err = s.FS("a", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := fs.ReadFile(fsys, "index.html")
+	if err != nil || string(raw) != "<p>two</p>" {
+		t.Fatalf("newest = %q, %v", raw, err)
+	}
+	// A missing version gives ErrNotFound.
+	if _, err := s.FS("a", 9); !errors.Is(err, artifacts.ErrNotFound) {
+		t.Errorf("err = %v, want ErrNotFound", err)
+	}
+	if _, err := s.FS("nope", 0); !errors.Is(err, artifacts.ErrNotFound) {
+		t.Errorf("err = %v, want ErrNotFound", err)
 	}
 }

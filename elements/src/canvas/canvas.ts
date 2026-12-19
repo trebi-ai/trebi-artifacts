@@ -1003,15 +1003,20 @@ function place(e: HTMLElement, x: number, y: number, w?: number, h?: number): vo
 }
 
 // The page canvas.html has this attribute on <html>. A test that imports the class does not.
+// With ?print=1 the page shows the print view instead of the canvas.
 if (typeof document !== "undefined" && document.documentElement.hasAttribute("data-trebi-canvas")) {
 	const root = document.getElementById("canvas");
 	if (root) {
-		const viewer = new CanvasViewer(root, { host: window.trebi ?? null });
-		window.trebi?.on("files.changed", (d) => void viewer.apply(d.paths));
-		void viewer.load().then(async () => {
-			if (viewer.title) document.title = viewer.title;
-			await viewer.framesLoaded();
-			window.trebi?.ready();
-		});
+		if (new URL(document.baseURI).searchParams.get("print") === "1") {
+			void import("./print").then((m) => m.printCanvas(root, new URL(document.baseURI)));
+		} else {
+			const viewer = new CanvasViewer(root, { host: window.trebi ?? null });
+			window.trebi?.on("files.changed", (d) => void viewer.apply(d.paths));
+			void viewer.load().then(async () => {
+				if (viewer.title) document.title = viewer.title;
+				await viewer.framesLoaded();
+				window.trebi?.ready();
+			});
+		}
 	}
 }

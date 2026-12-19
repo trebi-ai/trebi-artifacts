@@ -27,6 +27,8 @@ type Options struct {
 	Stderr io.Writer
 	// Elements checks the version of the elements that a manifest pins.
 	Elements *elements.Library
+	// Renderer renders a pdf or a png. A nil Renderer uses Chrome or Chromium.
+	Renderer artifacts.Renderer
 }
 
 // Command is the root command with all the subcommands, for the standalone
@@ -58,6 +60,7 @@ type app struct {
 	stdin              io.Reader
 	stdout, stderr     io.Writer
 	elements           *elements.Library
+	renderer           artifacts.Renderer
 }
 
 func newApp(o Options) *app {
@@ -76,7 +79,7 @@ func newApp(o Options) *app {
 	if o.Stderr == nil {
 		o.Stderr = os.Stderr
 	}
-	return &app{name: o.Name, usage: o.Usage, build: o.Build, stdin: o.Stdin, stdout: o.Stdout, stderr: o.Stderr, elements: o.Elements}
+	return &app{name: o.Name, usage: o.Usage, build: o.Build, stdin: o.Stdin, stdout: o.Stdout, stderr: o.Stderr, elements: o.Elements, renderer: o.Renderer}
 }
 
 func (a *app) commands() []*cli.Command {

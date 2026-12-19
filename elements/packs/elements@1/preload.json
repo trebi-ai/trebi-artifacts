@@ -5,7 +5,8 @@
 			"board.js"
 		],
 		"canvas.js": [
-			"canvas.js"
+			"canvas.js",
+			"chunks/canvas-Dgr_KwZH.js"
 		],
 		"doc.js": [
 			"doc.js",

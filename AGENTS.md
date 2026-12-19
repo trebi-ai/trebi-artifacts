@@ -24,6 +24,7 @@ This repository may name Trebi. `trebi` owns the contract. This repository follo
 | Folder | What it is |
 |---|---|
 | `protocol.go` | The wire types of `trebi-artifact/1`: the frames, the capabilities, the events, the error codes, the args and results, the comments, and the anchors. |
+| `chrome/` | Drives a headless Chrome or Chromium of the machine through the DevTools protocol on a pipe. `FindBrowser` gives its path, `New` makes a `Renderer` that prints a PDF and takes a PNG. |
 | `contract/` | The fixtures and `CONTRACT.md` of `trebi-artifact/1`, the dataset fixture in `contract/dataset/` (one `_dataset.json` and two Parquet files), and the fixtures of `Check` in `contract/check/`. This is the source. `trebi-cloud` vendors a byte-identical copy. `contract.go` embeds the tree. |
 | `kind.go` | `Kind`, `DetectKind`, `MIME`, `Ext`, `Validate`, `FieldError`, `InvalidError` (`Invalid` makes one), `Draft`, and `ParseDraft`. |
 | `manifest.go` | `Manifest`, `ReportSpec`, `DatasetSpec`, `Param`, `OpRef`, `Theme`, `ColumnType`, `ParseManifest`, `ParseRefresh`, and the readers of a manifest: `DatasetSpecs`, `ParamList`, `Collections`, `ConnectorOps`, `Ops`, `RequiredOps`, `ResolveEntry`, `CheckPaths`, `FileMIME`, and `ParamInputs`. |
@@ -34,7 +35,7 @@ This repository may name Trebi. `trebi` owns the contract. This repository follo
 | `open.go` | `Host.Open` opens one file of a version by id, with no content link. `OpenPage`, `OpenViewer`, and `OpenBoard` are its three steps. `SetElements` gives the library to a host that had none at `NewHost`. |
 | `bridge.go` | `Bridge` routes `POST /bridge` and `POST /bridge/confirm` to the handlers of the capabilities. `ConfirmRequiredError` is the error of a call that needs a confirm. |
 | `doc.go`, `canvas.go`, `jsx.go` | The doc viewer, the canvas board page, and the React build of a JSX entry (`Build`). |
-| `report.go`, `reportlib.md.tmpl`, `export.go`, `docx.go`, `sanitize.go` | `ReportTemplate` loads, checks, fills, and renders a report. `Export` gives HTML, Markdown, or DOCX. `sanitize.go` holds the HTML policy of a doc. |
+| `report.go`, `reportlib.md.tmpl`, `export.go`, `docx.go`, `sanitize.go` | `ReportTemplate` loads, checks, fills, and renders a report. `Export` gives HTML, Markdown, or DOCX. `FormatsOf` gives the formats of a kind: pdf, docx, md and html for a doc; pdf, png and html for a page or a canvas. `ExportBundle` makes one file of each format; pdf and png need a `Renderer` and a URL of the served version. `sanitize.go` holds the HTML policy of a doc. |
 | `dirstore/` | A `Store` of a folder. `New(root)` reads and writes `<root>/<id>/<n>/`. `NewBundle(dir, id)` is a read-only store of one folder. |
 | `portable.go` | `BuildPortable` makes a copy of a bundle that opens from a folder with no host: a plain page copies its files, a doc and a report become one `index.html`, a React page and a canvas get the runtime under `t/` with the `/_t/` paths rewritten, and a bundle that needs a host gives an error. |
 | `live/` | `Watcher` scans a folder and sends the paths that changed; `Hub` is the SSE stream of a host (`event: files`). `cli/serve.go` uses both. |
@@ -152,7 +153,7 @@ pnpm check:packs      # the committed packs equal a fresh build
 go test ./...        # the Go module at the root; run it from the repo root
 go run ./cmd/trebi-artifacts check <dir> [--json]
 go run ./cmd/trebi-artifacts build <dir> --portable -o <out> [--data f.json] [--assets] [--json]
-go run ./cmd/trebi-artifacts export <dir> --format html|docx|md|pdf -o <file>
+go run ./cmd/trebi-artifacts export <dir> --format pdf|png|html|md|docx [--board PATH] [--paper letter|a4] -o <file>
 go run ./cmd/trebi-artifacts render <dir> [--data f.json] [-o <file>]
 go run ./cmd/trebi-artifacts serve <dir> [--addr 127.0.0.1:0] [--open]
 ```

@@ -1,7 +1,7 @@
 {
 	"lib": "elements",
 	"major": "1",
-	"version": "1.13.0",
+	"version": "1.14.0",
 	"files": {
 		"assets/duckdb-browser-eh.worker-CwdVMcbT.js": {
 			"sha256": "c2f68af84d26d679498af89dcac74efa482053f1e5d087bd0bf94a3cee5faa60",
@@ -35,8 +35,8 @@
 			"immutable": false
 		},
 		"canvas.js": {
-			"sha256": "54a0b449265eb154d1ecc24d633ab01b2b666e6888fd597bc85e53a07ae2682f",
-			"size": 31692,
+			"sha256": "b0170f2ad5a0561a9a1cc9f32e355cb4e45f515409035d6bc075ed260672bcfb",
+			"size": 86,
 			"immutable": false
 		},
 		"chunks/CoordinateSystem-DPDKRjj9.js": {
@@ -72,6 +72,11 @@
 			"immutable": true,
 			"raw_sha256": "13983755cdf38f4d767658f9a4071adcc812f024cca5bc96ea0654004922df45",
 			"encoding": "gzip"
+		},
+		"chunks/canvas-Dgr_KwZH.js": {
+			"sha256": "ecb7716bf2c0bfb7e74d515aa2a565f0b8c27f4a4b963a42d809e83cca71fbbb",
+			"size": 31877,
+			"immutable": true
 		},
 		"chunks/core-COOhmPC5.js": {
 			"sha256": "f8e341bbd64a4e4d6a0a305bfc0600ebf6778261956414daab6ddae8b4c78dff",
@@ -175,6 +180,11 @@
 			"size": 10957,
 			"immutable": true
 		},
+		"chunks/print-kAV4FDha.js": {
+			"sha256": "4d2def2b1d619bb29e54288798fb1ce59a82422461dc39304dda4b673e9200ca",
+			"size": 2030,
+			"immutable": true
+		},
 		"chunks/protocol-Beqd64te.js": {
 			"sha256": "c98c66864bb07285d322574fcf6983c2330d8e082373f6f1edab766f6853e271",
 			"size": 1057,
@@ -198,13 +208,13 @@
 			"immutable": true
 		},
 		"doc.html": {
-			"sha256": "da54bcc02efd83c835b77e8537471f53485b1ed271cba1325e258acd04648a98",
-			"size": 3472,
+			"sha256": "580ec1fff156f1fba171b03b16abf2cdcf0595cdf674c6add155aa54dd53d54a",
+			"size": 3571,
 			"immutable": false
 		},
 		"doc.js": {
-			"sha256": "99eb81a0f9a84a3839c1387f74903e2dd539a852237c3ba1ad05f08f6005cc58",
-			"size": 688,
+			"sha256": "af00a4b01f4799f9ccdbf1b666356eb2045e3f5d12c54e6f3df2016715e9ed95",
+			"size": 1093,
 			"immutable": false
 		},
 		"host.html": {
@@ -230,8 +240,8 @@
 			"immutable": false
 		},
 		"preload.json": {
-			"sha256": "d01835115bc0c96bf38ff4329e3f1fadc49483fc9f15498d6c03dc101f45c1fe",
-			"size": 5131,
+			"sha256": "35aa6bb25c1dfd2ec2bddbdc3740ade0695dda84cff0550f97b362a3901aba74",
+			"size": 5163,
 			"immutable": false
 		},
 		"t-bars.schema.json": {
