@@ -141,10 +141,11 @@ A doc is a bundle with `trebi.json` `{"type":"doc"}`. The entry is `doc.md` unle
 
 ## Canvases
 
-A canvas is a bundle with `trebi.json` `{"type":"canvas"}`. The entry is `canvas.json` unless the manifest names another `.json` file. `canvas.json` has the shape of the Claude canvas file: `{v, title, boards: {<path>: {x, y, w, h, title, is_interactive}}, order: [<path>], notes: {<id>: {x, y, text, kind, maxW}}}`. A reader ignores the other keys.
+A canvas is a bundle with `trebi.json` `{"type":"canvas"}`. The entry is `canvas.json` unless the manifest names another `.json` file. `canvas.json` has the shape of the Claude canvas file: `{v, title, boards: {<path>: {x, y, w, h, title, is_interactive}}, order: [<path>], notes: {<id>: {x, y, text, kind, maxW, size}}}`. A reader ignores the other keys.
 
 - Each board is an HTML file of the bundle. `w` and `h` are more than 0 and at most 20,000. Each number is finite. A canvas has at most 200 boards and 500 notes. Each entry of `order` is a board. A board that `order` does not list goes at the end, in path order. A save that breaks one of these rules gets 422 `invalid`.
 - `kind` of a note is `title1` (the title of a row of boards) or `note`.
+- `size` of a note is its font size in px of the canvas. The text zooms with the boards. A note with no `size` gets 120 px for `title1` and 40 px for `note`.
 - `is_interactive` of a board is optional and is `true` or `false`. `true` says that the board has working controls. A board with no `is_interactive` is static. A save with another type gets 422 `invalid`.
 - The check gives a warning for a board that runs a script and has no `is_interactive`. A Design board (`.dc.html`) gets none. The warning does not refuse the save.
 - The content link of a canvas opens the viewer page of `trebi-artifacts` (`canvas.html`, from the `/_t/elements@<major>/` build that the manifest names, else 1) at the root of the link. The viewer reads `canvas.json` from the link. When the entry has another name, `canvas.json` still returns it. The CSP of the viewer page adds `frame-src <base>`, so the viewer shows each board in a sandboxed frame at `<base><board path>`.

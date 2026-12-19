@@ -595,6 +595,26 @@ describe("canvas viewer", () => {
 		expect(main.hidden).toBe(true);
 	});
 
+	it("a note with size gets that font size", async () => {
+		const c = await open({
+			boards: { "a.html": { x: 0, y: 0, w: 390, h: 844, title: "A" } },
+			notes: {
+				t: { x: 0, y: -56, text: "Row", kind: "title1", size: 28 },
+				n: { x: 0, y: 864, text: "Why", size: 14 },
+				d: { x: 0, y: 960, text: "Default" },
+			},
+		});
+		const fonts = [...c.root.querySelectorAll<HTMLElement>(".nt")].map((n) => [
+			n.textContent,
+			getComputedStyle(n).fontSize,
+		]);
+		expect(fonts).toEqual([
+			["Row", "28px"],
+			["Why", "14px"],
+			["Default", "40px"],
+		]);
+	});
+
 	it("empty canvas text", async () => {
 		const c = await open({ boards: {}, notes: { n: { x: 0, y: 0, text: "Later" } } });
 		expect(c.viewer.state).toBe("empty");

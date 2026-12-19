@@ -431,6 +431,7 @@ export class CanvasViewer {
 			place(note, n.x, n.y);
 			if (n.maxW && n.maxW > 0) note.style.maxWidth = `${n.maxW}px`;
 			if (n.maxH && n.maxH > 0) note.style.maxHeight = `${n.maxH}px`;
+			if (n.size && n.size > 0) note.style.fontSize = `${n.size}px`;
 			if (n.bold) note.style.fontWeight = "600";
 			if (n.italic) note.style.fontStyle = "italic";
 			if (n.color) note.style.color = n.color;
