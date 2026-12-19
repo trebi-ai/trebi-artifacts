@@ -1,7 +1,7 @@
 import { userEvent } from "@vitest/browser/context";
 import { afterEach, beforeEach, describe, expect, inject, it } from "vitest";
 import plan from "../../examples/canvas/plan.json";
-import type { CanvasDoc } from "../../src/canvas/camera";
+import type { BoardSpec, CanvasDoc } from "../../src/canvas/camera";
 import { CanvasViewer } from "../../src/canvas/canvas";
 import { forwardKeys, forwardLinks } from "../../src/canvas/escape";
 import { PROTOCOL } from "../../src/runtime/protocol";
@@ -200,7 +200,18 @@ describe("canvas viewer", () => {
 	});
 
 	it("Enter, the toolbar Play and the label Play start Play", async () => {
-		const c = await open(sample);
+		// Charts is interactive, so its Play button needs no hover.
+		const doc: CanvasDoc = {
+			...sample,
+			boards: {
+				...sample.boards,
+				"Charts.dc.html": {
+					...(sample.boards["Charts.dc.html"] as BoardSpec),
+					is_interactive: true,
+				},
+			},
+		};
+		const c = await open(doc);
 		c.board("Bridge.dc.html").focus();
 		await userEvent.keyboard("{Enter}");
 		expect(c.viewer.playing).toBe("Bridge.dc.html");
@@ -213,6 +224,67 @@ describe("canvas viewer", () => {
 		expect(label.tabIndex).toBe(-1);
 		label.click();
 		expect(c.viewer.playing).toBe("Charts.dc.html");
+	});
+
+	/** Two boards side by side: A is interactive and B is static. */
+	const two: CanvasDoc = {
+		boards: {
+			"a.html": { x: 0, y: 0, w: 400, h: 300, title: "A", is_interactive: true },
+			"b.html": { x: 500, y: 0, w: 400, h: 300, title: "B" },
+		},
+	};
+
+	it("an interactive board shows the Interactive tag and a Play button with no hover; a static board shows neither", async () => {
+		const c = await open(two);
+		const tag = (p: string) => c.board(p).querySelector(".lb .it") as HTMLElement;
+		expect(tag("a.html").hidden).toBe(false);
+		expect(tag("a.html").textContent).toBe("Interactive");
+		expect(getComputedStyle(c.btn("Play from A")).display).not.toBe("none");
+		expect(c.board("a.html").getAttribute("aria-label")).toBe("A, interactive");
+		expect(tag("b.html").hidden).toBe(true);
+		expect(getComputedStyle(c.btn("Play from B")).display).toBe("none");
+		expect(c.board("b.html").getAttribute("aria-label")).toBe("B");
+	});
+
+	it("Enter and a double-click open a static board in Play", async () => {
+		const c = await open(two);
+		c.board("b.html").focus();
+		await userEvent.keyboard("{Enter}");
+		expect(c.viewer.playing).toBe("b.html");
+		c.viewer.stop();
+		const shield = c.board("b.html").querySelector(".sh") as HTMLElement;
+		shield.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, composed: true }));
+		expect(c.viewer.playing).toBe("b.html");
+	});
+
+	it("the Play bar shows the Interactive tag for an interactive board only", async () => {
+		const c = await open(two);
+		const tag = c.bar.querySelector(".it") as HTMLElement;
+		expect(tag.hidden).toBe(true);
+		c.viewer.play("a.html");
+		expect(tag.hidden).toBe(false);
+		c.viewer.step(1);
+		expect(c.viewer.playing).toBe("b.html");
+		expect(tag.hidden).toBe(true);
+	});
+
+	it("a board edge is 1 screen px with a shadow at each zoom; a frameless board has none", async () => {
+		const c = await open({
+			boards: {
+				"a.html": { x: 0, y: 0, w: 400, h: 300, title: "A" },
+				"b.html": { x: 500, y: 0, w: 400, h: 300, title: "B", frameless: true },
+			},
+		});
+		for (const zoom of [0.25, 2]) {
+			c.viewer.zoomBy(zoom / c.viewer.camera.zoom);
+			const edge = getComputedStyle(c.board("a.html"));
+			const px = parseFloat(edge.borderTopWidth) * zoom;
+			// A browser makes a border at least 1 px, so the edge is 2 px at zoom 2 on a 1x screen.
+			expect(px).toBeGreaterThanOrEqual(0.9);
+			expect(px).toBeLessThanOrEqual(Math.max(1, zoom) + 0.1);
+			expect(edge.boxShadow).not.toBe("none");
+			expect(getComputedStyle(c.board("b.html")).boxShadow).toBe("none");
+		}
 	});
 
 	it("arrows and Prev/Next move Play, with no wrap at the ends", async () => {

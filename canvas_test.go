@@ -78,6 +78,7 @@ func TestParseCanvas(t *testing.T) {
 		{"NaN", `{"boards":{` + board("a.html", "NaN") + `}}`, "canvas"},
 		{"infinite", `{"boards":{` + board("a.html", "1e999") + `}}`, "canvas.boards.a.html.w"},
 		{"text number", `{"boards":{"a.html":{"x":"1","w":10,"h":10}}}`, "canvas.boards.a.html.x"},
+		{"text interactive", `{"boards":{"a.html":{"x":0,"y":0,"w":10,"h":10,"is_interactive":"yes"}}}`, "canvas.boards.a.html.is_interactive"},
 		{"201 boards", `{"boards":{` + strings.Join(many, ",") + `}}`, "canvas.boards"},
 		{"unknown order", `{"boards":{` + board("a.html", "100") + `},"order":["a.html","x.html"]}`, "canvas.order[1]"},
 		{"bad note kind", `{"notes":{"n":{"x":0,"y":0,"text":"Hi","kind":"title9"}}}`, "canvas.notes.n.kind"},

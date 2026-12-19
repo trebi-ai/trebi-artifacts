@@ -43,8 +43,12 @@ export interface BoardSpec {
 	print?: string;
 	/** The paper of the print view. */
 	paper?: string;
+	/** True when the board has working controls. The viewer marks it and shows its Play button. */
 	is_interactive?: boolean;
 }
+
+/** True when the board has working controls. A missing key or another value gives false. */
+export const isInteractive = (b: BoardSpec): boolean => b.is_interactive === true;
 
 /** The kinds of a note. The viewer draws the first eight; the others are a drawing. */
 export type NoteKind =

@@ -9,6 +9,7 @@ import {
 	firstPage,
 	fitCamera,
 	hiddenLabels,
+	isInteractive,
 	labelRect,
 	MAX_ZOOM,
 	MIN_ZOOM,
@@ -128,6 +129,17 @@ describe("canvas camera", () => {
 		const wide = noteRect(plan.notes?.row1 as NonNullable<CanvasDoc["notes"]>[string]);
 		expect(wide.w).toBe(3120);
 		expect(hiddenLabels(plan, 0.09, [wide])).toContain("Architecture.dc.html");
+	});
+});
+
+describe("isInteractive", () => {
+	it("is true only for is_interactive true", () => {
+		expect(isInteractive({ x: 0, y: 0, w: 10, h: 10, is_interactive: true })).toBe(true);
+		expect(isInteractive({ x: 0, y: 0, w: 10, h: 10 })).toBe(false);
+		expect(isInteractive({ x: 0, y: 0, w: 10, h: 10, is_interactive: false })).toBe(false);
+		expect(
+			isInteractive({ x: 0, y: 0, w: 10, h: 10, is_interactive: "true" as unknown as boolean }),
+		).toBe(false);
 	});
 });
 

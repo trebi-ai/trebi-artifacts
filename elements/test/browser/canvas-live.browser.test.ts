@@ -181,6 +181,10 @@ async function open(files: Record<string, string>, host: CanvasHost | null = nul
 	};
 }
 
+/** The Interactive tag of the label of a board. */
+const tag = (c: { root: ShadowRoot }, path: string) =>
+	c.root.querySelector(`[data-board="${path}"] .lb .it`) as HTMLElement | null;
+
 describe("canvas live changes", () => {
 	it("a new board shows and the camera stays", async () => {
 		const c = await open({
@@ -455,7 +459,9 @@ describe("canvas live changes", () => {
 		const a = await c.waitFrame("a.html");
 		await c.isLive(a);
 		const label = c.board("a.html")?.querySelector(".lb") as HTMLElement;
-		expect(label.textContent).toBe("CartUpdated");
+		// The Interactive tag is in the label. The board is static, so the tag is hidden.
+		expect(label.textContent).toBe("CartInteractiveUpdated");
+		expect(tag(c, "a.html")?.hidden).toBe(true);
 		expect(c.mark("a.html")?.hidden).toBe(true);
 		await setFiles(c.id, {
 			"canvas.json": JSON.stringify(
@@ -510,5 +516,32 @@ describe("canvas live changes", () => {
 		await c.viewer.apply(["canvas.json"]);
 		expect(c.board("a.html")).toBe(a);
 		expect(c.board("b.html")).not.toBeNull();
+	});
+
+	it("a change of is_interactive marks the board in place and the camera stays", async () => {
+		const spec = { x: 0, y: 0, w: 400, h: 300, title: "Cart" };
+		const files = (on: boolean) => ({
+			"canvas.json": JSON.stringify(
+				doc({ "a.html": on ? { ...spec, is_interactive: true } : spec }),
+			),
+			"a.html": page("A"),
+		});
+		const c = await open(files(false));
+		const camera = { ...c.viewer.camera };
+		const board = c.board("a.html");
+		expect(tag(c, "a.html")?.hidden).toBe(true);
+		expect(board?.classList.contains("ix")).toBe(false);
+		await setFiles(c.id, files(true));
+		await c.viewer.apply(["canvas.json"]);
+		expect(tag(c, "a.html")?.hidden).toBe(false);
+		expect(board?.classList.contains("ix")).toBe(true);
+		expect(board?.getAttribute("aria-label")).toBe("Cart, interactive");
+		expect(c.viewer.camera).toEqual(camera);
+		await setFiles(c.id, files(false));
+		await c.viewer.apply(["canvas.json"]);
+		expect(tag(c, "a.html")?.hidden).toBe(true);
+		expect(board?.classList.contains("ix")).toBe(false);
+		expect(board?.getAttribute("aria-label")).toBe("Cart");
+		expect(c.viewer.camera).toEqual(camera);
 	});
 });

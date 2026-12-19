@@ -11,6 +11,7 @@ import {
 	firstPage,
 	fitCamera,
 	hiddenLabels,
+	isInteractive,
 	LABEL_GAP,
 	LABEL_LINE,
 	LABEL_PX,
@@ -67,6 +68,8 @@ const RING_MS = 1200;
 const PROTOCOL = "trebi-artifact/1";
 const ARROW =
 	'<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const PLAY =
+	'<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>';
 
 /** The gesture events of WebKit: a trackpad pinch in Safari and in Trebi.app. */
 interface WebKitGestureEvent extends UIEvent {
@@ -81,14 +84,19 @@ const STYLE = `
 	background-color: var(--t-background); background-image: radial-gradient(var(--t-border-strong) 1px, transparent 1px); background-size: 16px 16px; }
 .vp.drag { cursor: grabbing; }
 .sf { position: absolute; left: 0; top: 0; transform-origin: 0 0; --inv: 1; }
-.bd { position: absolute; box-sizing: border-box; background: var(--t-panel); border: calc(1px * var(--inv)) solid var(--t-border); border-radius: calc(4px * var(--inv)); outline: none; }
-.bd:focus-visible, .bd:focus { box-shadow: 0 0 0 calc(2px * var(--inv)) var(--t-primary); }
-.lb { position: absolute; left: 0; bottom: 100%; max-width: 100%; margin-bottom: calc(${LABEL_GAP}px * var(--inv)); display: flex; align-items: center; gap: calc(6px * var(--inv)); font-size: calc(${LABEL_PX}px * var(--inv)); line-height: ${LABEL_LINE}; color: var(--t-muted-foreground); white-space: nowrap; pointer-events: none; }
+.bd { position: absolute; box-sizing: border-box; background: var(--t-panel); border: calc(1px * var(--inv)) solid color-mix(in oklch, var(--t-foreground) 32%, transparent); box-shadow: 0 calc(2px * var(--inv)) calc(10px * var(--inv)) rgb(0 0 0 / 0.22); border-radius: calc(4px * var(--inv)); outline: none; }
+.bd:focus-visible, .bd:focus { box-shadow: 0 0 0 calc(2px * var(--inv)) var(--t-primary), 0 calc(2px * var(--inv)) calc(10px * var(--inv)) rgb(0 0 0 / 0.22); }
+.lb { position: absolute; left: 0; bottom: 100%; max-width: 100%; margin-bottom: calc(${LABEL_GAP}px * var(--inv)); display: flex; align-items: center; gap: calc(6px * var(--inv)); overflow: hidden; font-size: calc(${LABEL_PX}px * var(--inv)); line-height: ${LABEL_LINE}; color: var(--t-muted-foreground); white-space: nowrap; pointer-events: none; }
 .lt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tg { flex: none; padding: calc(1px * var(--inv)) calc(8px * var(--inv)); font-size: calc(11px * var(--inv)); font-weight: 600; line-height: 1.3; color: var(--t-primary-foreground); background: var(--t-primary); border-radius: 999px; }
+.it { flex: none; display: inline-flex; align-items: center; gap: calc(4px * var(--inv, 1)); padding: calc(1px * var(--inv, 1)) calc(6px * var(--inv, 1)); font-size: calc(11px * var(--inv, 1)); font-weight: 600; line-height: 1.3; color: var(--t-foreground); border: calc(1px * var(--inv, 1)) solid var(--t-border-strong); border-radius: 999px; }
+.it[hidden] { display: none; }
+.it svg, .pp svg { width: calc(10px * var(--inv, 1)); height: calc(10px * var(--inv, 1)); }
+.bd.ix .lb { max-width: calc(100% - 64px * var(--inv)); }
 .cd { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 8%; box-sizing: border-box; text-align: center; color: var(--t-muted-foreground); font-size: calc(14px * var(--inv)); overflow: hidden; }
 .bd iframe { position: absolute; left: 0; top: 0; border: 0; background: #fff; pointer-events: none; border-radius: inherit; }
 .bd.fl { border-color: transparent; }
+.bd.fl:not(:focus) { box-shadow: none; }
 .bd.pd { border-style: dashed; }
 .bd.pd .cd { color: var(--t-muted-foreground); }
 iframe.ld { opacity: 0; }
@@ -97,9 +105,8 @@ iframe.ld { opacity: 0; }
 .ps.ld::after { position: absolute; left: 50%; top: 50%; margin: -10px 0 0 -10px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .st::before, .cd::after, .ps::after { animation-duration: 3s !important; } }
-.pp { position: absolute; display: none; z-index: 1; transform: translate(-100%, -100%); font: inherit; font-size: calc(11px * var(--inv)); line-height: 1.3; padding: calc(1px * var(--inv)) calc(6px * var(--inv)); color: var(--t-foreground); background: var(--t-panel); border: calc(1px * var(--inv)) solid var(--t-border); border-radius: calc(4px * var(--inv)); cursor: pointer; }
-.bd:hover + .pp, .bd:focus + .pp, .pp:hover, .pp:focus-visible { display: block; }
-@media (hover: none) { .pp { display: block; } }
+.pp { position: absolute; display: none; align-items: center; gap: calc(4px * var(--inv)); z-index: 1; transform: translate(-100%, -100%); font: inherit; font-size: calc(11px * var(--inv)); line-height: 1.3; padding: calc(1px * var(--inv)) calc(6px * var(--inv)); color: var(--t-foreground); background: var(--t-panel); border: calc(1px * var(--inv)) solid var(--t-border); border-radius: calc(4px * var(--inv)); cursor: pointer; }
+.bd.ix + .pp { display: inline-flex; }
 .pp.hd { display: none !important; }
 .sh { position: absolute; inset: 0; z-index: 1; }
 .nt { position: absolute; width: max-content; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: none; color: var(--t-muted-foreground); font-size: ${NOTE_PX}px; line-height: 1.3; }
@@ -133,9 +140,11 @@ interface BoardView {
 	path: string;
 	spec: BoardSpec;
 	el: HTMLElement;
-	/** The Play button over the label. */
+	/** The Play button over the label. It shows only when the board is interactive. */
 	play: HTMLElement;
 	label: HTMLElement;
+	/** The Interactive tag of the label. It shows only when the board is interactive. */
+	tag: HTMLElement;
 	/** The Updated mark at the end of the label. A patch shows it; it goes away with the pill of the host. */
 	mark: HTMLElement;
 	markTimer: ReturnType<typeof setTimeout> | null;
@@ -180,6 +189,8 @@ export class CanvasViewer {
 	readonly #layer: HTMLElement;
 	readonly #stage: HTMLElement;
 	readonly #playTitle: HTMLElement;
+	/** The Interactive tag of the Play bar. */
+	readonly #playTag: HTMLElement;
 	readonly #playCount: HTMLOutputElement;
 	readonly #prev: HTMLButtonElement;
 	readonly #next: HTMLButtonElement;
@@ -255,12 +266,15 @@ export class CanvasViewer {
 		back.title = "Back to the canvas (Esc)";
 		back.insertAdjacentHTML("afterbegin", ARROW);
 		this.#playTitle = el(doc, "span", "pt");
+		this.#playTag = interactiveTag(doc);
+		this.#playTag.hidden = true;
 		this.#playCount = doc.createElement("output");
 		this.#prev = button(doc, "‹", "Previous board", () => this.step(-1));
 		this.#next = button(doc, "›", "Next board", () => this.step(1));
 		bar.append(
 			back,
 			this.#playTitle,
+			this.#playTag,
 			el(doc, "span", "sp"),
 			this.#playCount,
 			this.#prev,
@@ -478,28 +492,30 @@ export class CanvasViewer {
 		board.dataset.board = path;
 		board.tabIndex = 0;
 		board.setAttribute("role", "button");
-		board.setAttribute("aria-label", title);
 		place(board, spec.x, spec.y, spec.w, spec.h);
 		const label = el(doc, "span", "lb");
 		const name = el(doc, "span", "lt");
 		name.textContent = title;
+		const tag = interactiveTag(doc);
 		const mark = el(doc, "span", "tg");
 		mark.textContent = "Updated";
 		mark.hidden = true;
-		label.append(name, mark);
+		label.append(name, tag, mark);
 		const card = el(doc, "div", "cd");
 		card.textContent = title;
 		board.append(label, card, el(doc, "div", "sh"));
 		// A sibling, not a child: no button inside role=button. Tab keeps one stop for each board.
-		const play = button(doc, "▶ Play", `Play from ${title}`, () => this.play(path), "pp");
+		const play = button(doc, "Play", `Play from ${title}`, () => this.play(path), "pp");
 		play.tabIndex = -1;
+		play.insertAdjacentHTML("afterbegin", PLAY);
 		place(play, spec.x + spec.w, spec.y);
-		return {
+		const b: BoardView = {
 			path,
 			spec,
 			el: board,
 			play,
 			label,
+			tag,
 			mark,
 			markTimer: null,
 			changes: [],
@@ -509,6 +525,21 @@ export class CanvasViewer {
 			stale: false,
 			placeholder: false,
 		};
+		this.#markInteractive(b);
+		return b;
+	}
+
+	/**
+	 * Marks an interactive board: the class ix, the tag of its label and "interactive" in its
+	 * aria-label. The tag of the Play bar shows only when the board is in Play.
+	 */
+	#markInteractive(b: BoardView): void {
+		const on = isInteractive(b.spec);
+		const title = b.spec.title || b.path;
+		b.el.classList.toggle("ix", on);
+		b.tag.hidden = !on;
+		b.el.setAttribute("aria-label", on ? `${title}, interactive` : title);
+		if (this.#play?.path === b.path) this.#playTag.hidden = !on;
 	}
 
 	/**
@@ -611,7 +642,7 @@ export class CanvasViewer {
 			const title = spec.title || path;
 			place(b.el, spec.x, spec.y, spec.w, spec.h);
 			place(b.play, spec.x + spec.w, spec.y);
-			b.el.setAttribute("aria-label", title);
+			this.#markInteractive(b);
 			b.play.setAttribute("aria-label", `Play from ${title}`);
 			(b.label.firstElementChild as HTMLElement).textContent = title;
 			if (!b.placeholder) b.card.textContent = title;
@@ -820,6 +851,7 @@ export class CanvasViewer {
 		const title = b.spec.title || b.path;
 		this.#playTitle.textContent = title;
 		this.#playTitle.title = title;
+		this.#markInteractive(b);
 		this.#playCount.value = `${i + 1} of ${order.length}`;
 		this.#prev.disabled = i <= 0;
 		this.#next.disabled = i >= order.length - 1;
@@ -1291,6 +1323,14 @@ function el(doc: Document, tag: string, cls: string): HTMLElement {
 	const e = doc.createElement(tag);
 	e.className = cls;
 	return e;
+}
+
+/** The Interactive tag: the play icon and its text. */
+function interactiveTag(doc: Document): HTMLElement {
+	const t = el(doc, "span", "it");
+	t.insertAdjacentHTML("afterbegin", PLAY);
+	t.append("Interactive");
+	return t;
 }
 
 function button(

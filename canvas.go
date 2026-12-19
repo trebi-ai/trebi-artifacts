@@ -80,7 +80,8 @@ type Launch struct {
 // Board is one artboard: an HTML file of the bundle at X, Y with size W, H.
 // Page names a page of the canvas. Expand is "fill" when the board fills the
 // stage of Play. Frameless and Radius change the frame of the board. Print
-// and Paper go to the print view.
+// and Paper go to the print view. Interactive is true when the board has
+// working controls: the viewer marks it.
 type Board struct {
 	X           float64 `json:"x"`
 	Y           float64 `json:"y"`
