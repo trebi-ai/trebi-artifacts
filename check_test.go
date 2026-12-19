@@ -308,8 +308,11 @@ func TestCheckContract(t *testing.T) {
 			}
 			want.Uses = sortedStrings(want.Uses)
 			got.Uses = sortedStrings(got.Uses)
+			want.Warnings = sortedStrings(want.Warnings)
+			got.Warnings = sortedStrings(got.Warnings)
 			if got.Kind != want.Kind || got.Entry != want.Entry || got.Tier != want.Tier || got.Files != want.Files ||
-				got.Bytes != want.Bytes || strings.Join(got.Uses, ",") != strings.Join(want.Uses, ",") {
+				got.Bytes != want.Bytes || got.Design != want.Design || strings.Join(got.Uses, ",") != strings.Join(want.Uses, ",") ||
+				strings.Join(got.Warnings, "\n") != strings.Join(want.Warnings, "\n") {
 				t.Fatalf("got %+v, want %+v", got, want)
 			}
 		})

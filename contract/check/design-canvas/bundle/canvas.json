@@ -1,0 +1,70 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-05T12:00:00Z"
+  },
+  "designSystems": [],
+  "title": "Spring menu",
+  "pages": [
+    {
+      "id": "menu",
+      "name": "Menu"
+    },
+    {
+      "id": "orders",
+      "name": "Orders"
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  },
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 800,
+      "h": 600,
+      "title": "Menu",
+      "page": "menu"
+    },
+    "Orders.dc.html": {
+      "x": 900,
+      "y": 0,
+      "w": 800,
+      "h": 600,
+      "title": "Orders",
+      "page": "orders",
+      "expand": "fill",
+      "radius": 12
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Orders.dc.html"
+  ],
+  "notes": {
+    "row": {
+      "x": 0,
+      "y": -120,
+      "text": "Menu",
+      "kind": "title1",
+      "maxW": 1600
+    },
+    "pen1": {
+      "x": 0,
+      "y": 700,
+      "kind": "pen",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          40,
+          40
+        ]
+      ]
+    }
+  }
+}

@@ -560,6 +560,13 @@ function onPageEvent(f: EventFrame): void {
 			openBoard = undefined;
 			if (canvas && boardOfAddress() !== null) address(null, false);
 			return;
+		case "canvas.link": {
+			// A board frame has no right to open a tab: the host page opens the link.
+			const d = isRecord(f.data) ? f.data : {};
+			if (typeof d.href === "string" && /^https?:/i.test(d.href))
+				window.open(d.href, "_blank", "noopener");
+			return;
+		}
 		case "page.scroll": {
 			const d = isRecord(f.data) ? f.data : {};
 			if (typeof d.x === "number" && typeof d.y === "number") {

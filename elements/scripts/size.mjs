@@ -13,8 +13,9 @@ const budgets = {
 	"index.js": 60 * 1024,
 	// The doc viewer imports the elements, so its figure holds them too.
 	"doc.js": 60 * 1024,
-	// The canvas viewer imports no elements. It holds Play and the live patch of the boards.
-	"canvas.js": 12 * 1024,
+	// The canvas viewer imports no elements. It holds Play, the live patch of the boards and the
+	// pages of a Design canvas. The Design notes and the page switcher are a lazy chunk.
+	"canvas.js": 13 * 1024,
 	// The public host page. It imports the protocol and speaks to the frame.
 	"host.js": 12 * 1024,
 	// Each board page of a canvas loads it: the keys and links, and the sync of the live patch
@@ -135,6 +136,8 @@ report(
 const reactDist = path.join(root, "dist-react");
 const reactBudgets = {
 	"boot.js": 60,
+	// The reader of a Design board (.dc.html): React and about 10 KiB of reader.
+	"dc.js": 70,
 	"lucide-react.js": 260,
 	"recharts.js": 195,
 	"lodash.js": 40,

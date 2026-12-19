@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orders</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet><style>body{margin:0;padding:24px;font-family:system-ui,sans-serif}</style></helmet>
+<h1>{{title}}</h1>
+<sc-for list="{{orders}}" as="o">
+<p>{{o.table}}: {{o.dish}}</p>
+</sc-for>
+<p><a href="Main.dc.html">Back to the menu</a></p>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":800,"height":600}}'>
+class Component extends DCLogic {
+  renderVals() { return { title: 'Orders', orders: [{ table: 4, dish: 'Risotto' }, { table: 2, dish: 'Steak' }] }; }
+}
+</script>
+</body>
+</html>

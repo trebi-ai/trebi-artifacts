@@ -1,7 +1,7 @@
 {
 	"lib": "react",
 	"major": "1",
-	"version": "1.18.2",
+	"version": "1.19.0",
 	"files": {
 		"boot.js": {
 			"sha256": "e56b309d8bc9fb82f10d01eab08642e2ba3f1c6999d25c5bf2a1fba394c01179",
@@ -232,6 +232,11 @@
 			"immutable": false,
 			"raw_sha256": "d3915fb8eb4f1d65208e0fb35a522269b4e067c1e0a594ab6b319af23dd764a8",
 			"encoding": "gzip"
+		},
+		"dc.js": {
+			"sha256": "906ccd3a21698501b154dd86dd2e06b572e65e06fc99beeb1506b4a45978e85b",
+			"size": 17697,
+			"immutable": false
 		},
 		"importmap.json": {
 			"sha256": "9db352f1cc8412a83ed7ff15f6003ac8e1a6966d6713dbf151097ee3ec65193e",

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Card</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+.card{padding:14px;border-radius:10px;background:#fff;border:1px solid #E6DED4}
+.card.on{outline:2px solid #2B2622}
+.price{float:right;color:#8A7F74}
+.btn{font:inherit;margin-top:10px}
+</style>
+</helmet>
+<div class="card {{cls}}" style="cursor: pointer">
+<span class="price">{{price}}</span>
+<h3 style="margin:0;font-size:16px">{{title}}</h3>
+<button type="button" class="btn" onClick="{{onPick}}">{{word}}</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dishTitle":{"editor":"text"},"price":{"editor":"text"}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const on = !!this.props.picked;
+    return { title: this.props.dishTitle ?? '', price: this.props.price ?? '', cls: on ? 'on' : '', word: on ? 'Picked' : 'Pick', onPick: this.props.onPick };
+  }
+}
+</script>
+</body>
+</html>

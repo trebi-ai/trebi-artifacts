@@ -83,14 +83,14 @@ function Ue(e, t) {
       return t;
   }
 }
-function Me(e, t, n) {
+function _e(e, t, n) {
   return e !== "saved" ? "Live draft" : t <= 0 ? "" : n <= 0 ? `v${t}` : t >= n ? `v${t} · latest` : `v${t} of ${n}`;
 }
 function ce(e, t) {
   e.title = Ue(t.state, t.title);
   const n = e.getElementById("chip");
   if (n) {
-    const a = Me(t.state, t.n, t.of);
+    const a = _e(t.state, t.n, t.of);
     n.textContent = a, n.hidden = a === "", n.classList.toggle("live", t.state !== "saved");
   }
   const r = e.getElementById("icon");
@@ -105,7 +105,7 @@ function s(e) {
 }
 const le = document.getElementById("trebi-host");
 if (!le) throw new Error("host.html has no #trebi-host config");
-const o = JSON.parse(le.textContent ?? "{}"), de = document.getElementById("shell"), ue = document.getElementById("progress"), K = document.getElementById("banner"), C = document.getElementById("confirm"), _e = document.getElementById("confirm-text"), qe = document.getElementById("confirm-once"), D = document.getElementById("play"), x = document.getElementById("updated"), Fe = document.getElementById("updated-text"), We = document.getElementById("updated-show"), He = document.getElementById("updated-close");
+const o = JSON.parse(le.textContent ?? "{}"), de = document.getElementById("shell"), ue = document.getElementById("progress"), K = document.getElementById("banner"), C = document.getElementById("confirm"), Me = document.getElementById("confirm-text"), qe = document.getElementById("confirm-once"), D = document.getElementById("play"), x = document.getElementById("updated"), Fe = document.getElementById("updated-text"), We = document.getElementById("updated-show"), He = document.getElementById("updated-close");
 let p = document.getElementById("page");
 const R = o.type === "canvas";
 R && (D.hidden = !1);
@@ -136,10 +136,10 @@ function f(e, t, n, r) {
     error: r ? { code: t, message: n, details: r } : { code: t, message: n }
   };
 }
-let M = null;
+let _ = null;
 function N(e) {
-  K.textContent = e, K.hidden = !1, M !== null && clearTimeout(M), M = setTimeout(() => {
-    K.hidden = !0, M = null;
+  K.textContent = e, K.hidden = !1, _ !== null && clearTimeout(_), _ = setTimeout(() => {
+    K.hidden = !0, _ = null;
   }, G);
 }
 function ze(e) {
@@ -189,7 +189,7 @@ function ge(e) {
   return e ? g("scroll.restore", { x: t.x, y: t.y, anchor: e }) : g("scroll.restore", { x: t.x, y: t.y });
 }
 function ye() {
-  _ = null, J = !1, D.disabled = !0, z = !1, T = !1, E = "wait", v !== null && clearTimeout(v), v = null, de.setAttribute("aria-busy", "true");
+  M = null, J = !1, D.disabled = !0, z = !1, T = !1, E = "wait", v !== null && clearTimeout(v), v = null, de.setAttribute("aria-busy", "true");
 }
 let L = null;
 function I(e) {
@@ -208,9 +208,9 @@ function Ge(e) {
   const n = p;
   n.removeAttribute("id"), n.className = "stale", L = n, t.src = me(), n.after(t), p = t, ye();
 }
-let _ = null, J = !1;
+let M = null, J = !1;
 function Ve(e) {
-  return o.bridge ? (_ ??= fetch(o.bridge, {
+  return o.bridge ? (M ??= fetch(o.bridge, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ cap: o.cap, hello: e })
@@ -220,8 +220,8 @@ function Ve(e) {
       throw new Error(ve(t.status, n));
     return n;
   }).catch((t) => {
-    throw _ = null, t;
-  }), _) : Promise.reject(new Error("the page has no bridge"));
+    throw M = null, t;
+  }), M) : Promise.reject(new Error("the page has no bridge"));
 }
 async function Xe(e) {
   U("hello");
@@ -245,7 +245,7 @@ function we(e, t, n) {
   return f(e, a, ve(t, n), i);
 }
 async function be(e, t) {
-  return _e.textContent = e, qe.textContent = t, C.returnValue = "", C.showModal(), new Promise((n) => {
+  return Me.textContent = e, qe.textContent = t, C.returnValue = "", C.showModal(), new Promise((n) => {
     C.addEventListener(
       "close",
       () => {
@@ -404,6 +404,11 @@ function at(e) {
     case "canvas.close":
       w = void 0, R && F() !== null && ae(null, !1);
       return;
+    case "canvas.link": {
+      const t = s(e.data) ? e.data : {};
+      typeof t.href == "string" && /^https?:/i.test(t.href) && window.open(t.href, "_blank", "noopener");
+      return;
+    }
     case "page.scroll": {
       const t = s(e.data) ? e.data : {};
       typeof t.x == "number" && typeof t.y == "number" && (H = {

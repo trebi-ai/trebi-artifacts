@@ -1,10 +1,25 @@
 // The camera of the canvas viewer. It has no DOM, so the unit tests run it in node.
 // A world point p is at the screen point p * zoom + (x, y).
 
+/** One page of a Design canvas. */
+export interface CanvasPage {
+	id: string;
+	name?: string;
+}
+
+/** What a Design canvas shows first: the canvas, or one board in focus, on a page. */
+export interface CanvasLaunch {
+	view?: string;
+	file?: string;
+	page?: string;
+}
+
 /** The shape of canvas.json. Trebi checks it on save. Other keys stay unused. */
 export interface CanvasDoc {
 	v?: number;
 	title?: string;
+	pages?: CanvasPage[];
+	launch?: CanvasLaunch;
 	boards: Record<string, BoardSpec>;
 	order?: string[];
 	notes?: Record<string, NoteSpec>;
@@ -16,15 +31,94 @@ export interface BoardSpec {
 	w: number;
 	h: number;
 	title?: string;
+	/** The page of a Design canvas. A board with no page shows on the first page. */
+	page?: string;
+	/** "fill": the board fills the stage of Play. */
+	expand?: string;
+	/** No frame edge around the board. */
+	frameless?: boolean;
+	/** The radius of the frame of the board, in world pixels. */
+	radius?: number;
+	/** "flow": the print view flows the board. */
+	print?: string;
+	/** The paper of the print view. */
+	paper?: string;
+	is_interactive?: boolean;
 }
+
+/** The kinds of a note. The viewer draws the first eight; the others are a drawing. */
+export type NoteKind =
+	| "title1"
+	| "note"
+	| "none"
+	| "section"
+	| "rect"
+	| "oval"
+	| "image"
+	| "link"
+	| "pen"
+	| "line"
+	| "arrow";
 
 /** A note of kind title1 is the title of a row of boards. */
 export interface NoteSpec {
 	x: number;
 	y: number;
-	text: string;
-	kind?: "title1" | "note";
+	text?: string;
+	kind?: NoteKind;
 	maxW?: number;
+	w?: number;
+	h?: number;
+	page?: string;
+	size?: number;
+	bold?: boolean;
+	italic?: boolean;
+	color?: string;
+	fill?: string;
+	maxH?: number;
+	/** The file of an image note. */
+	src?: string;
+	/** The link of a link card. */
+	href?: string;
+}
+
+/** True when the viewer draws a note. */
+export const drawn = (n: NoteSpec): boolean =>
+	n.kind === undefined ||
+	n.kind === "title1" ||
+	n.kind === "note" ||
+	n.kind === "none" ||
+	n.kind === "section" ||
+	n.kind === "rect" ||
+	n.kind === "oval" ||
+	n.kind === "image" ||
+	n.kind === "link";
+
+/** The page that shows first: the page of launch, else the first page. "" with no pages. */
+export function firstPage(doc: CanvasDoc): string {
+	const pages = doc.pages ?? [];
+	if (pages.length === 0) return "";
+	const launch = pages.find((p) => p.id === doc.launch?.page);
+	return (launch ?? pages[0])?.id ?? "";
+}
+
+/** True when a board or a note is on a page. An item with no page is on the first page. */
+export const onPage = (item: { page?: string }, page: string, doc: CanvasDoc): boolean =>
+	item.page === page || (item.page === undefined && page === firstPage(doc));
+
+/** The doc of one page: its boards, its order and its notes. */
+export function pageDoc(doc: CanvasDoc, page: string): CanvasDoc {
+	if ((doc.pages ?? []).length === 0) return doc;
+	return {
+		...doc,
+		boards: Object.fromEntries(Object.entries(doc.boards).filter(([, b]) => onPage(b, page, doc))),
+		order: (doc.order ?? []).filter(
+			(p) => doc.boards[p] && onPage(doc.boards[p] as BoardSpec, page, doc),
+		),
+		notes: Object.fromEntries(
+			Object.entries(doc.notes ?? {}).filter(([, n]) => onPage(n, page, doc)),
+		),
+	};
 }
 
 export interface Point {
@@ -77,11 +171,36 @@ export function boardOrder(doc: CanvasDoc): string[] {
 	return out.concat([...paths].sort());
 }
 
-/** The area of a note. A note with no maxW gets a width for about 20 letters. */
+/** The font size of a note, in world pixels. */
+export const noteFont = (n: NoteSpec): number =>
+	n.size && n.size > 0 ? n.size : n.kind === "title1" ? TITLE_PX : NOTE_PX;
+
+/** The area of a note. A text with no maxW gets a width for about 20 letters. */
 export function noteRect(n: NoteSpec): Rect {
-	const px = n.kind === "title1" ? TITLE_PX : NOTE_PX;
-	const w = n.maxW && n.maxW > 0 ? n.maxW : px * 12;
-	return { x: n.x, y: n.y, w, h: px * 1.4 };
+	const px = noteFont(n);
+	const shape =
+		n.kind === "section" || n.kind === "rect" || n.kind === "oval" || n.kind === "image";
+	const w =
+		n.w && n.w > 0
+			? n.w
+			: n.maxW && n.maxW > 0
+				? n.maxW
+				: shape
+					? 200
+					: n.kind === "link"
+						? 360
+						: px * 12;
+	const h =
+		n.h && n.h > 0
+			? n.h
+			: shape
+				? n.kind === "image" && n.w
+					? n.w * 0.6
+					: 100
+				: n.kind === "link"
+					? 120
+					: px * 1.4;
+	return { x: n.x, y: n.y, w, h };
 }
 
 /** The world area of the label above board b. It grows as the zoom drops. */
@@ -102,7 +221,7 @@ export function hiddenLabels(doc: CanvasDoc, zoom: number, notes?: Rect[]): Set<
 	const areas =
 		notes ??
 		Object.values(doc.notes ?? {})
-			.filter((n) => finite(n.x, n.y))
+			.filter((n) => drawn(n) && finite(n.x, n.y))
 			.map(noteRect);
 	const paths = boardPaths(doc);
 	const hidden = new Set<string>();
@@ -120,7 +239,7 @@ export function hiddenLabels(doc: CanvasDoc, zoom: number, notes?: Rect[]): Set<
 export function boundsOf(doc: CanvasDoc): Rect {
 	const rects: Rect[] = boardPaths(doc).map((p) => doc.boards[p] as BoardSpec);
 	for (const n of Object.values(doc.notes ?? {})) {
-		if (finite(n.x, n.y)) rects.push(noteRect(n));
+		if (drawn(n) && finite(n.x, n.y)) rects.push(noteRect(n));
 	}
 	if (rects.length === 0) return { x: 0, y: 0, w: 0, h: 0 };
 	const x = Math.min(...rects.map((r) => r.x));

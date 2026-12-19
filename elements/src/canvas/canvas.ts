@@ -7,6 +7,8 @@ import {
 	type Camera,
 	type CanvasDoc,
 	centerOn,
+	drawn,
+	firstPage,
 	fitCamera,
 	hiddenLabels,
 	LABEL_GAP,
@@ -15,6 +17,7 @@ import {
 	NOTE_PX,
 	type NoteSpec,
 	noteRect,
+	pageDoc,
 	pan,
 	playScale,
 	type Rect,
@@ -26,10 +29,11 @@ import {
 	zoomAt,
 } from "./camera";
 import { diffBoards } from "./diff";
+import { place } from "./place";
 
 /** The part of the runtime that the viewer uses. The host steers Play and shows a change. */
 export interface CanvasHost {
-	emit<N extends "canvas.open" | "canvas.close" | "page.patched">(
+	emit<N extends "canvas.open" | "canvas.close" | "canvas.link" | "page.patched">(
 		name: N,
 		data: PageEventData[N],
 	): void;
@@ -84,6 +88,7 @@ const STYLE = `
 .tg { flex: none; padding: calc(1px * var(--inv)) calc(8px * var(--inv)); font-size: calc(11px * var(--inv)); font-weight: 600; line-height: 1.3; color: var(--t-primary-foreground); background: var(--t-primary); border-radius: 999px; }
 .cd { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 8%; box-sizing: border-box; text-align: center; color: var(--t-muted-foreground); font-size: calc(14px * var(--inv)); overflow: hidden; }
 .bd iframe { position: absolute; left: 0; top: 0; border: 0; background: #fff; pointer-events: none; border-radius: inherit; }
+.bd.fl { border-color: transparent; }
 .bd.pd { border-style: dashed; }
 .bd.pd .cd { color: var(--t-muted-foreground); }
 iframe.ld { opacity: 0; }
@@ -188,11 +193,19 @@ export class CanvasViewer {
 	#framesWaiters: (() => void)[] = [];
 	#gesture: { scale: number; at: { x: number; y: number } } | null = null;
 	#doc: CanvasDoc = { boards: {} };
+	/** The page that shows. "" when the canvas has no pages. */
+	#page = "";
 	#boards = new Map<string, BoardView>();
 	/** The frames that said page.live: a change goes to them, and they patch themselves. */
 	readonly #live = new WeakSet<HTMLIFrameElement>();
 	#labels = new Map<string, HTMLElement>();
 	#noteViews: { el: HTMLElement; spec: NoteSpec }[] = [];
+	/** The notes of a Design canvas, for the chunk that draws them. */
+	#designNotes: NoteSpec[] = [];
+	/** The chunk of the Design notes and of the page switcher, once the viewer needs it. */
+	#design: Promise<typeof import("./design")> | null = null;
+	#noteGen = 0;
+	#noteStyle: HTMLStyleElement | null = null;
 	/** The note areas in world pixels, read from the layout. */
 	#notes: Rect[] = [];
 	/** True until the notes are read while the viewer has a size. A hidden host has no layout. */
@@ -291,6 +304,11 @@ export class CanvasViewer {
 		return this.#doc.title ?? "";
 	}
 
+	/** The page that shows. "" when the canvas has no pages. */
+	get page(): string {
+		return this.#page;
+	}
+
 	get state(): CanvasState {
 		return this.#host.getAttribute("data-state") as CanvasState;
 	}
@@ -331,9 +349,17 @@ export class CanvasViewer {
 		this.show(body as CanvasDoc);
 	}
 
-	/** Shows a canvas. The camera fits all boards. */
+	/** Shows a canvas. The first page shows, then the launch view. */
 	show(canvas: CanvasDoc): void {
 		this.#doc = { ...canvas, boards: canvas.boards ?? {} };
+		this.#page = firstPage(this.#doc);
+		this.#render();
+		const launch = this.#doc.launch;
+		if (launch?.view === "focused" && launch.file) this.play(launch.file);
+	}
+
+	/** Draws the current page: its notes and boards, then the state and the camera. */
+	#render(): void {
 		this.#clearFrameTimer();
 		this.#boards.clear();
 		this.#labels.clear();
@@ -343,14 +369,16 @@ export class CanvasViewer {
 		this.#firstFrames = null;
 		this.#framesDone = false;
 		this.#endPlay();
-		const nodes = this.#noteNodes(this.#doc);
-		for (const path of boardOrder(this.#doc)) {
+		const doc = this.#docOf();
+		const nodes = this.#noteNodes(doc);
+		for (const path of boardOrder(doc)) {
 			const made = this.#makeBoard(path);
 			nodes.push(made.el, made.play);
 			this.#labels.set(path, made.label);
 			this.#boards.set(path, made);
 		}
 		this.#surface.replaceChildren(...nodes);
+		this.#drawDesign();
 		if (this.#boards.size === 0) {
 			this.#setState("empty", "This canvas has no artboards. Ask the owner to add one.");
 			return;
@@ -361,21 +389,83 @@ export class CanvasViewer {
 		for (const path of this.#boards.keys()) void this.#probe(path);
 	}
 
-	/** Makes the note nodes of a doc. */
+	/** The boards and notes of the current page. */
+	#docOf(): CanvasDoc {
+		return pageDoc(this.#doc, this.#page);
+	}
+
+	/** Shows one page of the canvas. The camera fits its boards. */
+	#setPage(id: string): void {
+		if (id === this.#page || !(this.#doc.pages ?? []).some((p) => p.id === id)) return;
+		this.#page = id;
+		this.#render();
+	}
+
+	/** Makes the note nodes of a doc: the texts. A Design note goes to the chunk that draws it. */
 	#noteNodes(doc: CanvasDoc): HTMLElement[] {
 		const host = this.#host.ownerDocument;
 		const nodes: HTMLElement[] = [];
+		this.#designNotes = [];
 		for (const n of Object.values(doc.notes ?? {})) {
-			if (!Number.isFinite(n.x) || !Number.isFinite(n.y) || typeof n.text !== "string") continue;
-			const note = el(host, "div", n.kind === "title1" ? "nt t1" : "nt");
-			note.textContent = n.text;
+			if (!drawn(n) || !Number.isFinite(n.x) || !Number.isFinite(n.y)) continue;
+			const kind = n.kind ?? "note";
+			if (kind !== "title1" && kind !== "note") {
+				this.#designNotes.push(n);
+				continue;
+			}
+			const note = el(host, "div", kind === "title1" ? "nt t1" : "nt");
 			place(note, n.x, n.y);
 			if (n.maxW && n.maxW > 0) note.style.maxWidth = `${n.maxW}px`;
-			if (n.kind === "title1") note.setAttribute("role", "heading");
+			if (n.maxH && n.maxH > 0) note.style.maxHeight = `${n.maxH}px`;
+			if (n.bold) note.style.fontWeight = "600";
+			if (n.italic) note.style.fontStyle = "italic";
+			if (n.color) note.style.color = n.color;
+			if (n.fill) note.style.background = n.fill;
+			note.textContent = n.text ?? "";
+			if (kind === "title1") note.setAttribute("role", "heading");
 			nodes.push(note);
 			this.#noteViews.push({ el: note, spec: n });
 		}
 		return nodes;
+	}
+
+	/**
+	 * Draws the Design notes and the page switcher when their chunk loads. A render or a merge
+	 * of another page invalidates a chunk that is still on its way.
+	 */
+	#drawDesign(): void {
+		const notes = this.#designNotes;
+		this.#designNotes = [];
+		const pages = (this.#doc.pages ?? []).length > 1;
+		const gen = ++this.#noteGen;
+		if (!this.#design && notes.length === 0 && !pages) return;
+		if (!this.#design) this.#design = import("./design");
+		const loaded = this.#design;
+		void loaded.then((m) => {
+			if (gen !== this.#noteGen) return;
+			const doc = this.#host.ownerDocument;
+			if (!this.#noteStyle) {
+				this.#noteStyle = doc.createElement("style");
+				this.#noteStyle.textContent = m.DESIGN_STYLE;
+				this.#root.append(this.#noteStyle);
+			}
+			m.renderPages(this.#root, doc, this.#doc, this.#page, (id) => this.#setPage(id));
+			if (notes.length === 0) return;
+			const made: HTMLElement[] = [];
+			for (const n of notes) {
+				const note = m.designNote(doc, n, {
+					file: (p) => this.boardURL(p),
+					open: (h) => this.#openLink(h),
+				});
+				if (!note) continue;
+				made.push(note);
+				this.#noteViews.push({ el: note, spec: n });
+			}
+			// The notes of a Design canvas paint above the boards, as sticky notes do.
+			this.#surface.append(...made);
+			this.#notesStale = true;
+			if (this.#view.w > 0 && this.#boards.size > 0) this.#readNotes();
+		});
 	}
 
 	/** Makes the nodes of one board of the current doc. */
@@ -383,7 +473,8 @@ export class CanvasViewer {
 		const doc = this.#host.ownerDocument;
 		const spec = this.#doc.boards[path] as BoardSpec;
 		const title = spec.title || path;
-		const board = el(doc, "div", "bd");
+		const board = el(doc, "div", spec.frameless ? "bd fl" : "bd");
+		if (spec.radius && spec.radius > 0) board.style.borderRadius = `${spec.radius}px`;
 		board.dataset.board = path;
 		board.tabIndex = 0;
 		board.setAttribute("role", "button");
@@ -479,7 +570,15 @@ export class CanvasViewer {
 	/** Merges a new doc into the view: the notes and the boards change in place, the camera stays. */
 	#merge(next: CanvasDoc): void {
 		const hadBoards = this.#boards.size > 0;
-		const diff = diffBoards(this.#doc, next);
+		const old = this.#doc;
+		this.#doc = { ...next, boards: next.boards ?? {} };
+		const pages = this.#doc.pages ?? [];
+		if (pages.length > 0 && !pages.some((p) => p.id === this.#page)) {
+			this.#page = firstPage(this.#doc);
+			this.#render();
+			return;
+		}
+		const diff = diffBoards(pageDoc(old, this.#page), this.#docOf());
 		for (const path of diff.removed) {
 			const b = this.#boards.get(path);
 			if (!b) continue;
@@ -493,9 +592,9 @@ export class CanvasViewer {
 		}
 		for (const n of this.#noteViews) n.el.remove();
 		this.#noteViews = [];
-		this.#doc = { ...next, boards: next.boards ?? {} };
-		this.#surface.prepend(...this.#noteNodes(this.#doc));
-		for (const path of boardOrder(this.#doc)) {
+		this.#surface.prepend(...this.#noteNodes(this.#docOf()));
+		this.#drawDesign();
+		for (const path of boardOrder(this.#docOf())) {
 			const spec = this.#doc.boards[path] as BoardSpec;
 			let b = this.#boards.get(path);
 			if (!b) {
@@ -507,6 +606,8 @@ export class CanvasViewer {
 				continue;
 			}
 			b.spec = spec;
+			b.el.classList.toggle("fl", !!spec.frameless);
+			b.el.style.borderRadius = spec.radius && spec.radius > 0 ? `${spec.radius}px` : "";
 			const title = spec.title || path;
 			place(b.el, spec.x, spec.y, spec.w, spec.h);
 			place(b.play, spec.x + spec.w, spec.y);
@@ -593,7 +694,7 @@ export class CanvasViewer {
 		this.#fitted = true;
 		// With no size, the next measure with a size fits.
 		if (this.#view.w === 0 || this.#view.h === 0) return;
-		this.#setCamera(fitCamera(boundsOf(this.#doc), this.#view, FIT_PAD), true);
+		this.#setCamera(fitCamera(boundsOf(this.#docOf()), this.#view, FIT_PAD), true);
 	}
 
 	/** Zooms by factor around a point of the view. The default point is the middle. */
@@ -625,14 +726,14 @@ export class CanvasViewer {
 	/** Moves Play to the next or the previous board. It does nothing at the ends. */
 	step(by: 1 | -1): void {
 		if (!this.#play) return;
-		const order = boardOrder(this.#doc);
+		const order = boardOrder(this.#docOf());
 		const next = order[order.indexOf(this.#play.path) + by];
 		if (next !== undefined) this.play(next);
 	}
 
 	/** Shows the first board in a new frame, also when Play is on it. */
 	restart(): void {
-		this.#playAt(boardOrder(this.#doc)[0], false, true);
+		this.#playAt(boardOrder(this.#docOf())[0], false, true);
 	}
 
 	/** Resolves when each frame of the first sync after show() loaded, or at the timeout. */
@@ -694,7 +795,17 @@ export class CanvasViewer {
 	 * canvas.close, so that the host clears its address.
 	 */
 	#playAt(path: string | undefined, fromHost: boolean, fresh: boolean): void {
-		const p = path ?? boardOrder(this.#doc)[0];
+		let doc = this.#docOf();
+		const p = path ?? boardOrder(doc)[0];
+		// A board of another page shows that page first.
+		if (p !== undefined && !doc.boards[p]) {
+			const page = (this.#doc.boards[p] as BoardSpec | undefined)?.page ?? firstPage(this.#doc);
+			if (page !== this.#page) {
+				this.#page = page;
+				this.#render();
+				doc = this.#docOf();
+			}
+		}
 		const b = p === undefined ? undefined : this.#boards.get(p);
 		if (!b || this.state !== "ready") {
 			if (!fromHost) return;
@@ -704,7 +815,7 @@ export class CanvasViewer {
 		}
 		const starting = !this.#play;
 		if (this.#play?.path !== b.path || fresh) this.#showInStage(b, this.boardURL(b.path).href);
-		const order = boardOrder(this.#doc);
+		const order = boardOrder(doc);
 		const i = order.indexOf(b.path);
 		const title = b.spec.title || b.path;
 		this.#playTitle.textContent = title;
@@ -758,6 +869,15 @@ export class CanvasViewer {
 		if (!p || !spec) return;
 		const r = this.#stage.getBoundingClientRect();
 		if (r.width === 0 || r.height === 0) return;
+		if (spec.expand === "fill") {
+			// A board that fills the stage has no scale and no margin.
+			p.frame.style.left = "0";
+			p.frame.style.top = "0";
+			p.frame.style.transform = "";
+			p.frame.style.width = `${r.width}px`;
+			p.frame.style.height = `${r.height}px`;
+			return;
+		}
 		const s = playScale(spec, { w: r.width, h: r.height }, PLAY_PAD);
 		p.frame.style.left = `${(r.width - spec.w * s) / 2}px`;
 		p.frame.style.top = `${(r.height - spec.h * s) / 2}px`;
@@ -769,8 +889,13 @@ export class CanvasViewer {
 		f.setAttribute("sandbox", "allow-scripts");
 		f.setAttribute("referrerpolicy", "no-referrer");
 		f.title = spec.title || "Board";
-		f.width = String(spec.w);
-		f.height = String(spec.h);
+		if (spec.expand === "fill") {
+			f.width = "100%";
+			f.height = "100%";
+		} else {
+			f.width = String(spec.w);
+			f.height = String(spec.h);
+		}
 		// The src goes before the frame is in the document, so the load adds no history entry.
 		f.src = src;
 		return f;
@@ -799,12 +924,16 @@ export class CanvasViewer {
 		if (m?.v !== PROTOCOL || m.type !== "event") return;
 		const data = m.data as { by?: unknown; href?: unknown; changes?: unknown } | undefined;
 		const p = this.#play;
-		if (p && e.source === p.frame.contentWindow) {
+		const inPlay = !!p && e.source === p.frame.contentWindow;
+		if (inPlay) {
 			if (m.name === "canvas.close") this.stop();
 			else if (m.name === "canvas.step" && (data?.by === 1 || data?.by === -1)) this.step(data.by);
-			else if (m.name === "canvas.link" && typeof data?.href === "string") this.#link(data.href);
 		}
 		const at = this.#frameAt(e.source);
+		if (m.name === "canvas.link" && typeof data?.href === "string") {
+			if (at || inPlay) this.#link(data.href);
+			return;
+		}
 		if (!at) return;
 		const { b, frame } = at;
 		if (m.name === "page.live") {
@@ -876,11 +1005,23 @@ export class CanvasViewer {
 			);
 	}
 
-	/** A link in a board: a board moves Play, and another file of the bundle shows in the stage. */
+	/**
+	 * A link in a board: `/` ends Play and fits the canvas, a board moves Play to it, another
+	 * file of the bundle shows in the stage, and a link to another site goes to the host.
+	 */
 	#link(href: string): void {
+		if (href === "/") {
+			this.stop();
+			this.fit();
+			return;
+		}
 		const board = boardOfUrl(this.#doc, href, this.#base);
 		if (board) {
 			this.play(board);
+			return;
+		}
+		if (isWebLink(href)) {
+			this.#bridge?.emit("canvas.link", { href });
 			return;
 		}
 		const b = this.#play && this.#boards.get(this.#play.path);
@@ -891,6 +1032,12 @@ export class CanvasViewer {
 			return;
 		}
 		if (b && url.href.startsWith(new URL("./", this.#base).href)) this.#showInStage(b, url.href);
+	}
+
+	/** Opens a link card in a new tab, or asks the host when the popup is refused. */
+	#openLink(href: string): void {
+		if (!isWebLink(href)) return;
+		if (!window.open(href, "_blank", "noopener")) this.#bridge?.emit("canvas.link", { href });
 	}
 
 	#checkFrames(): void {
@@ -943,7 +1090,7 @@ export class CanvasViewer {
 	#placeLabels(zoom: number): void {
 		if (zoom === this.#labelZoom) return;
 		this.#labelZoom = zoom;
-		const hide = hiddenLabels(this.#doc, zoom, this.#notesStale ? undefined : this.#notes);
+		const hide = hiddenLabels(this.#docOf(), zoom, this.#notesStale ? undefined : this.#notes);
 		for (const [path, label] of this.#labels) {
 			label.hidden = hide.has(path);
 			this.#boards.get(path)?.play.classList.toggle("hd", label.hidden);
@@ -975,7 +1122,7 @@ export class CanvasViewer {
 		const live = new Set(
 			this.#play
 				? []
-				: visibleBoards(this.#doc, c, this.#view)
+				: visibleBoards(this.#docOf(), c, this.#view)
 						.filter((p) => (this.#doc.boards[p] as BoardSpec).w * c.zoom >= this.#minFrameWidth)
 						.sort((a, b) => dist(a) - dist(b))
 						.slice(0, this.#maxFrames),
@@ -1163,12 +1310,8 @@ function button(
 	return b;
 }
 
-function place(e: HTMLElement, x: number, y: number, w?: number, h?: number): void {
-	e.style.left = `${x}px`;
-	e.style.top = `${y}px`;
-	if (w !== undefined) e.style.width = `${w}px`;
-	if (h !== undefined) e.style.height = `${h}px`;
-}
+/** True for a link to another site: the host page opens it in a new tab. */
+const isWebLink = (href: string): boolean => /^https?:/i.test(href);
 
 // The page canvas.html has this attribute on <html>. A test that imports the class does not.
 // With ?print=1 the page shows the print view instead of the canvas.

@@ -1,0 +1,11 @@
+{
+  "kind": "canvas",
+  "entry": "canvas.json",
+  "tier": "B",
+  "design": true,
+  "files": 5,
+  "bytes": 4805,
+  "warnings": [
+    "canvas.notes.pen1: a pen note is not drawn"
+  ]
+}

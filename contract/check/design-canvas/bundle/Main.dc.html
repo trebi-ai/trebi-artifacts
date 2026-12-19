@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spring menu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:#FAF7F2;color:#2B2622}
+.wrap{padding:32px}
+h1{margin:0 0 4px;font-size:28px}
+.sub{color:#8A7F74;margin:0 0 20px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.btn{font:inherit;border:0;border-radius:8px;padding:8px 14px;background:#2B2622;color:#fff;cursor:pointer}
+.count{display:inline-block;margin-left:12px;padding:2px 10px;border-radius:999px;background:#EEE6DA}
+</style>
+</helmet>
+<div class="wrap">
+<h1>{{title}}</h1>
+<p class="sub">Pick a dish. <span class="count">{{count}} chosen</span> <button class="btn" onClick="{{reset}}">Reset</button></p>
+<div class="grid">
+<sc-for list="{{dishes}}" as="d" hint-placeholder-count="3">
+<dc-import name="Card" dish-title="{{d.name}}" price="{{d.price}}" picked="{{d.picked}}" on-pick="{{d.pick}}"></dc-import>
+</sc-for>
+</div>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}"><p>No dishes today.</p></sc-if>
+<p><a href="Orders.dc.html">See the orders</a> · <a href="/">Canvas</a> · <a href="https://example.com/menu">Website</a></p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":800,"height":600}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { picked: {} }; }
+  reset() { this.setState({ picked: {} }); }
+  renderVals() {
+    const dishes = [['Risotto', '18'], ['Steak', '32'], ['Salad', '14']].map(([name, price]) => ({
+      name, price, picked: !!this.state.picked[name],
+      pick: () => { const picked = Object.assign({}, this.state.picked); picked[name] = !picked[name]; this.setState({ picked }); },
+    }));
+    const count = Object.values(this.state.picked).filter(Boolean).length;
+    return { title: 'Spring menu', count, dishes, empty: false, reset: () => this.reset() };
+  }
+}
+</script>
+</body>
+</html>

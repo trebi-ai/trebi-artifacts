@@ -37,5 +37,7 @@ export function entries(): Record<string, string> {
 	for (const name of libs) out[name] = path.join(src, `${name}.ts`);
 	out["lib/utils"] = path.join(src, "lib/utils.ts");
 	for (const name of uiNames()) out[`ui/${name}`] = path.join(src, "ui", `${name}.tsx`);
+	// The reader of Claude Design boards (.dc.html) lives in its own folder.
+	out.dc = path.join(src, "dc", "dc.ts");
 	return out;
 }

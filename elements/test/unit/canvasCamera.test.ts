@@ -5,14 +5,21 @@ import {
 	boardOrder,
 	boundsOf,
 	type CanvasDoc,
+	drawn,
+	firstPage,
 	fitCamera,
 	hiddenLabels,
 	labelRect,
 	MAX_ZOOM,
 	MIN_ZOOM,
+	NOTE_PX,
+	noteFont,
 	noteRect,
+	onPage,
+	pageDoc,
 	pan,
 	playScale,
+	TITLE_PX,
 	toScreen,
 	visibleBoards,
 	WHEEL_ZOOM_MAX,
@@ -207,5 +214,96 @@ describe("boardOfUrl", () => {
 		expect(boardOfUrl(doc, "https://content.example/a/k3/notes.html", base)).toBeNull();
 		expect(boardOfUrl(doc, "https://content.example/a/k3/%E0%A4%A.html", base)).toBeNull();
 		expect(boardOfUrl(doc, "http://[bad", base)).toBeNull();
+	});
+});
+
+describe("pages of a Design canvas", () => {
+	const doc: CanvasDoc = {
+		v: 3,
+		pages: [
+			{ id: "menu", name: "Menu" },
+			{ id: "orders", name: "Orders" },
+		],
+		boards: {
+			"Main.dc.html": { x: 0, y: 0, w: 400, h: 300, page: "menu" },
+			"Orders.dc.html": { x: 500, y: 0, w: 400, h: 300, page: "orders" },
+			"Shared.html": { x: 0, y: 400, w: 200, h: 200 },
+		},
+		order: ["Orders.dc.html", "Main.dc.html", "Shared.html"],
+		notes: {
+			a: { x: 0, y: 0, text: "On menu", page: "menu" },
+			b: { x: 0, y: 0, text: "On orders", page: "orders" },
+		},
+	};
+
+	it("firstPage is the page of launch, else the first page, else empty", () => {
+		expect(firstPage(doc)).toBe("menu");
+		expect(firstPage({ ...doc, launch: { view: "canvas", page: "orders" } })).toBe("orders");
+		expect(firstPage({ ...doc, launch: { view: "canvas", page: "nope" } })).toBe("menu");
+		expect(firstPage({ boards: {} })).toBe("");
+	});
+
+	it("pageDoc keeps the boards and notes of the page; a board with no page is on the first", () => {
+		const menu = pageDoc(doc, "menu");
+		expect(Object.keys(menu.boards)).toEqual(["Main.dc.html", "Shared.html"]);
+		expect(menu.order).toEqual(["Main.dc.html", "Shared.html"]);
+		expect(Object.keys(menu.notes ?? {})).toEqual(["a"]);
+		const orders = pageDoc(doc, "orders");
+		expect(Object.keys(orders.boards)).toEqual(["Orders.dc.html"]);
+		expect(Object.keys(orders.notes ?? {})).toEqual(["b"]);
+		// A canvas with no pages shows all of its boards.
+		expect(pageDoc({ boards: doc.boards as CanvasDoc["boards"] }, "")).toEqual({
+			boards: doc.boards,
+		});
+	});
+
+	it("onPage names the page of a board or a note", () => {
+		expect(onPage({ page: "menu" }, "menu", doc)).toBe(true);
+		expect(onPage({ page: "orders" }, "menu", doc)).toBe(false);
+		expect(onPage({}, "menu", doc)).toBe(true);
+		expect(onPage({}, "orders", doc)).toBe(false);
+	});
+
+	it("noteRect gives a sticky note its box, a shape a default box and an image a ratio", () => {
+		expect(noteRect({ x: 10, y: 20, kind: "none", w: 240, h: 160 })).toEqual({
+			x: 10,
+			y: 20,
+			w: 240,
+			h: 160,
+		});
+		expect(noteRect({ x: 0, y: 0, kind: "rect" })).toEqual({ x: 0, y: 0, w: 200, h: 100 });
+		expect(noteRect({ x: 0, y: 0, kind: "oval", fill: "#fff" })).toEqual({
+			x: 0,
+			y: 0,
+			w: 200,
+			h: 100,
+		});
+		expect(noteRect({ x: 0, y: 0, kind: "image", w: 400 })).toEqual({
+			x: 0,
+			y: 0,
+			w: 400,
+			h: 240,
+		});
+		expect(noteRect({ x: 0, y: 0, kind: "link" })).toEqual({ x: 0, y: 0, w: 360, h: 120 });
+	});
+
+	it("drawn says which notes the viewer draws, and noteFont reads the size", () => {
+		for (const kind of [
+			"title1",
+			"note",
+			"none",
+			"section",
+			"rect",
+			"oval",
+			"image",
+			"link",
+		] as const)
+			expect(drawn({ x: 0, y: 0, kind })).toBe(true);
+		for (const kind of ["pen", "line", "arrow"] as const)
+			expect(drawn({ x: 0, y: 0, kind })).toBe(false);
+		expect(drawn({ x: 0, y: 0 })).toBe(true);
+		expect(noteFont({ x: 0, y: 0, kind: "title1" })).toBe(TITLE_PX);
+		expect(noteFont({ x: 0, y: 0, kind: "note", size: 24 })).toBe(24);
+		expect(noteFont({ x: 0, y: 0, kind: "none" })).toBe(NOTE_PX);
 	});
 });

@@ -49,7 +49,9 @@ type Report struct {
 	Capabilities []Capability `json:"capabilities,omitempty"`
 	Files        int          `json:"files"`
 	Bytes        int64        `json:"bytes"`
-	Warnings     []string     `json:"warnings,omitempty"`
+	// Design is true when a canvas has a board of Claude Design (.dc.html).
+	Design   bool     `json:"design,omitempty"`
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // Skip reports whether a file of a folder save stays out of the bundle.
@@ -166,8 +168,17 @@ func Check(ctx context.Context, fsys fs.FS, o CheckOptions) (Report, error) {
 		for p := range files {
 			mimes[p] = fileMIME(p, files[p])
 		}
-		if _, errs := ParseCanvas(files[entry], mimes); len(errs) > 0 {
+		canvas, errs := ParseCanvas(files[entry], mimes)
+		if len(errs) > 0 {
 			return Report{}, &InvalidError{Fields: errs}
+		}
+		rep.Warnings = append(rep.Warnings, canvas.Warnings...)
+		// A Design canvas has no Use: the host adds its own reader when it serves a board.
+		for p := range canvas.Boards {
+			if isDCBoard(p) {
+				rep.Design = true
+				break
+			}
 		}
 	case KindEmail, KindJSON, KindTable:
 		if errs := kind.Validate(files[entry]); len(errs) > 0 {

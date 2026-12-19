@@ -105,3 +105,157 @@ func TestParseCanvas(t *testing.T) {
 		t.Fatalf("an empty canvas is valid: %v", errs)
 	}
 }
+
+func TestBoardPageDC(t *testing.T) {
+	t.Parallel()
+	const page = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spring menu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc><h1>{{title}}</h1></x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":800,"height":600}}'>
+class Component extends DCLogic { renderVals() { return { title: "Menu" }; } }
+</script>
+</body>
+</html>`
+	got := string(dcBoardPage([]byte(page), "1"))
+	if strings.Contains(got, "support.js") {
+		t.Errorf("the tag of the claude.ai runtime stays: %s", got)
+	}
+	dc := strings.Index(got, `<script type="module" src="/_t/react@1/dc.js"></script>`)
+	board := strings.Index(got, `<script type="module" src="/_t/elements@1/board.js"></script>`)
+	mapping := strings.Index(got, `<script type="importmap">{"imports":{"react":"/_t/react@1/react.js"`)
+	if dc < 0 || board < 0 || mapping < 0 || !(mapping < dc && dc < board) {
+		t.Fatalf("import map %d, dc.js %d, board.js %d: %s", mapping, dc, board, got)
+	}
+	if strings.Count(got, "board.js") != 1 || strings.Count(got, "dc.js") != 1 {
+		t.Errorf("a script is there twice: %s", got)
+	}
+	for _, keep := range []string{`<title>Spring menu</title>`, `<x-dc><h1>{{title}}</h1></x-dc>`, "class Component extends DCLogic"} {
+		if !strings.Contains(got, keep) {
+			t.Errorf("the page lost %q", keep)
+		}
+	}
+	// The tag goes also with other quotes, a path, and attributes in another order.
+	for _, tag := range []string{
+		`<script src="https://claude.ai/support.js"></script>`,
+		`<script defer src='./support.js'></script>`,
+		`<SCRIPT SRC="./support.js"></SCRIPT>`,
+		`<script src="./support.js"/>`,
+	} {
+		if out := string(dcBoardPage([]byte("<html><head>"+tag+"</head></html>"), "1")); strings.Contains(out, "support.js") {
+			t.Errorf("%s stays: %s", tag, out)
+		}
+	}
+	if strings.Contains(string(boardPage([]byte(page), "1")), "react@1") {
+		t.Errorf("a plain board got the reader")
+	}
+}
+
+func TestParseCanvasDesign(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{
+		CanvasEntry:          "application/json",
+		"pages/main.dc.html": htmlMIME,
+		"pages/card.dc.html": htmlMIME,
+		"pages/b.html":       htmlMIME,
+		"pic.png":            "image/png",
+	}
+	src := `{"v":3,"createdOnFiles":{"v":1,"at":"2026-12-05T12:00:00Z"},"designSystems":[],"title":"Design",
+"pages":[{"id":"home","name":"Home"},{"id":"admin","name":"Admin"}],
+"launch":{"view":"focused","file":"pages/main.dc.html","page":"home"},
+"boards":{
+ "pages/main.dc.html":{"x":0,"y":0,"w":1440,"h":1100,"title":"Main","page":"home","expand":"fill","frameless":true,"radius":12.5,"print":"flow","paper":"a4","is_interactive":true,"guides":[],"locked":true},
+ "pages/b.html":{"x":0,"y":0,"w":400,"h":300,"page":"admin","guides":[{"x":1}],"locked":false}
+},
+"order":["pages/main.dc.html","pages/b.html"],
+"notes":{
+ "t":{"x":0,"y":-200,"text":"Row","kind":"title1","maxW":2000},
+ "s":{"x":0,"y":0,"text":"Sticky","kind":"none","fill":"#FEF3A3","w":240,"h":200,"size":28,"bold":true,"italic":true,"color":"red","page":"home"},
+ "sec":{"x":-40,"y":-40,"text":"Area","kind":"section","w":2000,"h":1500},
+ "r":{"x":10,"y":10,"kind":"rect","w":100,"h":50,"fill":"#11223344","color":"navy"},
+ "o":{"x":10,"y":10,"kind":"oval","w":100,"h":50},
+ "i":{"x":10,"y":10,"kind":"image","src":"pic.png","w":100,"maxH":50},
+ "l":{"x":10,"y":10,"kind":"link","text":"Docs","href":"https://example.com/docs","maxW":300},
+ "p":{"x":10,"y":10,"kind":"pen","points":[[0,0],[1,1]]}
+}}`
+	c, errs := ParseCanvas([]byte(src), files)
+	if len(errs) != 0 {
+		t.Fatalf("errors: %v", errs)
+	}
+	if c.V != 3 || len(c.Pages) != 2 || c.Pages[1].ID != "admin" || c.Pages[1].Name != "Admin" {
+		t.Errorf("pages: %+v", c.Pages)
+	}
+	if c.Launch == nil || c.Launch.View != "focused" || c.Launch.File != "pages/main.dc.html" || c.Launch.Page != "home" {
+		t.Errorf("launch: %+v", c.Launch)
+	}
+	b := c.Boards["pages/main.dc.html"]
+	if b.Page != "home" || b.Expand != "fill" || !b.Frameless || b.Radius != 12.5 || b.Print != "flow" || b.Paper != "a4" || !b.Interactive || b.Title != "Main" {
+		t.Errorf("board: %+v", b)
+	}
+	if b2 := c.Boards["pages/b.html"]; b2.Page != "admin" || b2.Frameless || b2.Interactive || b2.Expand != "" || b2.Radius != 0 {
+		t.Errorf("board 2: %+v", b2)
+	}
+	n := c.Notes["s"]
+	if n.Kind != NoteSticky || n.Fill != "#FEF3A3" || n.W != 240 || n.H != 200 || n.Size != 28 || !n.Bold || !n.Italic || n.Color != "red" || n.Page != "home" {
+		t.Errorf("sticky: %+v", n)
+	}
+	if n := c.Notes["sec"]; n.Kind != NoteSection || n.W != 2000 || n.H != 1500 {
+		t.Errorf("section: %+v", n)
+	}
+	if n := c.Notes["i"]; n.Kind != NoteImage || n.Src != "pic.png" || n.MaxH != 50 {
+		t.Errorf("image: %+v", n)
+	}
+	if n := c.Notes["l"]; n.Kind != NoteLink || n.Href != "https://example.com/docs" {
+		t.Errorf("link: %+v", n)
+	}
+	if len(c.Warnings) != 1 || c.Warnings[0] != "canvas.notes.p: a pen note is not drawn" {
+		t.Errorf("warnings: %q", c.Warnings)
+	}
+	if n := c.Notes["p"]; n.Kind != "pen" {
+		t.Errorf("the pen note stays in the doc: %+v", n)
+	}
+
+	board := func(extra string) string {
+		return `{"x":0,"y":0,"w":100,"h":100` + extra + `}`
+	}
+	for _, tc := range []struct{ name, src, field string }{
+		{"board page unknown", `{"boards":{"pages/b.html":` + board(`,"page":"nope"`) + `}}`, "canvas.boards.pages/b.html.page"},
+		{"note page unknown", `{"notes":{"n":{"text":"x","page":"nope"}}}`, "canvas.notes.n.page"},
+		{"launch file", `{"launch":{"view":"focused","file":"gone.html"},"boards":{"pages/b.html":` + board("") + `}}`, "canvas.launch.file"},
+		{"launch page", `{"launch":{"page":"nope"}}`, "canvas.launch.page"},
+		{"launch view", `{"launch":{"view":1}}`, "canvas.launch.view"},
+		{"page id twice", `{"pages":[{"id":"a"},{"id":"a","name":"B"}]}`, "canvas.pages[1].id"},
+		{"page id empty", `{"pages":[{"name":"A"}]}`, "canvas.pages[0].id"},
+		{"page id number", `{"pages":[{"id":3}]}`, "canvas.pages[0].id"},
+		{"expand", `{"boards":{"pages/b.html":` + board(`,"expand":"cover"`) + `}}`, "canvas.boards.pages/b.html.expand"},
+		{"print", `{"boards":{"pages/b.html":` + board(`,"print":"page"`) + `}}`, "canvas.boards.pages/b.html.print"},
+		{"radius negative", `{"boards":{"pages/b.html":` + board(`,"radius":-1`) + `}}`, "canvas.boards.pages/b.html.radius"},
+		{"frameless text", `{"boards":{"pages/b.html":` + board(`,"frameless":"yes"`) + `}}`, "canvas.boards.pages/b.html.frameless"},
+		{"color", `{"notes":{"n":{"text":"x","fill":"rgba(0,0,0,1)"}}}`, "canvas.notes.n.fill"},
+		{"image not in bundle", `{"notes":{"n":{"kind":"image","src":"gone.png"}}}`, "canvas.notes.n.src"},
+		{"note width negative", `{"notes":{"n":{"text":"x","w":-5}}}`, "canvas.notes.n.w"},
+		{"kind still checked", `{"notes":{"n":{"text":"x","kind":"title9"}}}`, "canvas.notes.n.kind"},
+	} {
+		_, errs := ParseCanvas([]byte(tc.src), files)
+		if len(errs) == 0 || errs[0].Field != tc.field {
+			t.Errorf("%s: errors %v, want field %s", tc.name, errs, tc.field)
+		}
+	}
+	many := make([]string, 41)
+	for i := range many {
+		many[i] = fmt.Sprintf(`{"id":"p%d"}`, i)
+	}
+	if _, errs := ParseCanvas([]byte(`{"pages":[`+strings.Join(many, ",")+`]}`), files); len(errs) != 1 || errs[0].Field != "canvas.pages" {
+		t.Errorf("41 pages: %v", errs)
+	}
+	// A board with no page shows on each page, and a line note with no kind is a note.
+	c, errs = ParseCanvas([]byte(`{"pages":[{"id":"a"},{"id":"b"}],"notes":{"n":{"text":"x"}},"boards":{"pages/b.html":`+board("")+`}}`), files)
+	if len(errs) != 0 || c.Notes["n"].Kind != NoteText || c.Boards["pages/b.html"].Page != "" || c.Launch != nil {
+		t.Errorf("no page: %v %+v", errs, c)
+	}
+}

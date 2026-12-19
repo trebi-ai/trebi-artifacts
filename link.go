@@ -498,8 +498,9 @@ func (h *Host) docViewer(ctx context.Context, v Version, page []byte) ([]byte, e
 const maxBoardPage = 4 << 20
 
 // openBoard serves an HTML file of a canvas with the board script of
-// trebi-elements. It reports ok false for another kind, another file type,
-// or a larger file.
+// trebi-elements. A Design board (.dc.html) also gets the reader of the pack
+// react@1 in place of the runtime of claude.ai. It reports ok false for
+// another kind, another file type, or a larger file.
 func (h *Host) openBoard(ctx context.Context, v Version, p string) (io.ReadCloser, File, bool, error) {
 	if p == "" {
 		return nil, File{}, false, nil
@@ -520,6 +521,9 @@ func (h *Host) openBoard(ctx context.Context, v Version, p string) (io.ReadClose
 		return nil, File{}, false, err
 	}
 	body := boardPage(raw, viewerMajor(v))
+	if isDCBoard(p) {
+		body = dcBoardPage(raw, viewerMajor(v))
+	}
 	sum := sha256.Sum256(body)
 	f.SHA256, f.SizeBytes = hex.EncodeToString(sum[:]), int64(len(body))
 	return io.NopCloser(bytes.NewReader(body)), f, true, nil
