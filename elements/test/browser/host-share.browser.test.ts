@@ -166,6 +166,30 @@ describe("the Share control of the host page", () => {
 		expect(revoked).toHaveLength(1);
 	});
 
+	it("a share that the host ended is not in the list again", async () => {
+		const h = await open();
+		const pop = await openPopover(h);
+		action(pop, "make").click();
+		await until(() => !!pop.querySelector("[data-share='revoke']"), 5000);
+		action(pop, "revoke").click();
+		await waitFor(async () => pop.querySelector("[data-share='revoke']") === null);
+		// The host keeps the ended share in its list, with revokedAt. A new load of the
+		// list drops it: the count, the rows and the link are the active shares only.
+		const btn = h.doc.getElementById("share") as HTMLButtonElement;
+		btn.click();
+		await until(() => pop.hidden === true, 5000);
+		btn.click();
+		await until(() => pop.hidden === false && pop.querySelector("input, button") !== null, 5000);
+		await waitFor(
+			async () => (await calls()).filter((c) => c.key === h.key && c.method === "GET").length >= 2,
+		);
+		await new Promise((r) => setTimeout(r, 50));
+		expect(pop.textContent).toContain("0 shares");
+		expect(pop.querySelector("[data-share='revoke']")).toBeNull();
+		expect(action(pop, "make").textContent).toBe("Share link");
+		expect((h.doc.getElementById("banner") as HTMLElement).hidden).toBe(true);
+	});
+
 	it("the popover works with the keyboard", async () => {
 		const h = await open();
 		const btn = h.doc.getElementById("share") as HTMLButtonElement;

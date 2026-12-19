@@ -22,7 +22,9 @@ export interface Share {
 	id: string;
 	url: string;
 	version: number;
-	created_at: string;
+	createdAt: string;
+	/** Set when the host ended the share. The host may list the ended shares; `listShares` drops them. */
+	revokedAt?: string;
 }
 
 /** The answer of the list route of the host. */
@@ -54,12 +56,13 @@ async function failure(res: Response): Promise<Error> {
 	);
 }
 
-/** Lists the shares of the artifact. */
+/** Lists the active shares of the artifact. A share that the host ended (`revokedAt`) is not in the list. */
 export async function listShares(cfg: ShareConfig): Promise<ShareList> {
 	const res = await fetch(route(cfg));
 	if (!res.ok) throw await failure(res);
 	const body = (await res.json()) as Partial<ShareList>;
-	return { shares: Array.isArray(body.shares) ? body.shares : [] };
+	const shares = Array.isArray(body.shares) ? body.shares : [];
+	return { shares: shares.filter((share) => !share.revokedAt) };
 }
 
 /** Makes a share of version n. 0 is the latest. */
@@ -118,7 +121,7 @@ export function currentShare(s: PopoverState): Share | undefined {
 
 /** The date of a share in words, for the footer: "18 Dec". */
 export function madeOn(share: Share): string {
-	const at = new Date(share.created_at);
+	const at = new Date(share.createdAt);
 	if (Number.isNaN(at.getTime())) return "";
 	const day = at.getDate();
 	const month = at.toLocaleString("en", { month: "short" });
@@ -191,7 +194,9 @@ export function renderPopover(root: HTMLElement, s: PopoverState): void {
 	}
 	// The footer: the count, the date of the oldest share, and Revoke for each.
 	const foot = el(doc, "div", "foot");
-	const oldest = [...s.shares].sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
+	const oldest = [...s.shares].sort((a, b) =>
+		(a.createdAt ?? "").localeCompare(b.createdAt ?? ""),
+	)[0];
 	const count = s.shares.length === 1 ? "1 share" : `${s.shares.length} shares`;
 	foot.append(el(doc, "span", undefined, oldest ? `${count} · made ${madeOn(oldest)}` : count));
 	for (const item of s.shares) {

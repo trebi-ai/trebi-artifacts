@@ -1,5 +1,11 @@
-import { describe, expect, it } from "vitest";
-import { copyText, renderPopover, type Share, type ShareScope } from "../../src/host/share";
+import { describe, expect, it, vi } from "vitest";
+import {
+	copyText,
+	listShares,
+	renderPopover,
+	type Share,
+	type ShareScope,
+} from "../../src/host/share";
 
 /** A stand-in for a node of host.html. There is no DOM in node. */
 interface FakeNode {
@@ -133,7 +139,7 @@ const share = (id: string, version: number, createdAt = "2026-12-18T10:00:00Z"):
 	id,
 	url: `http://mbp.tail8ed2.ts.net:7690/share/${id}`,
 	version,
-	created_at: createdAt,
+	createdAt,
 });
 
 describe("the popover of the share", () => {
@@ -193,6 +199,42 @@ describe("the popover of the share", () => {
 		)[0] as FakeNode;
 		expect(textOf(two)).toContain("2 shares · made 18 Dec");
 		expect(withAll(two, (n) => n.dataset.share === "revoke")).toHaveLength(2);
+	});
+});
+
+describe("listShares", () => {
+	it("drops the shares that the host ended", async () => {
+		vi.stubGlobal("location", { href: "http://127.0.0.1:7690/h/cap/" });
+		vi.stubGlobal(
+			"fetch",
+			async () =>
+				new Response(
+					JSON.stringify({
+						shares: [
+							{
+								id: "s1",
+								url: "http://127.0.0.1:7690/share/s1",
+								version: 0,
+								createdAt: "2026-12-18T10:00:00Z",
+							},
+							{
+								id: "s2",
+								url: "http://127.0.0.1:7690/share/s2",
+								version: 2,
+								createdAt: "2026-12-17T10:00:00Z",
+								revokedAt: "2026-12-18T11:00:00Z",
+							},
+						],
+					}),
+					{ headers: { "Content-Type": "application/json" } },
+				),
+		);
+		try {
+			const list = await listShares({ url: "/artifacts/t/shares", version: 2, scopes: [] });
+			expect(list.shares.map((s) => s.id)).toEqual(["s1"]);
+		} finally {
+			vi.unstubAllGlobals();
+		}
 	});
 });
 

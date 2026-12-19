@@ -536,7 +536,7 @@ const B = document.getElementById("share"), c = document.getElementById("share-p
 o.share && (B.hidden = !1);
 let A = [], ee = !0, oe = null;
 function te() {
-  return oe ??= import("./chunks/share-CO0ZV1Qb.js"), oe;
+  return oe ??= import("./chunks/share-ChKKiva8.js"), oe;
 }
 function Ae() {
   return o.share ? {

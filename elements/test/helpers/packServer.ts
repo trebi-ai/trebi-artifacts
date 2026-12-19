@@ -136,7 +136,13 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 	// The shares of a test, by key, and the calls that the share route got.
 	const shares = new Map<
 		string,
-		{ id: string; url: string; version: number; created_at: string }[]
+		{
+			id: string;
+			url: string;
+			version: number;
+			createdAt: string;
+			revokedAt?: string;
+		}[]
 	>();
 	const shareLog: { key: string; method: string; version: number | null }[] = [];
 
@@ -420,7 +426,7 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 						id,
 						url: `${origin}/share/${key}/${id}`,
 						version,
-						created_at: "2026-12-18T10:00:00.000Z",
+						createdAt: "2026-12-18T10:00:00.000Z",
 					};
 					shares.set(key, [...list, made]);
 					send(res, 200, JSON.stringify(made), { "Content-Type": "application/json" });
@@ -433,9 +439,12 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 			const key = sm[1] as string;
 			const id = sm[2] as string;
 			shareLog.push({ key, method: "REVOKE", version: null });
+			// As the OverSire daemon does: the ended share stays in the list with its date.
 			shares.set(
 				key,
-				(shares.get(key) ?? []).filter((share) => share.id !== id),
+				(shares.get(key) ?? []).map((share) =>
+					share.id === id ? { ...share, revokedAt: "2026-12-18T11:00:00.000Z" } : share,
+				),
 			);
 			return send(res, 200, "{}", { "Content-Type": "application/json" });
 		}
