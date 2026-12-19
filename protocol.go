@@ -72,13 +72,15 @@ const (
 	EventCommentsChanged = "comments.changed"
 	EventSnapshot        = "snapshot"
 	EventSnapshotResult  = "snapshot.result"
-	// EventFilesChanged goes from the host page to the frame: the paths that changed.
+	// EventFilesChanged goes from the host page to the frame: the paths that changed. The
+	// canvas viewer sends it to the frame of a board that said page.live.
 	EventFilesChanged = "files.changed"
 	// EventPageScroll goes from the frame to the host page: its scroll position.
 	EventPageScroll = "page.scroll"
 	// EventScrollRestore goes from the host page to a new frame: the scroll to restore.
 	EventScrollRestore = "scroll.restore"
-	// EventPageLive says that the page can patch itself in place. From then on the host
+	// EventPageLive says that the page can patch itself in place. From then on the host, or
+	// the canvas viewer for a board,
 	// page sends files.changed to the page.
 	EventPageLive = "page.live"
 	// EventPagePatched tells the host page what a patch of the page changed.

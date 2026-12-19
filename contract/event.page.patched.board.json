@@ -1,0 +1,20 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "event",
+  "name": "page.patched",
+  "data": {
+    "board": "boards/address.html",
+    "changes": [
+      {
+        "kind": "board",
+        "label": "Address",
+        "target": "boards/address.html"
+      },
+      {
+        "kind": "text",
+        "label": "Street",
+        "target": "c1"
+      }
+    ]
+  }
+}

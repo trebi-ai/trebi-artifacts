@@ -7,6 +7,7 @@ import {
 	probe,
 	settled,
 	stream,
+	top,
 	waitFor,
 	writePage,
 } from "../helpers/live";
@@ -97,6 +98,35 @@ describe("host page live changes", () => {
 		// A smooth scroll takes a moment: read the place when it settles.
 		const place = await settled(h.win);
 		expect(Math.abs(place.at as number)).toBeLessThanOrEqual(2);
+	});
+
+	it("the pill names a board of a canvas and Show goes to the board", async () => {
+		// The page stands in for the canvas viewer, which posts page.patched with the board.
+		const script = `<script>
+			addEventListener("message", (ev) => {
+				const d = ev.data;
+				if (d?.cmd === "patched") parent.postMessage({ v: "trebi-artifact/1", type: "event", name: "page.patched", data: { board: "boards/address.html", changes: [{ kind: "board", label: "Address", target: "boards/address.html" }, { kind: "text", label: "Street", target: "c1" }] } }, "*");
+				if (d?.v === "trebi-artifact/1" && d.type === "event" && d.name === "live.jump") top.postMessage({ probe: "jump", data: d.data }, "*");
+			});
+		</script>`;
+		const h = await open(page("<h1>Board</h1>", script));
+		// The page posts to top, as the probe of a page does: the test runs in a frame of the runner.
+		let jumped: unknown = null;
+		const onJump = (e: MessageEvent) => {
+			if (e.source === h.page().contentWindow && e.data?.probe === "jump") jumped = e.data.data;
+		};
+		top.addEventListener("message", onJump);
+		h.win.postMessage({ cmd: "patched" }, "*");
+		const pill = () => h.doc.getElementById("updated") as HTMLDivElement;
+		await waitFor(() => pill().hidden === false, 10_000);
+		expect(h.doc.getElementById("updated-text")?.textContent).toBe("Updated · Address");
+		try {
+			h.doc.getElementById("updated-show")?.click();
+			await waitFor(() => jumped, 10_000);
+		} finally {
+			top.removeEventListener("message", onJump);
+		}
+		expect(jumped).toEqual({ board: "boards/address.html" });
 	});
 
 	it("the close button and Escape hide the pill", async () => {

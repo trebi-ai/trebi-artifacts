@@ -582,9 +582,14 @@ let pillTargets: string[] = [];
 let pillBoard: string | undefined;
 let pillAt = 0;
 
-/** The pill of a patch: what changed, a Show button that goes through the changes, and a close button. */
+/**
+ * The pill of a patch: what changed, a Show button that goes through the changes, and a close
+ * button. The pill of a board of a canvas names the board: its first change, of kind board,
+ * holds the title, and Show goes to the board.
+ */
 function showPill(changes: Change[], board?: string): void {
-	const labels = [...new Set(changes.map((c) => c.label).filter((l) => l !== ""))];
+	const named = board === undefined ? changes : changes.filter((c) => c.kind === "board");
+	const labels = [...new Set(named.map((c) => c.label).filter((l) => l !== ""))];
 	if (labels.length === 0) return;
 	const shown = labels.slice(0, 2).join(", ");
 	updatedText.textContent =

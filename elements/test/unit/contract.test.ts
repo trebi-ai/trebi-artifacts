@@ -59,6 +59,13 @@ describe("trebi-artifact/1 fixtures", () => {
 			const f = fixture(`event.${name}`) as { data: never };
 			expect(encodeEvent(name, f.data), name).toEqual(fixture(`event.${name}`));
 		}
+		// The same events for a board of a canvas: the viewer names the board, and Show goes to it.
+		const patchedBoard = fixture("event.page.patched.board") as { data: never };
+		expect(encodeEvent("page.patched", patchedBoard.data)).toEqual(
+			fixture("event.page.patched.board"),
+		);
+		const jumpBoard = fixture("event.live.jump.board") as { data: never };
+		expect(encodeEvent("live.jump", jumpBoard.data)).toEqual(fixture("event.live.jump.board"));
 		// The same events with the anchor of a remount.
 		const scrollAnchor = fixture("event.page.scroll.anchor") as { data: never };
 		expect(encodeEvent("page.scroll", scrollAnchor.data)).toEqual(

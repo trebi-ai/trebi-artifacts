@@ -99,7 +99,7 @@ func TestContractFixtures(t *testing.T) {
 				}
 			case EventLiveJump:
 				var d LiveJumpData
-				if err := json.Unmarshal(e.Data, &d); err != nil || d.Target == "" {
+				if err := json.Unmarshal(e.Data, &d); err != nil || (d.Target == "" && d.Board == "") {
 					t.Errorf("%s: data = %v, %v", p, d, err)
 				}
 			}

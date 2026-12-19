@@ -2,11 +2,12 @@
 	"v": 1,
 	"entries": {
 		"board.js": [
-			"board.js"
+			"board.js",
+			"chunks/sync-C7ZuKi9e.js"
 		],
 		"canvas.js": [
 			"canvas.js",
-			"chunks/canvas-Dgr_KwZH.js"
+			"chunks/canvas-CAUtryQU.js"
 		],
 		"doc.js": [
 			"doc.js",
@@ -26,7 +27,8 @@
 			"chunks/protocol-Beqd64te.js"
 		],
 		"live.js": [
-			"live.js"
+			"live.js",
+			"chunks/sync-C7ZuKi9e.js"
 		],
 		"trebi.js": [
 			"trebi.js",

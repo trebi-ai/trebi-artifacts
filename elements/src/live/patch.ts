@@ -2,6 +2,7 @@
 // its own budget stays small. The page fetches its own new HTML and changes only the parts that
 // differ: a diff of two sources, with no dependency. See OVERSIRE-992 for the plan.
 import type { Change, ScrollAnchor } from "../runtime/protocol";
+import { post } from "./sync";
 
 export interface PatchPlan {
 	ops: PatchOp[];
@@ -536,15 +537,56 @@ function entryPath(): string {
 
 const fileLabel = (p: string): string => p.split("/").pop()?.replace(STYLE, "") || "Stylesheet";
 
-/** The runtime scripts of the live view: the daemon adds live.js to a page and board.js to a board. */
+/** The runtime scripts of the live view: the daemon adds live.js to a page and board.js to a board. Their change is not a change of the page. */
 const ignoreRuntime = (el: Element): boolean =>
 	el.tagName === "SCRIPT" && RUNTIME.test(el.getAttribute("src") ?? "");
 
+let busy = false;
+let queued: string[] = [];
+
 /**
- * The one entry for live.js and board.js. Reads the changed paths, fetches the new entry, and
- * patches the page. A change that the page cannot patch gives `{remount, anchor}`. At the root
- * of a folder, any `.html` change reads as a change of the entry: the same source means that
- * another page of the folder changed, and the view stays.
+ * The events of the host that need this chunk, for live.js and board.js: files.changed patches
+ * the page and posts page.patched or page.remount to the parent; live.jump shows a change of
+ * the last patch. A change that comes during a patch waits for it.
+ */
+export async function onHost(
+	name: "files.changed" | "live.jump",
+	data: unknown,
+	state: LiveState,
+): Promise<void> {
+	const d = data as { target?: unknown; paths?: unknown } | null;
+	if (name === "live.jump") {
+		if (typeof d?.target === "string") jump(d.target, state);
+		return;
+	}
+	const paths = Array.isArray(d?.paths)
+		? d.paths.filter((p): p is string => typeof p === "string")
+		: [];
+	if (paths.length === 0) return;
+	if (busy) {
+		queued.push(...paths);
+		return;
+	}
+	busy = true;
+	try {
+		const result = await patchSelf(paths, state);
+		if (result.remount) post("page.remount", { anchor: result.anchor });
+		else post("page.patched", { changes: result.changes });
+	} finally {
+		busy = false;
+		if (queued.length > 0) {
+			const next = queued;
+			queued = [];
+			void onHost("files.changed", { paths: next }, state);
+		}
+	}
+}
+
+/**
+ * Reads the changed paths, fetches the new entry, and patches the page. A change that the page
+ * cannot patch gives `{remount, anchor}`. At the root of a folder, any `.html` change reads as
+ * a change of the entry: the same source means that another page of the folder changed, and
+ * the view stays.
  */
 export async function patchSelf(paths: string[], state: LiveState): Promise<PatchResult> {
 	const sorted = [...new Set(paths)].sort();

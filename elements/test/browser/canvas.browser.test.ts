@@ -658,7 +658,13 @@ describe("board.js", () => {
 	async function board(
 		script = "",
 		body = "<h1>Board</h1>",
-	): Promise<{ frame: HTMLIFrameElement; seen: unknown[]; ready: unknown[]; id: string }> {
+	): Promise<{
+		frame: HTMLIFrameElement;
+		seen: unknown[];
+		ready: unknown[];
+		live: unknown[];
+		id: string;
+	}> {
 		const html = `<!doctype html><html><head><script type="module" src="/_t/elements@1/board.js"></script><script>${script}</script></head><body style="margin:0">${body}<script type="module">parent.postMessage("loaded", "*")</script></body></html>`;
 		const id = await register({ boards: {} }, html);
 		const frame = document.createElement("iframe");
@@ -667,11 +673,13 @@ describe("board.js", () => {
 		frames.push(frame);
 		const seen: unknown[] = [];
 		const ready: unknown[] = [];
+		const live: unknown[] = [];
 		let loaded = false;
 		const onMessage = (e: MessageEvent) => {
 			if (e.source !== frame.contentWindow) return;
 			if (e.data === "loaded") loaded = true;
 			else if ((e.data as { name?: string })?.name === "page.ready") ready.push(e.data);
+			else if ((e.data as { name?: string })?.name === "page.live") live.push(e.data);
 			else seen.push(e.data);
 		};
 		window.addEventListener("message", onMessage);
@@ -680,7 +688,7 @@ describe("board.js", () => {
 		document.body.append(frame);
 		// Module scripts run in order, so board.js listens before "loaded" comes.
 		await until(() => loaded, 10_000);
-		return { frame, seen, ready, id };
+		return { frame, seen, ready, live, id };
 	}
 
 	it("posts page.ready once at load", async () => {
@@ -688,6 +696,15 @@ describe("board.js", () => {
 		await until(() => ready.length > 0, 5_000);
 		await wait(100);
 		expect(ready).toEqual([{ v: PROTOCOL, type: "event", name: "page.ready" }]);
+	});
+
+	it("posts page.live at load, after it reads its own source", async () => {
+		const { live, ready } = await board();
+		// page.ready comes at load; page.live waits for the source of the board.
+		await until(() => ready.length > 0 && live.length > 0, 5_000);
+		expect(live).toEqual([
+			{ v: PROTOCOL, type: "event", name: "page.live", data: { patch: true } },
+		]);
 	});
 
 	it("posts canvas.close on Escape", async () => {

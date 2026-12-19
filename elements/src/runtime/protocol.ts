@@ -109,11 +109,11 @@ export interface HostEventData {
 	"canvas.play": { board?: string };
 	/** The canvas viewer ends Play. */
 	"canvas.stop": undefined;
-	/** The files of the folder that changed. The host page sends it to a canvas, and to a page that sent `page.live`. */
+	/** The files of the folder that changed. The host page sends it to a canvas, and to a page that sent `page.live`. The canvas viewer sends it to the frame of a board that sent `page.live`, with the path of that board. */
 	"files.changed": { paths: string[] };
 	/** The scroll position to restore after a reload. `anchor` returns the view to the same element. */
 	"scroll.restore": { x: number; y: number; anchor?: ScrollAnchor };
-	/** Shows a change of the page: `target` is the opaque id of a `page.patched` change, `board` a board of a canvas. */
+	/** Shows a change of the page: `target` is the opaque id of a `page.patched` change. `board` is a board of a canvas: the canvas viewer centers it. */
 	"live.jump": { target?: string; board?: string };
 }
 export type HostEventName = keyof HostEventData;
@@ -135,11 +135,14 @@ export interface PageEventData {
 	/** The scroll position of the page. live.js sends it, at most once each 200 ms. */
 	"page.scroll": { x: number; y: number; anchor?: ScrollAnchor };
 	"snapshot.result": { request: string; images: Record<string, BlockImage> };
-	/** The page can patch itself in place: the host sends `files.changed` from now on. */
+	/** The page can patch itself in place: the host, or the canvas viewer for a board, sends `files.changed` from now on. */
 	"page.live": { patch: boolean };
-	/** What a patch of the page changed. `board` is set by the canvas viewer. */
+	/**
+	 * What a patch of the page changed. `board` is the path of a board of a canvas: the canvas
+	 * viewer sends it with a first change of kind `board` whose label is the title.
+	 */
 	"page.patched": { changes: Change[]; board?: string };
-	/** The page cannot patch: the host makes a new frame and returns to `anchor`. */
+	/** The page cannot patch: the host, or the canvas viewer for a board, makes a new frame and returns to `anchor`. */
 	"page.remount": { anchor?: ScrollAnchor };
 }
 

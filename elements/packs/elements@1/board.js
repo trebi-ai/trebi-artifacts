@@ -1,9 +1,10 @@
+import { s as c } from "./chunks/sync-C7ZuKi9e.js";
 function s(t, n, e) {
   if (t.parent === t) return;
   const r = { v: "trebi-artifact/1", type: "event", name: n };
   e !== void 0 && (r.data = e), t.parent.postMessage(r, "*");
 }
-const c = (t) => !!t?.closest?.(
+const f = (t) => !!t?.closest?.(
   "input, textarea, select, [contenteditable]:not([contenteditable=false])"
 );
 function d(t) {
@@ -11,7 +12,7 @@ function d(t) {
     if (e.isComposing || e.keyCode === 229) return;
     let r = "canvas.close", o;
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || c(e.target)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || f(e.target)) return;
       r = "canvas.step", o = { by: e.key === "ArrowRight" ? 1 : -1 };
     } else if (e.key !== "Escape") return;
     t.setTimeout(() => {
@@ -20,7 +21,7 @@ function d(t) {
   };
   return t.addEventListener("keydown", n), () => t.removeEventListener("keydown", n);
 }
-function f(t) {
+function l(t) {
   const n = (e) => {
     if (e.defaultPrevented || e.button !== 0 || t.parent === t || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const r = e.target?.closest?.("a[href]"), o = r?.getAttribute("target");
@@ -37,5 +38,6 @@ function f(t) {
   return t.addEventListener("click", n), () => t.removeEventListener("click", n);
 }
 d(window);
-f(window);
+l(window);
 document.readyState === "complete" ? s(window, "page.ready") : window.addEventListener("load", () => s(window, "page.ready"), { once: !0 });
+c();

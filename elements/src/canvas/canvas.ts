@@ -1,4 +1,4 @@
-import type { HostEventData, PageEventData } from "../runtime/protocol";
+import type { Change, HostEventData, PageEventData } from "../runtime/protocol";
 import {
 	type BoardSpec,
 	boardOfUrl,
@@ -27,10 +27,13 @@ import {
 } from "./camera";
 import { diffBoards } from "./diff";
 
-/** The part of the runtime that the viewer uses. The host steers Play. */
+/** The part of the runtime that the viewer uses. The host steers Play and shows a change. */
 export interface CanvasHost {
-	emit<N extends "canvas.open" | "canvas.close">(name: N, data: PageEventData[N]): void;
-	on<N extends "canvas.play" | "canvas.stop" | "files.changed">(
+	emit<N extends "canvas.open" | "canvas.close" | "page.patched">(
+		name: N,
+		data: PageEventData[N],
+	): void;
+	on<N extends "canvas.play" | "canvas.stop" | "files.changed" | "live.jump">(
 		name: N,
 		fn: (data: HostEventData[N]) => void,
 	): () => void;
@@ -53,6 +56,10 @@ const ZOOM_STEP = 1.25;
 const KEY_PAN = 80;
 const FRAME_DELAY_MS = 120;
 const PLAY_PAD = 24;
+/** The life of the Updated mark of a board: the life of the pill of the host page. */
+const MARK_MS = 8000;
+/** The life of the ring that a jump draws. */
+const RING_MS = 1200;
 const PROTOCOL = "trebi-artifact/1";
 const ARROW =
 	'<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -72,7 +79,9 @@ const STYLE = `
 .sf { position: absolute; left: 0; top: 0; transform-origin: 0 0; --inv: 1; }
 .bd { position: absolute; box-sizing: border-box; background: var(--t-panel); border: calc(1px * var(--inv)) solid var(--t-border); border-radius: calc(4px * var(--inv)); outline: none; }
 .bd:focus-visible, .bd:focus { box-shadow: 0 0 0 calc(2px * var(--inv)) var(--t-primary); }
-.lb { position: absolute; left: 0; bottom: 100%; max-width: 100%; margin-bottom: calc(${LABEL_GAP}px * var(--inv)); font-size: calc(${LABEL_PX}px * var(--inv)); line-height: ${LABEL_LINE}; color: var(--t-muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.lb { position: absolute; left: 0; bottom: 100%; max-width: 100%; margin-bottom: calc(${LABEL_GAP}px * var(--inv)); display: flex; align-items: center; gap: calc(6px * var(--inv)); font-size: calc(${LABEL_PX}px * var(--inv)); line-height: ${LABEL_LINE}; color: var(--t-muted-foreground); white-space: nowrap; pointer-events: none; }
+.lt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tg { flex: none; padding: calc(1px * var(--inv)) calc(8px * var(--inv)); font-size: calc(11px * var(--inv)); font-weight: 600; line-height: 1.3; color: var(--t-primary-foreground); background: var(--t-primary); border-radius: 999px; }
 .cd { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 8%; box-sizing: border-box; text-align: center; color: var(--t-muted-foreground); font-size: calc(14px * var(--inv)); overflow: hidden; }
 .bd iframe { position: absolute; left: 0; top: 0; border: 0; background: #fff; pointer-events: none; border-radius: inherit; }
 .bd.pd { border-style: dashed; }
@@ -122,9 +131,18 @@ interface BoardView {
 	/** The Play button over the label. */
 	play: HTMLElement;
 	label: HTMLElement;
+	/** The Updated mark at the end of the label. A patch shows it; it goes away with the pill of the host. */
+	mark: HTMLElement;
+	markTimer: ReturnType<typeof setTimeout> | null;
+	/** The changes of the last patch of the board: a jump goes to the first one. */
+	changes: Change[];
 	/** The card that shows the title, or the placeholder text. */
 	card: HTMLElement;
 	frame: HTMLIFrameElement | null;
+	/** A new frame that loads for the board. It takes the place of frame at its load, so that a live change shows no spinner. */
+	pending: HTMLIFrameElement | null;
+	/** A change came while the pending frame loads: the frame gets it when it says page.live. */
+	stale: boolean;
 	/** True when the file of the board answers 404: the card says "Not drawn yet". */
 	placeholder: boolean;
 }
@@ -171,6 +189,8 @@ export class CanvasViewer {
 	#gesture: { scale: number; at: { x: number; y: number } } | null = null;
 	#doc: CanvasDoc = { boards: {} };
 	#boards = new Map<string, BoardView>();
+	/** The frames that said page.live: a change goes to them, and they patch themselves. */
+	readonly #live = new WeakSet<HTMLIFrameElement>();
 	#labels = new Map<string, HTMLElement>();
 	#noteViews: { el: HTMLElement; spec: NoteSpec }[] = [];
 	/** The note areas in world pixels, read from the layout. */
@@ -253,6 +273,9 @@ export class CanvasViewer {
 				bridge.on("canvas.stop", () => {
 					this.#pendingPlay = null;
 					this.stop();
+				}),
+				bridge.on("live.jump", (d) => {
+					if (typeof d?.board === "string") this.#jump(d.board);
 				}),
 			);
 		}
@@ -367,7 +390,12 @@ export class CanvasViewer {
 		board.setAttribute("aria-label", title);
 		place(board, spec.x, spec.y, spec.w, spec.h);
 		const label = el(doc, "span", "lb");
-		label.textContent = title;
+		const name = el(doc, "span", "lt");
+		name.textContent = title;
+		const mark = el(doc, "span", "tg");
+		mark.textContent = "Updated";
+		mark.hidden = true;
+		label.append(name, mark);
 		const card = el(doc, "div", "cd");
 		card.textContent = title;
 		board.append(label, card, el(doc, "div", "sh"));
@@ -375,12 +403,27 @@ export class CanvasViewer {
 		const play = button(doc, "▶ Play", `Play from ${title}`, () => this.play(path), "pp");
 		play.tabIndex = -1;
 		place(play, spec.x + spec.w, spec.y);
-		return { path, spec, el: board, play, label, card, frame: null, placeholder: false };
+		return {
+			path,
+			spec,
+			el: board,
+			play,
+			label,
+			mark,
+			markTimer: null,
+			changes: [],
+			card,
+			frame: null,
+			pending: null,
+			stale: false,
+			placeholder: false,
+		};
 	}
 
 	/**
 	 * Applies a change of the files of the canvas: new boards show in place, a changed board
-	 * gets a new frame, and the camera stays. An error or an empty canvas loads again.
+	 * patches itself in its frame, and the camera stays. A board whose frame did not say
+	 * page.live gets a new frame. An error or an empty canvas loads again.
 	 */
 	async apply(paths: string[]): Promise<void> {
 		if (this.state === "error" || this.state === "empty") {
@@ -401,8 +444,10 @@ export class CanvasViewer {
 		for (const path of paths) {
 			const b = this.#boards.get(path);
 			if (!b) continue;
-			if (this.#play?.path === path) {
-				this.#showInStage(b, this.boardURL(path).href);
+			const p = this.#play;
+			if (p && p.path === path) {
+				if (this.#live.has(p.frame)) this.#send(p.frame, path);
+				else this.#showInStage(b, this.boardURL(path).href);
 				continue;
 			}
 			if (b.placeholder) {
@@ -410,8 +455,25 @@ export class CanvasViewer {
 				if (ok) this.#syncFrames();
 				continue;
 			}
+			// The new frame reads the file as it is now. A change that comes before its page.live waits for it.
+			if (b.pending) {
+				b.stale = true;
+				continue;
+			}
+			if (b.frame && this.#live.has(b.frame)) {
+				this.#send(b.frame, path);
+				continue;
+			}
 			this.#remount(b);
 		}
+	}
+
+	/** Tells the frame of a board that its file changed. The board patches itself and answers. */
+	#send(frame: HTMLIFrameElement, path: string): void {
+		frame.contentWindow?.postMessage(
+			{ v: PROTOCOL, type: "event", name: "files.changed", data: { paths: [path] } },
+			"*",
+		);
 	}
 
 	/** Merges a new doc into the view: the notes and the boards change in place, the camera stays. */
@@ -422,6 +484,8 @@ export class CanvasViewer {
 			const b = this.#boards.get(path);
 			if (!b) continue;
 			b.frame?.remove();
+			b.pending?.remove();
+			this.#unmark(b);
 			b.el.remove();
 			b.play.remove();
 			this.#boards.delete(path);
@@ -448,7 +512,7 @@ export class CanvasViewer {
 			place(b.play, spec.x + spec.w, spec.y);
 			b.el.setAttribute("aria-label", title);
 			b.play.setAttribute("aria-label", `Play from ${title}`);
-			b.label.textContent = title;
+			(b.label.firstElementChild as HTMLElement).textContent = title;
 			if (!b.placeholder) b.card.textContent = title;
 			if (this.#play?.path === path) {
 				this.#playTitle.textContent = title;
@@ -484,6 +548,9 @@ export class CanvasViewer {
 		if (!ok) {
 			b.frame?.remove();
 			b.frame = null;
+			b.pending?.remove();
+			b.pending = null;
+			b.stale = false;
 			b.el.classList.remove("ld");
 			b.card.textContent = "Not drawn yet";
 		} else {
@@ -493,24 +560,32 @@ export class CanvasViewer {
 		return ok;
 	}
 
-	/** Makes a new frame for a board that changed. */
+	/**
+	 * Makes a new frame for a board that changed and cannot patch. The old frame stays until the
+	 * new one loads, so that a live change shows no spinner. The new frame reads the file as it
+	 * is now; a change that comes before its page.live waits for it.
+	 */
 	#remount(b: BoardView): void {
 		if (b.placeholder || !b.frame) return;
 		const f = this.#frame(b.spec, this.boardURL(b.path).href);
 		f.tabIndex = -1;
 		f.classList.add("ld");
-		b.el.classList.add("ld");
+		b.pending?.remove();
+		b.pending = f;
+		b.stale = false;
 		f.addEventListener(
 			"load",
 			() => {
+				// A newer frame, a probe or a pan took the board: this one goes.
+				if (b.pending !== f) return f.remove();
+				b.pending = null;
+				b.frame?.remove();
+				b.frame = f;
 				f.classList.remove("ld");
-				if (b.frame === f) b.el.classList.remove("ld");
 			},
 			{ once: true },
 		);
-		b.frame.remove();
 		b.el.insertBefore(f, b.el.lastChild);
-		b.frame = f;
 	}
 
 	/** Shows all boards. */
@@ -585,6 +660,7 @@ export class CanvasViewer {
 	destroy(): void {
 		this.#clearFrameTimer();
 		this.#resize.disconnect();
+		for (const b of this.#boards.values()) this.#unmark(b);
 		for (const off of this.#offHost.splice(0)) off();
 		this.#host.ownerDocument.defaultView?.removeEventListener("message", this.#onBoardMessage);
 		this.#endPlay();
@@ -700,16 +776,105 @@ export class CanvasViewer {
 		return f;
 	}
 
-	/** The events that board.js in the frame of Play posts. */
-	readonly #onBoardMessage = (e: MessageEvent): void => {
+	/** The board and the frame of a window that posted a message: a frame of a board, or the stage in Play. */
+	#frameAt(source: MessageEventSource | null): { b: BoardView; frame: HTMLIFrameElement } | null {
+		if (source === null) return null;
+		for (const b of this.#boards.values()) {
+			for (const f of [b.frame, b.pending])
+				if (f && f.contentWindow === source) return { b, frame: f };
+		}
 		const p = this.#play;
+		const b = p && this.#boards.get(p.path);
+		return p && b && p.frame.contentWindow === source ? { b, frame: p.frame } : null;
+	}
+
+	/**
+	 * The events that board.js posts from the frame of a board, in the canvas or in Play. The
+	 * Play events (canvas.close, canvas.step and canvas.link) come from the stage. The live
+	 * events come from any board frame: page.live marks it, page.patched goes to the host with
+	 * the board, and page.remount makes a new frame for that board only.
+	 */
+	readonly #onBoardMessage = (e: MessageEvent): void => {
 		const m = e.data as { v?: unknown; type?: unknown; name?: unknown; data?: unknown } | null;
-		if (!p || e.source !== p.frame.contentWindow || m?.v !== PROTOCOL || m.type !== "event") return;
-		const data = m.data as { by?: unknown; href?: unknown } | undefined;
-		if (m.name === "canvas.close") this.stop();
-		else if (m.name === "canvas.step" && (data?.by === 1 || data?.by === -1)) this.step(data.by);
-		else if (m.name === "canvas.link" && typeof data?.href === "string") this.#link(data.href);
+		if (m?.v !== PROTOCOL || m.type !== "event") return;
+		const data = m.data as { by?: unknown; href?: unknown; changes?: unknown } | undefined;
+		const p = this.#play;
+		if (p && e.source === p.frame.contentWindow) {
+			if (m.name === "canvas.close") this.stop();
+			else if (m.name === "canvas.step" && (data?.by === 1 || data?.by === -1)) this.step(data.by);
+			else if (m.name === "canvas.link" && typeof data?.href === "string") this.#link(data.href);
+		}
+		const at = this.#frameAt(e.source);
+		if (!at) return;
+		const { b, frame } = at;
+		if (m.name === "page.live") {
+			this.#live.add(frame);
+			// A change came while this frame loaded: it reads the file as it is now.
+			if (b.stale) {
+				b.stale = false;
+				this.#send(frame, b.path);
+			}
+			return;
+		}
+		if (m.name === "page.patched") {
+			const changes = Array.isArray(data?.changes) ? (data.changes as Change[]) : [];
+			if (changes.length > 0) this.#changed(b, changes);
+			return;
+		}
+		if (m.name === "page.remount") {
+			if (p && p.path === b.path) this.#showInStage(b, this.boardURL(b.path).href);
+			else this.#remount(b);
+			this.#changed(b, []);
+		}
 	};
+
+	/**
+	 * A board changed: the Updated mark shows on its label, and the host gets page.patched with
+	 * the board. The first change names the board, so that the pill of the host does.
+	 */
+	#changed(b: BoardView, changes: Change[]): void {
+		b.changes = changes;
+		b.mark.hidden = false;
+		if (b.markTimer !== null) clearTimeout(b.markTimer);
+		b.markTimer = setTimeout(() => this.#unmark(b), MARK_MS);
+		this.#bridge?.emit("page.patched", {
+			board: b.path,
+			changes: [{ kind: "board", label: b.spec.title || b.path, target: b.path }, ...changes],
+		});
+	}
+
+	#unmark(b: BoardView): void {
+		if (b.markTimer !== null) clearTimeout(b.markTimer);
+		b.markTimer = null;
+		b.mark.hidden = true;
+	}
+
+	/**
+	 * Shows a board that changed, from the Show button of the pill: the camera centers it as the
+	 * Tab focus does, the board gets a ring, and its frame shows the first change of the patch.
+	 */
+	#jump(board: string): void {
+		const b = this.#boards.get(board);
+		if (!b) return;
+		this.#unmark(b);
+		this.#measure();
+		if (this.#view.w > 0 && this.#view.h > 0)
+			this.#setCamera(centerOn(this.#camera, b.spec, this.#view));
+		const style = b.el.style;
+		style.outline = "2px solid var(--t-primary)";
+		style.outlineOffset = "3px";
+		setTimeout(() => {
+			style.outline = "";
+			style.outlineOffset = "";
+		}, RING_MS);
+		const frame = this.#play?.path === board ? this.#play.frame : b.frame;
+		const target = b.changes.find((c) => c.target !== "")?.target;
+		if (frame && target)
+			frame.contentWindow?.postMessage(
+				{ v: PROTOCOL, type: "event", name: "live.jump", data: { target } },
+				"*",
+			);
+	}
 
 	/** A link in a board: a board moves Play, and another file of the bundle shows in the stage. */
 	#link(href: string): void {
@@ -834,12 +999,15 @@ export class CanvasViewer {
 				b.el.insertBefore(f, b.el.lastChild);
 				b.frame = f;
 				added.add(f);
-			} else if (!live.has(b.path) && b.frame) {
+			} else if (!live.has(b.path) && (b.frame || b.pending)) {
 				const f = b.frame;
-				f.remove();
+				f?.remove();
+				b.pending?.remove();
 				b.frame = null;
+				b.pending = null;
+				b.stale = false;
 				b.el.classList.remove("ld");
-				this.#frameGone(f);
+				if (f) this.#frameGone(f);
 			}
 		}
 		if (this.#firstFrames === null && this.state === "ready") {

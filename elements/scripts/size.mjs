@@ -13,14 +13,15 @@ const budgets = {
 	"index.js": 60 * 1024,
 	// The doc viewer imports the elements, so its figure holds them too.
 	"doc.js": 60 * 1024,
-	// The canvas viewer imports no elements. It holds Play.
-	"canvas.js": 10 * 1024,
+	// The canvas viewer imports no elements. It holds Play and the live patch of the boards.
+	"canvas.js": 12 * 1024,
 	// The public host page. It imports the protocol and speaks to the frame.
 	"host.js": 12 * 1024,
-	// Each board page of a canvas loads it.
-	"board.js": 1024,
-	// Each page of a draft loads it: the scroll sync with the host page.
-	"live.js": 1024,
+	// Each board page of a canvas loads it: the keys and links, and the sync of the live patch
+	// with the viewer (the baseline of the next diff and page.live, in the shared chunk sync-).
+	"board.js": 1536,
+	// Each page of a draft loads it: the scroll sync with the host page, and the same sync chunk.
+	"live.js": 1280,
 };
 
 const STATIC_IMPORT = /(?:^|[;}\s])(?:import|export)\s*(?:[^"'();]*?\bfrom\s*)?["']([^"']+)["']/g;
@@ -70,7 +71,7 @@ const report = (name, bytes, limit, count) => {
 	const ok = bytes <= limit;
 	failed ||= !ok;
 	console.log(
-		`${ok ? "ok  " : "FAIL"} ${name}: ${(bytes / 1024).toFixed(2)} KB gz of ${(limit / 1024).toFixed(0)} KB (${count} file${count === 1 ? "" : "s"})`,
+		`${ok ? "ok  " : "FAIL"} ${name}: ${(bytes / 1024).toFixed(2)} KB gz of ${(limit / 1024).toFixed(1).replace(/\.0$/, "")} KB (${count} file${count === 1 ? "" : "s"})`,
 	);
 };
 
