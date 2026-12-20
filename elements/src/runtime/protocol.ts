@@ -31,6 +31,7 @@ export const ERROR_CODES = [
 	"too_large",
 	"conflict",
 	"revoked",
+	"not_picked",
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 

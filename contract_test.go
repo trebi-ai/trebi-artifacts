@@ -12,6 +12,50 @@ import (
 	"github.com/trebi-ai/trebi-artifacts/contract"
 )
 
+// TestErrorCodeFixtures proves that the Go list of the error codes and the error fixtures agree: each code has its fixture, and each fixture names a code.
+func TestErrorCodeFixtures(t *testing.T) {
+	t.Parallel()
+	fixtures := map[string]bool{}
+	err := fs.WalkDir(contract.FS(), ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasPrefix(path.Base(p), "error.") || !strings.HasSuffix(p, ".json") {
+			return err
+		}
+		raw, err := fs.ReadFile(contract.FS(), p)
+		if err != nil {
+			return err
+		}
+		var frame struct {
+			Error struct {
+				Code string `json:"code"`
+			} `json:"error"`
+		}
+		if err := json.Unmarshal(raw, &frame); err != nil {
+			return err
+		}
+		code := strings.TrimSuffix(strings.TrimPrefix(path.Base(p), "error."), ".json")
+		if frame.Error.Code != code {
+			t.Errorf("%s: the frame says %q", p, frame.Error.Code)
+		}
+		fixtures[code] = true
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	known := map[string]bool{}
+	for _, code := range ErrorCodes() {
+		known[code] = true
+		if !fixtures[code] {
+			t.Errorf("the code %q has no fixture error.%s.json", code, code)
+		}
+	}
+	for code := range fixtures {
+		if !known[code] {
+			t.Errorf("the fixture error.%s.json names a code that ErrorCodes does not list", code)
+		}
+	}
+}
+
 // TestContractFixtures decodes each fixture of trebi-artifact/1 into its type
 // and encodes it back to the same JSON.
 func TestContractFixtures(t *testing.T) {

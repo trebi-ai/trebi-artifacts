@@ -110,6 +110,8 @@ const (
 	CodeTooLarge       = "too_large"
 	CodeConflict       = "conflict"
 	CodeRevoked        = "revoked"
+	// CodeNotPicked: the owner did not pick this write for a guest viewer.
+	CodeNotPicked = "not_picked"
 )
 
 // ErrorCodes lists every error code of the protocol.
@@ -118,7 +120,7 @@ func ErrorCodes() []string {
 		CodeNotDeclared, CodePendingAccess, CodeNotAllowed, CodeDenied, CodeConfirmNeeded,
 		CodeOperationOff, CodeRateLimited, CodeHeld, CodeRefused, CodeInvalid,
 		CodeOperationError, CodeUnavailable, CodeUnauthorized, CodeTooLarge, CodeConflict,
-		CodeRevoked,
+		CodeRevoked, CodeNotPicked,
 	}
 }
 

@@ -217,6 +217,7 @@ Each code has a fixture `error.<code>.json`.
 | `too_large` | 413 | A size limit. `details`: `{what, limit}` |
 | `conflict` | 412 | `if_revision` does not match. `details.revision` is the stored revision |
 | `revoked` | 410 | The share of the content link was revoked |
+| `not_picked` | 403 | The owner did not pick this write for a guest viewer: each write of a public share, a write that the share does not list, and a connector write of a network viewer of an app page |
 
 ## Host duties
 
