@@ -33,6 +33,10 @@ type HostPageOptions struct {
 	Export *HostExport
 	// Share is the share route of the host. Nil hides the Share control.
 	Share *HostShare
+	// Switch is the address of the other view of the artifact: the live draft
+	// from a saved version, the newest saved version from the live draft.
+	// Empty hides the Live control.
+	Switch string
 }
 
 // HostState is the state of the artifact that a host page shows. It sets the
@@ -97,7 +101,7 @@ type HostShareConfig struct {
 // frame; Popups adds the popup flags to the sandbox of the page. State, N,
 // and Of make the version chip and the mark of the tab. Icon is a data URL
 // that replaces the mark. Export is the export route. Share is the share
-// route with its scopes.
+// route with its scopes. Switch is the address of the other view.
 type HostConfig struct {
 	V      int               `json:"v"`
 	Page   string            `json:"page"`
@@ -115,6 +119,7 @@ type HostConfig struct {
 	Icon   string            `json:"icon,omitempty"`
 	Export *HostExportConfig `json:"export,omitempty"`
 	Share  *HostShareConfig  `json:"share,omitempty"`
+	Switch string            `json:"switch,omitempty"`
 }
 
 // hostMarker is the place of the config in host.html.
@@ -195,6 +200,7 @@ func (h *Host) ServeHost(w http.ResponseWriter, r *http.Request, token string, o
 		Frames: viewers[v.Kind].frames,
 		Popups: viewers[v.Kind].popups,
 		Reload: o.Reload,
+		Switch: o.Switch,
 	}
 	if o.State == HostLive || o.State == HostWaiting {
 		cfg.State = o.State

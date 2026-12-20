@@ -30,6 +30,7 @@ interface HostConfig {
 	icon?: string;
 	export?: ExportConfig;
 	share?: ShareConfig;
+	switch?: string;
 }
 
 type Frame = Record<string, unknown> & { type: string };
@@ -780,6 +781,23 @@ document.addEventListener("pointerdown", (ev) => {
 });
 
 // The Share control. share.ts is a lazy chunk: the host page loads it at the first click.
+// The Live control goes to the other view: the live draft, or the newest saved version.
+const liveBtn = document.getElementById("live") as HTMLButtonElement;
+const switchURL = cfg.switch;
+if (switchURL) {
+	const on = cfg.state === "live" || cfg.state === "waiting";
+	liveBtn.setAttribute("aria-pressed", String(on));
+	liveBtn.title = on ? "Show the newest saved version" : "Show the live draft";
+	liveBtn.hidden = false;
+	liveBtn.addEventListener("click", () => {
+		// Keep the query and the hash, for example the board that Play shows.
+		const to = new URL(switchURL, location.href);
+		to.search = location.search;
+		to.hash = location.hash;
+		location.assign(to.href);
+	});
+}
+
 const shareBtn = document.getElementById("share") as HTMLButtonElement;
 const sharePop = document.getElementById("share-pop") as HTMLDivElement;
 if (cfg.share) shareBtn.hidden = false;

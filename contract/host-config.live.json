@@ -22,6 +22,7 @@
   "frames": false,
   "popups": true,
   "state": "live",
+  "switch": "/artifacts/notes",
   "n": 3,
   "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
 }

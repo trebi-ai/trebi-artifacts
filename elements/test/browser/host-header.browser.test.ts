@@ -115,6 +115,31 @@ describe("the header of the host page", () => {
 		expect(mark(h.doc).match(/<circle/g)).toHaveLength(2);
 	});
 
+	it("the Live control shows only with switch, and is pressed on a live draft", async () => {
+		const none = await open({ state: "saved", n: 2, of: 2 });
+		expect((none.doc.getElementById("live") as HTMLButtonElement).hidden).toBe(true);
+		const saved = await open({ state: "saved", n: 2, of: 2, switch: "/live-target" });
+		const off = saved.doc.getElementById("live") as HTMLButtonElement;
+		expect(off.hidden).toBe(false);
+		expect(off.textContent).toBe("Live");
+		expect(off.getAttribute("aria-pressed")).toBe("false");
+		const draft = await open({ state: "live", n: 1, of: 2, switch: "/saved-target" });
+		expect(draft.doc.getElementById("live")?.getAttribute("aria-pressed")).toBe("true");
+	});
+
+	it("a click on Live goes to switch with the query and the hash", async () => {
+		const h = await open({ state: "saved", n: 2, of: 2, switch: "/live-target" });
+		const frame = frames[frames.length - 1] as HTMLIFrameElement;
+		h.win.history.replaceState(null, "", "?board=a.html#top");
+		const moved = new Promise<void>((resolve) =>
+			frame.addEventListener("load", () => resolve(), { once: true }),
+		);
+		(h.doc.getElementById("live") as HTMLButtonElement).click();
+		await moved;
+		const at = (frame.contentWindow as Window).location;
+		expect(at.pathname + at.search + at.hash).toBe("/live-target?board=a.html#top");
+	});
+
 	it("the Export menu works with the keyboard", async () => {
 		const h = await open({
 			export: { url: `${origin}/__export`, formats: ["pdf", "png", "html"] },

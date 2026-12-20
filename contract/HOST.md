@@ -32,11 +32,12 @@ element. The host page has no inline script.
 | `icon` | string? | A data URL of the picture of the tab, made from the `icon` file of the manifest (PNG, SVG, ICO, or WebP, at most 64 KiB). When it is absent, the tab shows the mark of the state. |
 | `export` | `Export`? | The export route of the host: `url` (the route, with the id of the artifact in place of `{id}`) and `formats` (the formats that the route answers, in the order of the menu). Absent hides the Export control. |
 | `share` | `Share`? | The share route of the host: `url` (the route, with the id of the artifact in place of `{id}`), `version` (the number of the open page, for "Only v<n>"), and `scopes` (each `{scope, label, detail?, available, reason?}`; a scope that is off shows its reason and has no button). Absent hides the Share control. |
+| `switch` | string? | The address of the other view of the artifact: the live draft when `state` is absent, the newest saved version when `state` is `live` or `waiting`. Absent hides the Live control. |
 
 The fixtures are `host-config.json` (with `bridge`),
 `host-config.static.json` (with `ready`), `host-config.export.json` (with
 `export`), `host-config.share.json` (with `export` and `share`), and
-`host-config.live.json` (with `state`).
+`host-config.live.json` (with `state` and `switch`).
 
 ## The frame
 
@@ -51,12 +52,16 @@ its `/a/` reply. It adds `?theme=` from `prefers-color-scheme`, `?live=1` when
 
 The bar shows the title, the version chip, and Play for a canvas. At the
 right, the "Updated" pill comes before the group of controls. The group
-holds Export.
+holds Live, Share and Export.
 
 - **The chip.** A saved version shows `v<n> · latest` when `n` equals `of`,
   `v<n> of <of>` when `of` is known, and `v<n>` when `of` is not known. A
   live draft and a waiting draft show a green dot and "Live draft". The word
   "Live" is in the chip, so the color is not the only signal.
+- **Live.** The control shows when `switch` is set. It is a toggle button
+  with a dot and the word "Live", so the color is not the only signal.
+  `aria-pressed` is `true` on a live or a waiting draft. A click goes to
+  `switch` in the same tab, with the query and the hash of the host page.
 - **Export.** The control shows when `export.formats` has a format of the
   kind. The menu lists the formats of the kind that are in `formats`, each
   with a line that tells what the file is:
