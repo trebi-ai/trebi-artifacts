@@ -39,6 +39,11 @@
 	#updated button:hover, #updated button:focus-visible { background: color-mix(in srgb, currentColor 14%, transparent); }
 	.bar .chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px; border: 1px solid var(--t-border, color-mix(in srgb, CanvasText 15%, transparent)); border-radius: 999px; background: var(--t-surface, var(--t-panel, Canvas)); font-size: 11px; color: var(--t-muted, color-mix(in srgb, CanvasText 62%, Canvas)); white-space: nowrap; }
 	.bar .chip[hidden] { display: none; }
+	#live { display: inline-flex; align-items: center; gap: 6px; }
+	#live[hidden] { display: none; }
+	#live .dot { width: 6px; height: 6px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid currentColor; }
+	#live[aria-pressed="true"] { color: var(--t-primary, LinkText); border-color: currentColor; background: var(--t-accent-soft, color-mix(in srgb, LinkText 12%, transparent)); }
+	#live[aria-pressed="true"] .dot { border: 0; background: var(--t-ok, #1fb386); }
 	.bar .chip.live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--t-ok, #1fb386); }
 	.bar .tools { position: relative; display: flex; align-items: center; gap: 6px; }
 	#export-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 4; min-width: 250px; padding: 6px; background: var(--t-panel, Canvas); border: 1px solid var(--t-border, color-mix(in srgb, CanvasText 15%, transparent)); border-radius: 8px; box-shadow: 0 10px 28px rgb(0 0 0 / .28); }
@@ -75,6 +80,7 @@
 		<span class="grow"></span>
 		<div id="updated" role="status" aria-live="polite" hidden><span class="dot"></span><span id="updated-text"></span><button id="updated-show" type="button">Show</button><button id="updated-close" type="button" aria-label="Close">×</button></div>
 		<div class="tools">
+			<button id="live" type="button" aria-pressed="false" hidden><span class="dot"></span>Live</button>
 			<button id="share" type="button" aria-haspopup="dialog" aria-expanded="false" hidden>Share</button>
 			<div id="share-pop" role="dialog" aria-label="Share" hidden></div>
 			<button id="export" type="button" aria-haspopup="menu" aria-expanded="false" hidden>Export</button>
