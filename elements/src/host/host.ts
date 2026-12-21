@@ -9,6 +9,13 @@ import {
 	type ScrollAnchor,
 } from "../runtime/protocol";
 import { type ExportConfig, menuRows, type Row, runExport, safeName } from "./export";
+import {
+	type AgentSession,
+	readLink,
+	type SessionConfig,
+	type SessionLink,
+	sessionChip,
+} from "./sessionChip";
 import type { PopoverState, Share, ShareConfig } from "./share";
 import { applyState, type HostState, type StateView } from "./state";
 import type { Picker, PickerConfig, Timeline } from "./versions";
@@ -31,6 +38,7 @@ interface HostConfig {
 	icon?: string;
 	export?: ExportConfig;
 	share?: ShareConfig;
+	session?: SessionConfig;
 	switch?: string;
 	timeline?: Timeline;
 	follow?: boolean;
@@ -773,7 +781,7 @@ function menuKeys(ev: KeyboardEvent, menu: HTMLElement, btn: HTMLElement, close:
 			return;
 		case "ArrowUp":
 			ev.preventDefault();
-			items[(at - 1 + items.length) % items.length]?.focus();
+			items[at < 1 ? items.length - 1 : at - 1]?.focus();
 			return;
 		case "Home":
 			ev.preventDefault();
@@ -884,12 +892,18 @@ async function snapshotNow(): Promise<number> {
 // The comment layer of a later version and the tests call these two functions.
 (window as unknown as { trebiHost: unknown }).trebiHost = { freezeAt, snapshotNow };
 
-// A click elsewhere closes an open menu. A button toggles its own menu with its click.
+// A click elsewhere closes an open menu or picker. A button toggles its own menu with its click.
 document.addEventListener("pointerdown", (ev) => {
 	if (!exportMenu.hidden && ev.target !== exportBtn && !exportMenu.contains(ev.target as Node))
 		closeExport();
 	if (!picker.menu.hidden && ev.target !== picker.btn && !picker.menu.contains(ev.target as Node))
 		closeVersions();
+	if (
+		!sessionPop.hidden &&
+		!sessionBtn.contains(ev.target as Node) &&
+		!sessionPop.contains(ev.target as Node)
+	)
+		closeSession();
 });
 
 // The Share control. share.ts is a lazy chunk: the host page loads it at the first click.
@@ -996,8 +1010,8 @@ shareBtn.addEventListener("click", () => {
 	else closeShare();
 });
 
-/** The text of an error of the share routes. */
-function shareError(err: unknown): string {
+/** The message of an error of a route of the host. */
+function messageOf(err: unknown): string {
 	return err instanceof Error ? err.message : String(err);
 }
 
@@ -1044,7 +1058,7 @@ sharePop.addEventListener("click", async (ev) => {
 		}
 	} catch (err) {
 		button.disabled = false;
-		showBanner(shareError(err));
+		showBanner(messageOf(err));
 	}
 });
 
@@ -1056,16 +1070,10 @@ sharePop.addEventListener("change", (ev) => {
 	void renderShare();
 });
 
-// Escape closes the popover; Tab stays inside it while it is open.
-sharePop.addEventListener("keydown", (ev) => {
-	if (ev.key === "Escape") {
-		ev.preventDefault();
-		closeShare();
-		shareBtn.focus();
-		return;
-	}
+/** Keeps Tab inside an open popover: Tab from the last control goes to the first, and Shift+Tab from the first goes to the last. */
+function trapTab(ev: KeyboardEvent, pop: HTMLElement): void {
 	if (ev.key !== "Tab") return;
-	const items = [...sharePop.querySelectorAll<HTMLElement>("input, button, a[href]")].filter(
+	const items = [...pop.querySelectorAll<HTMLElement>("button, input, a[href]")].filter(
 		(item) => !(item as HTMLButtonElement).disabled,
 	);
 	const first = items[0];
@@ -1078,6 +1086,117 @@ sharePop.addEventListener("keydown", (ev) => {
 		ev.preventDefault();
 		first.focus();
 	}
+}
+
+// Escape closes the popover and returns the focus to Share. Tab stays inside while it is open.
+sharePop.addEventListener("keydown", (ev) => {
+	if (ev.key === "Escape") {
+		ev.preventDefault();
+		closeShare();
+		shareBtn.focus();
+		return;
+	}
+	trapTab(ev, sharePop);
+});
+
+// The session chip shows the link of the artifact to an agent session. sessionChip.ts is eager,
+// so the chip reads the link at load. session.ts is a lazy chunk: the picker loads at the first
+// click on the chip.
+const sessionBtn = document.getElementById("session") as HTMLButtonElement;
+const sessionSym = document.getElementById("session-sym") as HTMLElement;
+const sessionText = document.getElementById("session-text") as HTMLElement;
+const sessionState = document.getElementById("session-state") as HTMLElement;
+const sessionPop = document.getElementById("session-pop") as HTMLDivElement;
+const sessionCfg = cfg.session;
+
+let link: SessionLink = { state: "none" };
+/** The sessions of the last list. An open picker draws them again after a change of the link. */
+let sessionRows: AgentSession[] = [];
+let sessionLoading: Promise<typeof import("./session")> | null = null;
+
+function loadSession(): Promise<typeof import("./session")> {
+	sessionLoading ??= import("./session");
+	return sessionLoading;
+}
+
+/** Keeps the link, draws the chip, and draws an open picker. */
+async function showLink(next: SessionLink): Promise<void> {
+	link = next;
+	const view = sessionChip(link);
+	sessionSym.textContent = view.symbol;
+	sessionText.textContent = view.text;
+	sessionState.textContent = view.state ? `· ${view.state}` : "";
+	sessionBtn.dataset.state = link.state;
+	sessionBtn.hidden = false;
+	if (!sessionPop.hidden) (await loadSession()).renderPicker(sessionPop, link, sessionRows);
+}
+
+/** Reads the link. A read that fails keeps the chip and shows no banner. */
+function readSession(): void {
+	if (sessionCfg)
+		void readLink(sessionCfg)
+			.then(showLink)
+			.catch(() => undefined);
+}
+
+function closeSession(): void {
+	if (sessionPop.hidden) return;
+	sessionPop.hidden = true;
+	sessionPop.replaceChildren();
+	sessionBtn.setAttribute("aria-expanded", "false");
+}
+
+/** Opens the picker when its list arrives. An error closes it and shows in the banner. */
+async function openSession(session: SessionConfig): Promise<void> {
+	sessionPop.hidden = false;
+	sessionBtn.setAttribute("aria-expanded", "true");
+	sessionPop.focus();
+	try {
+		const mod = await loadSession();
+		sessionRows = await mod.listSessions(session);
+		mod.renderPicker(sessionPop, link, sessionRows);
+	} catch (err) {
+		closeSession();
+		showBanner(messageOf(err));
+	}
+}
+
+if (sessionCfg) {
+	readSession();
+	// The link can change while the page is open: read it again while the tab shows.
+	const readWhenVisible = () => {
+		if (document.visibilityState === "visible") readSession();
+	};
+	setInterval(readWhenVisible, 20_000);
+	document.addEventListener("visibilitychange", readWhenVisible);
+}
+
+sessionBtn.addEventListener("click", () => {
+	if (!sessionCfg) return;
+	if (sessionPop.hidden) void openSession(sessionCfg);
+	else closeSession();
+});
+
+/** A row links its session. Unlink clears the link. An error shows in the banner. */
+sessionPop.addEventListener("click", async (ev) => {
+	const control = (ev.target as HTMLElement).closest<HTMLElement>("[data-session]");
+	if (!control || !sessionCfg) return;
+	try {
+		const mod = await loadSession();
+		showLink(await mod.setLink(sessionCfg, control.dataset.session ?? ""));
+	} catch (err) {
+		showBanner(messageOf(err));
+	}
+});
+
+// The arrows move between the rows. Escape closes the picker and returns the focus to the chip.
+// Tab stays inside.
+sessionPop.addEventListener("keydown", (ev) => {
+	if (ev.key === "Tab") {
+		trapTab(ev, sessionPop);
+		return;
+	}
+	menuKeys(ev, sessionPop, sessionBtn, closeSession);
 });
 
 // A click elsewhere closes the popover.

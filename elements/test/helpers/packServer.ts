@@ -8,11 +8,51 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { buildSync } from "esbuild";
+import type { AgentSession, SessionLink } from "../../src/host/sessionChip";
 
 const root = path.resolve(import.meta.dirname, "../..");
 
 /** The dataset that the server offers at /a/<id>/data/deals/. It is the fixture of trebi. */
 const datasetDir = path.join(root, "../contract/dataset");
+
+/** The three sessions that the session route of a test lists. The last turn of s1 and of s2 was 3 min ago. A POST links s1 live and s2 queued. s3 ends before a pick: the POST answers 409. */
+function sessions(): AgentSession[] {
+	const lastTurn = new Date(Date.now() - 185_000).toISOString();
+	return [
+		{
+			id: "s1",
+			agent: "claude",
+			title: "plan the header of the page",
+			folder: "/Users/me/Projects/acme",
+			lastTurn,
+		},
+		{
+			id: "s2",
+			agent: "opencode",
+			title: "write the guide of the chart",
+			folder: "/Users/me/Projects/acme-web",
+			lastTurn,
+		},
+		{
+			id: "s3",
+			agent: "claude",
+			title: "refactor the store",
+			folder: "/Users/me/Projects/acme-api",
+		},
+	];
+}
+const NO_LINK: SessionLink = { state: "none" };
+/** A link to a session that ended: s3 before its end. */
+const BROKEN: SessionLink = {
+	state: "broken",
+	session: {
+		id: "s3",
+		agent: "claude",
+		title: "refactor the store",
+		folder: "/Users/me/Projects/acme-api",
+	},
+	reason: "The session ended.",
+};
 
 interface Manifest {
 	files: Record<string, { sha256: string; encoding?: string; immutable: boolean }>;
@@ -145,6 +185,11 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 		}[]
 	>();
 	const shareLog: { key: string; method: string; version: number | null }[] = [];
+	// The link of a test, by key. A key starts with no link, a key that starts with "b" starts
+	// with a broken link, and a key that starts with "e" lists no running session. sessionLog
+	// holds the calls that the session route got.
+	const links = new Map<string, SessionLink>();
+	const sessionLog: { key: string; method: string; route: string; session: string | null }[] = [];
 
 	const send = (
 		res: ServerResponse,
@@ -401,6 +446,52 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 			return send(res, 200, JSON.stringify(exportLog), { "Content-Type": "application/json" });
 		if (url.pathname === "/__share/log")
 			return send(res, 200, JSON.stringify(shareLog), { "Content-Type": "application/json" });
+		if (url.pathname === "/__session/log")
+			return send(res, 200, JSON.stringify(sessionLog), { "Content-Type": "application/json" });
+		// The session route of a test: GET gives the link, GET /sessions lists the sessions, and POST
+		// {session} sets the link. An empty session clears it.
+		const ses = /^\/__session\/([^/]+)(\/sessions)?$/.exec(url.pathname);
+		if (ses) {
+			const key = ses[1] as string;
+			const json = (status: number, value: unknown) =>
+				send(res, status, JSON.stringify(value), { "Content-Type": "application/json" });
+			const refuse = () =>
+				json(405, { error: { code: "invalid", message: "the route answers GET and POST" } });
+			if (ses[2] === "/sessions") {
+				if (req.method !== "GET") return refuse();
+				sessionLog.push({ key, method: "GET", route: "sessions", session: null });
+				return json(200, { sessions: key.startsWith("e") ? [] : sessions() });
+			}
+			if (req.method === "GET") {
+				sessionLog.push({ key, method: "GET", route: "link", session: null });
+				return json(200, links.get(key) ?? (key.startsWith("b") ? BROKEN : NO_LINK));
+			}
+			if (req.method !== "POST") return refuse();
+			const chunks: Buffer[] = [];
+			req.on("data", (c: Buffer) => chunks.push(c));
+			req.on("end", () => {
+				const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}") as {
+					session?: unknown;
+				};
+				const id = typeof body.session === "string" ? body.session : "";
+				sessionLog.push({ key, method: "POST", route: "link", session: id });
+				if (id === "s3")
+					return json(409, {
+						error: { code: "conflict", message: "The session ended. Link a running session." },
+					});
+				const s = sessions().find((item) => item.id === id);
+				if (!s && id !== "")
+					return json(404, { error: { code: "not_found", message: `No session ${id}.` } });
+				const link: SessionLink = s
+					? id === "s2"
+						? { state: "queued", session: s, reason: "The agent works." }
+						: { state: "live", session: s }
+					: NO_LINK;
+				links.set(key, link);
+				json(200, link);
+			});
+			return;
+		}
 		// The share route of a test: GET lists, POST makes one, POST <id>/revoke ends one.
 		let sm = /^\/__share\/([^/]+)$/.exec(url.pathname);
 		if (sm) {

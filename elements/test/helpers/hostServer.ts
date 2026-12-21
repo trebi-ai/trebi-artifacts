@@ -39,6 +39,7 @@ interface HostTestConfig {
 	version_url?: string;
 	latest_url?: string;
 	snapshot?: string;
+	session?: { url: string };
 	export?: { url: string; formats: string[] };
 	share?: { url: string; version: number; scopes: unknown[] };
 }
@@ -49,6 +50,7 @@ function hostCSP(cfg: HostTestConfig): string {
 	if (cfg.reload) connect.push(cfg.reload);
 	if (cfg.export) connect.push(cfg.export.url);
 	if (cfg.share) connect.push(cfg.share.url, `${cfg.share.url}/`);
+	if (cfg.session) connect.push(cfg.session.url, `${cfg.session.url}/`);
 	if (cfg.snapshot) connect.push(cfg.snapshot);
 	return [
 		"default-src 'none'",

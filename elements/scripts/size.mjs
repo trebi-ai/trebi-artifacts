@@ -58,6 +58,8 @@ const dataChunks = {
 	"chunks/patch-": 6 * 1024,
 	// The print view of a canvas. Only a canvas with ?print=1 loads it.
 	"chunks/print-": 8 * 1024,
+	// The picker of the linked agent session. Only a click on the session chip loads it.
+	"chunks/session-": 3 * 1024,
 };
 
 // The files that DuckDB loads from assets/. The limits are gzip sizes in bytes.
