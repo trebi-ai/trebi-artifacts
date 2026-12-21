@@ -894,6 +894,47 @@ func TestServeHostNoTimelineKeepsSwitch(t *testing.T) {
 	}
 }
 
+// TestServeHostSessionConfig: the config has the session route with the id of
+// the artifact in place of {id}, and the CSP connect-src has the route and its
+// folder, for the list of the sessions. With no route, the config has no
+// session and the CSP has no source for it.
+func TestServeHostSessionConfig(t *testing.T) {
+	t.Parallel()
+	h, _ := bundleHost(t, map[string]string{"index.html": "<!doctype html><html><body>plain</body></html>"}, artifacts.HostOptions{})
+	token := linkToken(t, h)
+	cfg, w := servedConfig(t, h, token, artifacts.HostPageOptions{Session: &artifacts.HostSession{URL: "/v1/artifacts/{id}/session"}})
+	if cfg.Session == nil || cfg.Session.URL != "/v1/artifacts/art_1/session" {
+		t.Fatalf("session = %+v", cfg.Session)
+	}
+	if raw := pageConfig(t, w); !bytes.Contains(raw, []byte(`"session":{"url":"/v1/artifacts/art_1/session"}`)) {
+		t.Errorf("the page has no session route: %s", raw)
+	}
+	const route = "http://example.com/v1/artifacts/art_1/session"
+	if connect := cspDirective(w.Header().Get("Content-Security-Policy"), "connect-src"); connect != "http://example.com/bridge http://example.com/bridge/confirm "+route+" "+route+"/" {
+		t.Errorf("connect-src = %q", connect)
+	}
+	// The route comes after the share route and before the snapshot route.
+	_, w = servedConfig(t, h, token, artifacts.HostPageOptions{
+		Share:    &artifacts.HostShare{URL: "/v1/artifacts/{id}/share"},
+		Session:  &artifacts.HostSession{URL: "/v1/artifacts/{id}/session"},
+		Snapshot: "/v1/artifacts/art_1/snapshot",
+	})
+	const want = "http://example.com/bridge http://example.com/bridge/confirm http://example.com/v1/artifacts/art_1/share http://example.com/v1/artifacts/art_1/share/ " +
+		route + " " + route + "/ http://example.com/v1/artifacts/art_1/snapshot"
+	if connect := cspDirective(w.Header().Get("Content-Security-Policy"), "connect-src"); connect != want {
+		t.Errorf("connect-src with share and snapshot = %q", connect)
+	}
+	// No session route: no session in the config and no source in the CSP.
+	for _, o := range []artifacts.HostPageOptions{{}, {Session: &artifacts.HostSession{}}} {
+		cfg, w = servedConfig(t, h, token, o)
+		raw := pageConfig(t, w)
+		connect := cspDirective(w.Header().Get("Content-Security-Policy"), "connect-src")
+		if cfg.Session != nil || bytes.Contains(raw, []byte(`"session"`)) || strings.Contains(connect, "session") || connect != "http://example.com/bridge http://example.com/bridge/confirm" {
+			t.Errorf("no session route: %+v, config %s, connect-src %q", cfg.Session, raw, connect)
+		}
+	}
+}
+
 // pageConfig gives the JSON of the config in the body of a host page.
 func pageConfig(t *testing.T, w *httptest.ResponseRecorder) []byte {
 	t.Helper()

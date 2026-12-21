@@ -33,6 +33,9 @@ type HostPageOptions struct {
 	Export *HostExport
 	// Share is the share route of the host. Nil hides the Share control.
 	Share *HostShare
+	// Session is the session route of the host for the linked agent session.
+	// Nil hides the session chip.
+	Session *HostSession
 	// Switch is the address of the other view of the artifact: the live draft
 	// from a saved version, the newest saved version from the live draft.
 	// Empty hides the Live control. A Timeline hides it too.
@@ -140,6 +143,66 @@ type HostShareConfig struct {
 	Scopes  []ShareScope `json:"scopes"`
 }
 
+// HostSession is the session route of the host for one artifact. URL may hold
+// {id}, which becomes the artifact id. The host page reads the link of the
+// artifact to an agent session with a GET on URL, lists the sessions that the
+// host can link with a GET on URL/sessions, and sets or clears the link with a
+// POST of HostSessionSet on URL. Nil hides the session chip.
+type HostSession struct {
+	URL string
+}
+
+// HostSessionConfig is the session route in the config of the host page.
+type HostSessionConfig struct {
+	URL string `json:"url"`
+}
+
+// HostSessionState is the state of the link of an artifact to an agent session.
+type HostSessionState string
+
+const (
+	// HostSessionLive is a link to a session that can get a message now.
+	HostSessionLive HostSessionState = "live"
+	// HostSessionQueued is a link to a session that gets a message at its next turn.
+	HostSessionQueued HostSessionState = "queued"
+	// HostSessionBroken is a link to a session that ended, or that the host does not see.
+	HostSessionBroken HostSessionState = "broken"
+	// HostSessionNone is an artifact with no link.
+	HostSessionNone HostSessionState = "none"
+)
+
+// HostAgentSession is one agent session that the host can link to the artifact.
+// Agent is the name of the coding agent, for example "claude". LastTurn is
+// when the session did its last turn.
+type HostAgentSession struct {
+	ID       string     `json:"id"`
+	Agent    string     `json:"agent"`
+	Title    string     `json:"title,omitempty"`
+	Folder   string     `json:"folder,omitempty"`
+	LastTurn *time.Time `json:"lastTurn,omitempty"`
+}
+
+// HostSessionLink is the link of an artifact to an agent session. Session is
+// nil when the artifact has no link. Reason is a line for people that tells
+// why the state is not live.
+type HostSessionLink struct {
+	State   HostSessionState  `json:"state"`
+	Session *HostAgentSession `json:"session,omitempty"`
+	Reason  string            `json:"reason,omitempty"`
+}
+
+// HostSessionList is the answer of the list route: the running agent sessions
+// that the host can link to the artifact.
+type HostSessionList struct {
+	Sessions []HostAgentSession `json:"sessions"`
+}
+
+// HostSessionSet is the body of the POST that sets the link. Session is the id
+// of an agent session. An empty Session clears the link.
+type HostSessionSet struct {
+	Session string `json:"session"`
+}
+
 // HostConfig is the JSON that the host page reads at the marker. V is 1.
 // Page is the content link of the page. Cap is its token. Bridge and Reload
 // are the routes that the host page may call. Ready is the answer to hello
@@ -147,10 +210,11 @@ type HostShareConfig struct {
 // frame; Popups adds the popup flags to the sandbox of the page. State, N,
 // and Of make the version chip and the mark of the tab. Icon is a data URL
 // that replaces the mark. Export is the export route. Share is the share
-// route with its scopes. Switch is the address of the other view. Timeline is
-// the list of versions with the count of changed files: it hides the chip and
-// the Live control. Follow says that the page follows the newest state.
-// VersionURL, LatestURL and Snapshot are the routes of the version picker.
+// route with its scopes. Session is the route of the linked agent session.
+// Switch is the address of the other view. Timeline is the list of versions
+// with the count of changed files: it hides the chip and the Live control.
+// Follow says that the page follows the newest state. VersionURL, LatestURL
+// and Snapshot are the routes of the version picker.
 type HostConfig struct {
 	V      int               `json:"v"`
 	Page   string            `json:"page"`
@@ -168,7 +232,9 @@ type HostConfig struct {
 	Icon   string            `json:"icon,omitempty"`
 	Export *HostExportConfig `json:"export,omitempty"`
 	Share  *HostShareConfig  `json:"share,omitempty"`
-	Switch string            `json:"switch,omitempty"`
+	// Session is nil for a host that shows no session chip.
+	Session *HostSessionConfig `json:"session,omitempty"`
+	Switch  string             `json:"switch,omitempty"`
 	// Timeline is nil for a host that has no version picker.
 	Timeline   *HostTimeline `json:"timeline,omitempty"`
 	Follow     bool          `json:"follow,omitempty"`
@@ -184,10 +250,10 @@ const hostMarker = "<!--trebi:host-->"
 // of the runtime folder, and it may call only the routes of its config.
 // origin is scheme://host, with no path. connect lists the routes that the
 // page may call, from the root of the origin: the bridge, its confirm route,
-// the reload, the export, the share route and the snapshot route. The share
-// route also lists its folder with a slash, so that the revoke calls of its
-// children pass. The addresses of the version picker are not routes that the
-// page calls: the browser goes to them.
+// the reload, the export, the share route, the session route and the snapshot
+// route. The share route and the session route also list their folder with a
+// slash, so that the calls to their children pass. The addresses of the
+// version picker are not routes that the page calls: the browser goes to them.
 func hostCSP(origin string, connect []string, cap string) string {
 	srcs := make([]string, 0, len(connect))
 	for _, route := range connect {
@@ -279,6 +345,11 @@ func (h *Host) ServeHost(w http.ResponseWriter, r *http.Request, token string, o
 		shareURL = strings.ReplaceAll(o.Share.URL, "{id}", c.ArtifactID)
 		cfg.Share = &HostShareConfig{URL: shareURL, Version: o.Share.Version, Scopes: o.Share.Scopes}
 	}
+	var sessionURL string
+	if o.Session != nil && o.Session.URL != "" {
+		sessionURL = strings.ReplaceAll(o.Session.URL, "{id}", c.ArtifactID)
+		cfg.Session = &HostSessionConfig{URL: sessionURL}
+	}
 	if v.Manifest != nil && v.Manifest.Icon != "" {
 		cfg.Icon = h.iconOf(r.Context(), v)
 	}
@@ -303,6 +374,9 @@ func (h *Host) ServeHost(w http.ResponseWriter, r *http.Request, token string, o
 	connect := []string{bridge, bridge + "/confirm", o.Reload, exportURL}
 	if shareURL != "" {
 		connect = append(connect, shareURL, shareURL+"/")
+	}
+	if sessionURL != "" {
+		connect = append(connect, sessionURL, sessionURL+"/")
 	}
 	connect = append(connect, o.Snapshot)
 	hdr.Set("Content-Security-Policy", hostCSP(scheme+"://"+host, connect, token))

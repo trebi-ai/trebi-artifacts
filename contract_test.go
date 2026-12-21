@@ -107,6 +107,12 @@ func TestContractFixtures(t *testing.T) {
 			v = &ConfirmDenied{}
 		case strings.HasPrefix(base, "host-config."):
 			v = &HostConfig{}
+		case strings.HasPrefix(base, "host-session.link."):
+			v = &HostSessionLink{}
+		case strings.HasPrefix(base, "host-session.list."):
+			v = &HostSessionList{}
+		case strings.HasPrefix(base, "host-session.set."):
+			v = &HostSessionSet{}
 		case base == "dataset-index.v1.json" || strings.HasSuffix(p, "_dataset.json"):
 			v = &DatasetIndex{}
 		}

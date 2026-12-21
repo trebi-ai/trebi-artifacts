@@ -1,0 +1,17 @@
+{
+  "sessions": [
+    {
+      "id": "cli:9f1c4a7e2b6d",
+      "agent": "claude",
+      "title": "plan the header of the page",
+      "folder": "/Users/me/Projects/acme",
+      "lastTurn": "2026-12-21T10:00:00Z"
+    },
+    {
+      "id": "run:4c2e81f0",
+      "agent": "opencode",
+      "title": "fix the tests of the chart",
+      "folder": "/Users/me/Projects/acme"
+    }
+  ]
+}
