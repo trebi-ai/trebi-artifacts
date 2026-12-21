@@ -118,6 +118,12 @@ export interface HostEventData {
 	"scroll.restore": { x: number; y: number; anchor?: ScrollAnchor };
 	/** Shows a change of the page: `target` is the opaque id of a `page.patched` change. `board` is a board of a canvas: the canvas viewer centers it. */
 	"live.jump": { target?: string; board?: string };
+	/** Comment mode is on or off. On, the page takes the element or the text that the person picks. */
+	"comment.mode": { on: boolean };
+	/** One pin for each thread of the version on screen. `n` is the number of that version. */
+	"comment.pins": { pins: Pin[] };
+	/** The canvas viewer to a board: the pointer is at this point of the board, in its pixels. `pick` asks for an anchor. */
+	"comment.probe": { x: number; y: number; pick?: boolean };
 }
 export type HostEventName = keyof HostEventData;
 
@@ -147,6 +153,14 @@ export interface PageEventData {
 	"page.patched": { changes: Change[]; board?: string };
 	/** The page cannot patch: the host, or the canvas viewer for a board, makes a new frame and returns to `anchor`. */
 	"page.remount": { anchor?: ScrollAnchor };
+	/** The element or the text that the person picked for a comment. A board in Play sends it to the canvas viewer. */
+	"comment.pick": { anchor: Anchor };
+	/** A key that the person pressed in the frame: `c` or `Escape`. */
+	"comment.key": { key: "c" | "Escape" };
+	/** A board answers `comment.probe`: the box of the element at the point, and its anchor when the viewer asked for a pick. */
+	"comment.hit": { box?: Box; anchor?: Anchor };
+	/** A board answers `comment.pins`: the box of each element of a pin, by comment id. */
+	"comment.boxes": { boxes: Record<string, Box> };
 }
 
 /** The element that keeps the place of the reader across a change. `path` is a child-index path from `body`. */
@@ -280,15 +294,35 @@ export interface BlockImage {
 	svg?: string;
 }
 
-/** A text-quote selector. `block` alone is the whole block. */
+/** A rectangle in pixels of the document of a page, or of a board of a canvas. */
+export interface Box {
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+}
+
+/** An element of a page. `oid` is its `data-oid`, `id` its id, and `path` a CSS path from `body`: each step is the tag name and the 1-based place of the element among the siblings of that tag, for example `body/main/p[2]`. `text` is an excerpt of at most 80 characters. `box` is its rectangle when the page sent it. */
+export interface ElementAnchor {
+	oid?: string;
+	id?: string;
+	path?: string;
+	tag: string;
+	text?: string;
+	box?: Box;
+}
+
+/** A place in a doc, a page, or a board. `block` alone is the whole block. `quote` is text; `prefix` and `suffix` tell equal quotes apart. `board` is a board of a canvas. `element` is an element of a page. A text anchor of a page can also have the element of the block that holds the quote. */
 export interface Anchor {
 	block?: string;
 	quote?: string;
 	prefix?: string;
 	suffix?: string;
+	board?: string;
+	element?: ElementAnchor;
 }
 
-export type CommentState = "open" | "sent" | "resolved";
+export type CommentState = "pending" | "open" | "sent" | "addressed" | "resolved";
 
 export interface CommentRecord {
 	id: string;
@@ -300,11 +334,61 @@ export interface CommentRecord {
 	author_kind: string;
 	author: string;
 	state: CommentState;
+	/** The submit that sent the comment. */
+	batch?: string;
+	/** The version that the answer of the agent names. */
+	addressed?: number;
 	orphaned?: boolean;
 	conversation_id?: string;
 	revision: number;
 	created_at: string;
 	updated_at: string;
+}
+
+/** One submit of the pending comments of a version. `comments` lists their ids. */
+export interface Batch {
+	id: string;
+	artifact_id: string;
+	version: number;
+	note: string;
+	comments: string[];
+	author: string;
+	created_at: string;
+}
+
+/** The body of the POST that adds a comment, or a reply with `parent_id`, to the comments route. */
+export interface CommentNewArgs {
+	version: number;
+	anchor: Anchor;
+	text: string;
+	parent_id?: string;
+}
+
+/** The body of the POST that changes the text of a pending comment. */
+export interface CommentEditArgs {
+	text: string;
+}
+
+/** The body of the POST that sends the pending comments of a version as one batch. */
+export interface CommentSubmitArgs {
+	version: number;
+	note: string;
+}
+
+/** The data of one `comments` frame of the stream of the comments route. The page reads the list again. */
+export interface CommentChange {
+	artifact_id: string;
+	comment: string;
+	state: CommentState;
+	revision: number;
+}
+
+/** One pin on the page: a thread of the version on screen. `n` is the number of that version. */
+export interface Pin {
+	id: string;
+	n: number;
+	state: CommentState;
+	anchor: Anchor;
 }
 
 export interface CommentsListArgs {

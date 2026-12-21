@@ -51,14 +51,25 @@ describe("trebi-artifact/1 fixtures", () => {
 			"page.live",
 			"page.patched",
 			"page.remount",
+			"comment.pick",
+			"comment.key",
 		] as const) {
 			const f = fixture(`event.${name}`) as { data: never };
 			expect(encodeEvent(name, f.data), name).toEqual(fixture(`event.${name}`));
 		}
-		for (const name of ["files.changed", "scroll.restore", "live.jump"] as const) {
+		for (const name of [
+			"files.changed",
+			"scroll.restore",
+			"live.jump",
+			"comment.mode",
+			"comment.pins",
+		] as const) {
 			const f = fixture(`event.${name}`) as { data: never };
 			expect(encodeEvent(name, f.data), name).toEqual(fixture(`event.${name}`));
 		}
+		// The same event with a text anchor: the quote, the text around it, and the element of its block.
+		const pickText = fixture("event.comment.pick.text") as { data: never };
+		expect(encodeEvent("comment.pick", pickText.data)).toEqual(fixture("event.comment.pick.text"));
 		// The same events for a board of a canvas: the viewer names the board, and Show goes to it.
 		const patchedBoard = fixture("event.page.patched.board") as { data: never };
 		expect(encodeEvent("page.patched", patchedBoard.data)).toEqual(
