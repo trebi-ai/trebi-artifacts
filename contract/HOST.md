@@ -32,6 +32,7 @@ element. The host page has no inline script.
 | `icon` | string? | A data URL of the picture of the tab, made from the `icon` file of the manifest (PNG, SVG, ICO, or WebP, at most 64 KiB). When it is absent, the tab shows the mark of the state. |
 | `export` | `Export`? | The export route of the host: `url` (the route, with the id of the artifact in place of `{id}`) and `formats` (the formats that the route answers, in the order of the menu). Absent hides the Export control. |
 | `share` | `Share`? | The share route of the host: `url` (the route, with the id of the artifact in place of `{id}`), `version` (the number of the open page, for "Only v<n>"), and `scopes` (each `{scope, label, detail?, available, reason?}`; a scope that is off shows its reason and has no button). Absent hides the Share control. |
+| `session` | `Session`? | The route of the linked agent session: `url` (the route, with the id of the artifact in place of `{id}`). The page reads the link with `GET <url>`, lists the sessions with `GET <url>/sessions`, and sets or clears the link with `POST <url>`. Absent hides the session chip. |
 | `switch` | string? | The address of the other view of the artifact: the live draft when `state` is absent, the newest saved version when `state` is `live` or `waiting`. Absent hides the Live control. A `timeline` hides it too. |
 | `timeline` | `Timeline`? | The version picker of the page: `versions` (the saved versions, newest first, each `{n, at, by?, label?}`; `[]` when the artifact has no version) and `changed` (the count of files of the newest state that differ from the newest version; each file counts when there is no version). It hides the version chip and the Live control. Absent keeps them. |
 | `follow` | bool? | `true` on a page that shows the newest state: `files` events reach the page, and the frame gets `?live=1`. Absent is a fixed view of one version: a `files` event changes nothing in the frame, and the page uses only the `timeline` events. |
@@ -39,7 +40,7 @@ element. The host page has no inline script.
 | `latest_url` | string? | The address of the page that follows the newest state. It is the row "Latest" of the picker, the button "Go to latest", and the button "Show" of the pill. |
 | `snapshot` | string? | The route that saves the newest state as a version. The page posts `{}` to it. Absent makes `snapshotNow` reject. |
 
-The fixtures are `host-config.json` (with `bridge`), `host-config.static.json` (with `ready`), `host-config.export.json` (with `export`), `host-config.share.json` (with `export` and `share`), `host-config.live.json` (with `state` and `switch`), `host-config.follow.json` (with `timeline`, `follow`, the two addresses, and `snapshot`), and `host-config.fixed.json` (the same with no `follow`).
+The fixtures are `host-config.json` (with `bridge`), `host-config.static.json` (with `ready`), `host-config.export.json` (with `export`), `host-config.share.json` (with `export` and `share`), `host-config.session.json` (with `session`), `host-config.live.json` (with `state` and `switch`), `host-config.follow.json` (with `timeline`, `follow`, the two addresses, and `snapshot`), and `host-config.fixed.json` (the same with no `follow`).
 
 ## The frame
 
@@ -47,7 +48,7 @@ The host page frames `page` with `sandbox="allow-scripts"`, plus `allow-popups a
 
 ## The header
 
-The bar shows the title, the version chip, and Play for a canvas. At the right, the "Updated" pill comes before the group of controls. The group holds Live, Share and Export. With a `timeline`, the version picker takes the place of the chip, and the pill "N changes since v<n>" and "Go to latest" come after the picker.
+The bar shows the title, the version chip, the session chip, and Play for a canvas. At the right, the "Updated" pill comes before the group of controls. The group holds Live, Share and Export. With a `timeline`, the version picker takes the place of the chip, and the pill "N changes since v<n>" and "Go to latest" come after the picker.
 
 - **The version picker.** It shows when `timeline` is set and the config gives an address for a row. A page that follows shows "Latest · in progress" while files changed since the newest version or there is no version, and "Latest · v<n>" when the newest state is the newest version. A fixed page shows "v<n> · latest" on the newest version and "v<n> · old" on another version. A solid ring marks a saved version. A dashed amber ring marks a state in progress, so the color is not the only signal. A click, Enter or Space opens the menu: the row "Latest" with the detail "in progress" or the version that the newest state equals, then one row for each version, "v<n> · <label>" with a line "<by> · <time>". The row of the open page has `aria-current="page"` and the focus. A click on a row goes to its address with the query and the hash of the page. The arrow keys and Home and End move between the rows. Escape closes the menu and returns the focus to the picker. Tab closes it. The menu is a lazy chunk: the page loads it when the config has a `timeline`, and a `timeline` event draws the rows of an open menu again.
 - **Go to latest.** The button shows on a fixed page of a version that is not the newest, when `latest_url` is set. A click goes to `latest_url` with the query and the hash of the page.
@@ -80,6 +81,8 @@ The bar shows the title, the version chip, and Play for a canvas. At the right, 
   click on Copy makes the link with `POST <share.url>` and shows "Share link"
   until the answer comes. Escape and a click outside close the popover; the
   focus goes back to Share. Tab stays inside while it is open.
+- **The session chip.** The chip shows when `session` is set. It shows the link of the artifact to an agent session. A symbol and words show the state, so color is not the only signal: "● Linked · live", "◐ Linked · queued", "✕ Link broken", or "○ Not linked". With a session, the words name the agent and its title: "Linked · <agent> · “<title>” · live". The page reads the link at load. Then it reads the link each 20 seconds while the tab shows. It also reads the link at each return to the tab, and after each set. A read that fails keeps the chip as it is, and shows no banner. The chip changes neither the title nor the mark of the tab.
+- **The session picker.** A click on the chip opens the picker. Its heading is "Linked session". It shows the reason of the link and one row for each running session. When the artifact is linked, it also shows an Unlink button. A row shows the agent, the title, the folder, and the time of the last turn: "last turn 3 min ago". The row of the linked session has a check and the word "Linked". When the list is empty, the picker shows "No running sessions". A click on a row, or Enter, links that session. Unlink clears the link. Up and Down move between the rows. Tab stays inside the picker. Escape and a click outside close it, and the focus goes back to the chip. An error shows in the banner with the text of the server.
 - **The tab.** The icon of the tab is the mark of the state: a dark tile with
   a ring. A saved version has a blue ring and a light center dot. A live
   draft has a green ring and a green dot. A waiting draft has an amber dashed
@@ -106,6 +109,9 @@ The host page calls only the routes of its config, and only with `fetch`:
   `error` frame for the request id.
 - `GET <export.url>?format=<format>[&board=<path>]` for the Export menu. The reply is the file, with `Content-Disposition: attachment; filename="..."`. An error is the error envelope of the host.
 - `GET <share.url>` lists the shares of the artifact (`{shares: [{id, url, version, createdAt, revokedAt?}]}`); `POST <share.url>` with `{version}` makes one (0 is the latest); `POST <share.url>/<id>/revoke` ends one. The answer of a share has `version` 0 or no `version` for the latest. A host may keep the ended shares in its list with `revokedAt`: the popover shows the active shares only. An error is the error envelope of the host, and shows in the banner with the text of the server.
+- `GET <session.url>` gives the link of the artifact to an agent session: `{state, session?, reason?}`. `state` is `live`, `queued`, `broken`, or `none`. `session` is the agent session of the link: `{id, agent, title?, folder?, lastTurn?}`. It is absent when there is no link. `agent` is the name of the coding agent. `lastTurn` is a time in RFC 3339. `reason` is a line for people that tells why the state is not live. The fixtures are `host-session.link.json` and `host-session.list.json`.
+- `GET <session.url>/sessions` gives the running sessions that the host can link: `{sessions: [{id, agent, title?, folder?, lastTurn?}]}`.
+- `POST <session.url>` with `{session}`. The id of a session sets the link to that session. An empty `session` clears the link. The answer is the new link, in the shape of the answer of the GET. An error is the error envelope of the host, and shows in the banner with the text of the server. For example, a 409 says that the session ended. The fixture is `host-session.set.json`.
 - `GET <reload>` as an `EventSource`. It writes `: connected`, then `event: timeline` with `data: <Timeline>` when the stream has a timeline, then `event: files` and `data: {"paths":[...]}` for each change, and `event: timeline` after each save. When `trebi.json` is in the paths, the host page loads again in full: the kind of the page can change. When the page is a canvas, or a plain page that sent `page.live`, the host posts `files.changed` with the paths. Else it mounts a new frame and posts `scroll.restore` after the frame loads. A plain message with no event name loads the frame again. A fixed page (`timeline` with no `follow`) uses only the `timeline` events: `files` and a plain message change nothing in its frame.
 - `POST <snapshot>` with `{}`. The answer is `{"version": <n>, "unchanged": <bool>}`: `unchanged` is `true` when the files had no change, and `version` is then the newest version. An error is the error envelope of the host `{error: {code, message}}`, and `snapshotNow` rejects with its message.
 
@@ -122,12 +128,14 @@ the person.
 The CSP of the host page is:
 
 ```
-default-src 'none'; script-src <origin>/_t/; style-src <origin>/_t/ 'unsafe-inline'; connect-src <origin><bridge> <origin><bridge>/confirm [<origin><reload>] [<origin><export>] [<origin><share> <origin><share>/] [<origin><snapshot>]; frame-src <origin>/a/<cap>/; img-src data: <origin>/_t/; base-uri 'none'; form-action 'none'
+default-src 'none'; script-src <origin>/_t/; style-src <origin>/_t/ 'unsafe-inline'; connect-src <origin><bridge> <origin><bridge>/confirm [<origin><reload>] [<origin><export>] [<origin><share> <origin><share>/] [<origin><session> <origin><session>/] [<origin><snapshot>]; frame-src <origin>/a/<cap>/; img-src data: <origin>/_t/; base-uri 'none'; form-action 'none'
 ```
 
 - `connect-src` lists exactly the bridge route, its `/confirm` route, the
   reload route, the export route, the share route, the folder of the
-  share route with a slash, for its revoke calls, and the snapshot route.
+  share route with a slash, for its revoke calls, the session route, the
+  folder of the session route with a slash, for its list of sessions, and
+  the snapshot route.
   `version_url` and `latest_url` are addresses that the browser goes to, not
   routes that the page calls: they are not in the list. It has no `'self'`,
   `*`, or bare origin. A call to any other path, such as `/v1/...`, fails in
@@ -148,12 +156,13 @@ default-src 'none'; script-src <origin>/_t/; style-src <origin>/_t/ 'unsafe-inli
 
 - `GET /h/<cap>/` serves the host page with `Bridge` `/bridge`.
 - `Host.ServeHost` serves one token with the `Bridge`, `Reload`, `State`,
-  `Of`, `Export`, `Share`, `Switch`, `Timeline`, `Follow`, `VersionURL`,
-  `LatestURL`, and `Snapshot` of its options. A nil `Timeline` puts no new
-  field in the config. `Snapshot` goes into `connect-src`. It fills the `icon`
+  `Of`, `Export`, `Share`, `Session`, `Switch`, `Timeline`, `Follow`,
+  `VersionURL`, `LatestURL`, and `Snapshot` of its options. A nil `Timeline`
+  puts no new field in the config. `Snapshot` goes into `connect-src`. It fills the `icon`
   of the config from the manifest of the version. It calls `HostOptions.Allow`
   after it verifies the cap; `ErrCapRevoked` answers 410 with the code
   `revoked`.
+- `HostSession` is the `Session` of the options. Its `URL` may hold `{id}`. The config gets the route with the id of the artifact, and `connect-src` gets the route and the route with a slash. A nil `Session` puts no `session` field in the config and no source in `connect-src`. `HostSessionLink` is the answer of the GET and of the POST. `HostSessionList` is the answer of the list. `HostSessionSet` is the body of the POST. `HostSessionState` has the values `HostSessionLive`, `HostSessionQueued`, `HostSessionBroken`, and `HostSessionNone`.
 - `HostTimeline` is the `Timeline` of the config. `Newest()` gives the number
   of the newest version, or 0. `Progress()` is true when `Changed` is over 0
   or when there is no version.
