@@ -89,6 +89,18 @@ const (
 	EventPageRemount = "page.remount"
 	// EventLiveJump asks the page to show a change of the last patch.
 	EventLiveJump = "live.jump"
+	// The comment events are the comment mode of the host page. It sends
+	// EventCommentMode and EventCommentPins to the page. The page sends back
+	// EventCommentPick and EventCommentKey. The canvas viewer sends
+	// EventCommentProbe to a board in Play, and the board answers with
+	// EventCommentHit and EventCommentBoxes.
+	EventCommentMode  = "comment.mode"
+	EventCommentPick  = "comment.pick"
+	EventCommentPins  = "comment.pins"
+	EventCommentKey   = "comment.key"
+	EventCommentProbe = "comment.probe"
+	EventCommentHit   = "comment.hit"
+	EventCommentBoxes = "comment.boxes"
 )
 
 // Error codes of a bridge error frame. A code is also the code of the /v1
@@ -567,19 +579,23 @@ func (e *ConfirmRequiredError) Error() string {
 // declares it.
 type OpState string
 
-// CommentState is where a thread stands. A user comment that went to the
-// owner agent is sent. The user resolves a thread.
+// CommentState is where a thread stands. A pending comment is not sent yet.
+// Open means that the comment waits for the agent. Sent means that a user
+// comment went to the owner agent. Addressed means that the agent named the
+// version with the change. The user resolves a thread.
 type CommentState string
 
 const (
-	CommentOpen     CommentState = "open"
-	CommentSent     CommentState = "sent"
-	CommentResolved CommentState = "resolved"
+	CommentPending   CommentState = "pending"
+	CommentOpen      CommentState = "open"
+	CommentSent      CommentState = "sent"
+	CommentAddressed CommentState = "addressed"
+	CommentResolved  CommentState = "resolved"
 )
 
 // Valid reports whether c is a state that the protocol knows.
 func (c CommentState) Valid() bool {
-	return c == CommentOpen || c == CommentSent || c == CommentResolved
+	return c == CommentPending || c == CommentOpen || c == CommentSent || c == CommentAddressed || c == CommentResolved
 }
 
 // Who wrote a comment.
@@ -588,9 +604,11 @@ const (
 	AuthorAgent = "agent"
 )
 
-// Comment is one message of a thread on a doc. A top-level comment has an
-// anchor. A reply has a ParentID and the anchor of its parent. Orphaned
-// means that the anchor is not in the doc that the reader looks at.
+// Comment is one message of a thread on a doc or a page. A top-level comment
+// has an anchor. A reply has a ParentID and the anchor of its parent. Batch is
+// the submit that sent the comment. Addressed is the version that the answer
+// of the agent names. Orphaned means that the anchor is not in the version
+// that the reader looks at.
 type Comment struct {
 	ID             string       `json:"id"`
 	ArtifactID     string       `json:"artifact_id"`
@@ -601,6 +619,8 @@ type Comment struct {
 	AuthorKind     string       `json:"author_kind"`
 	Author         string       `json:"author"`
 	State          CommentState `json:"state"`
+	Batch          string       `json:"batch,omitempty"`
+	Addressed      int          `json:"addressed,omitempty"`
 	Orphaned       bool         `json:"orphaned"`
 	ConversationID string       `json:"conversation_id,omitempty"`
 	Revision       int64        `json:"revision"`
@@ -608,18 +628,109 @@ type Comment struct {
 	UpdatedAt      time.Time    `json:"updated_at"`
 }
 
-// Anchor points at a place in a doc. A text range is a quote with the text
-// before and after it, which tells equal quotes apart. Block set with no
-// Quote means the whole block. Quote with Block set searches that block only.
+// Batch is one submit of the pending comments of a version. Comments lists
+// the ids of the comments. Note is the text that goes with them.
+type Batch struct {
+	ID         string    `json:"id"`
+	ArtifactID string    `json:"artifact_id"`
+	Version    int       `json:"version"`
+	Note       string    `json:"note"`
+	Comments   []string  `json:"comments"`
+	Author     string    `json:"author"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
+// CommentNewArgs is the body of the POST that adds a comment to the comments
+// route of the host. ParentID makes a reply.
+type CommentNewArgs struct {
+	Version  int    `json:"version"`
+	Anchor   Anchor `json:"anchor"`
+	Text     string `json:"text"`
+	ParentID string `json:"parent_id,omitempty"`
+}
+
+// CommentEditArgs is the body of the POST that changes the text of a pending
+// comment.
+type CommentEditArgs struct {
+	Text string `json:"text"`
+}
+
+// CommentSubmitArgs is the body of the POST that sends the pending comments of
+// a version as one batch.
+type CommentSubmitArgs struct {
+	Version int    `json:"version"`
+	Note    string `json:"note"`
+}
+
+// CommentChange is the data of one comments frame of the stream of the
+// comments route. The page reads the list again.
+type CommentChange struct {
+	ArtifactID string       `json:"artifact_id"`
+	Comment    string       `json:"comment"`
+	State      CommentState `json:"state"`
+	Revision   int64        `json:"revision"`
+}
+
+// AnchorKind is the kind of place that an anchor points at.
+type AnchorKind string
+
+const (
+	AnchorText    AnchorKind = "text"
+	AnchorBlock   AnchorKind = "block"
+	AnchorElement AnchorKind = "element"
+)
+
+// Box is a rectangle in pixels of the document of a page, or of a board of a
+// canvas.
+type Box struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+	W float64 `json:"w"`
+	H float64 `json:"h"`
+}
+
+// ElementAnchor points at an element of a page. OID is its data-oid, ID is
+// its id, and Path is a short CSS path. Tag is the tag name. Text is an
+// excerpt of at most 80 characters. Box is the rectangle of the element when
+// the page sent it.
+type ElementAnchor struct {
+	OID  string `json:"oid,omitempty"`
+	ID   string `json:"id,omitempty"`
+	Path string `json:"path,omitempty"`
+	Tag  string `json:"tag"`
+	Text string `json:"text,omitempty"`
+	Box  *Box   `json:"box,omitempty"`
+}
+
+// Anchor points at a place in a doc, a page, or a board. A text range is a
+// quote with the text before and after it, which tells equal quotes apart.
+// Block set with no Quote means the whole block. Quote with Block set
+// searches that block only. Element points at an element of a page. A text
+// anchor can also have the Element of the block that holds the quote. Board
+// is the board of a canvas.
 type Anchor struct {
-	Block  string `json:"block,omitempty"`
-	Quote  string `json:"quote,omitempty"`
-	Prefix string `json:"prefix,omitempty"`
-	Suffix string `json:"suffix,omitempty"`
+	Block   string         `json:"block,omitempty"`
+	Quote   string         `json:"quote,omitempty"`
+	Prefix  string         `json:"prefix,omitempty"`
+	Suffix  string         `json:"suffix,omitempty"`
+	Board   string         `json:"board,omitempty"`
+	Element *ElementAnchor `json:"element,omitempty"`
+}
+
+// Kind gives the kind of the place that a points at: a quote is text, then an
+// element, else a block.
+func (a Anchor) Kind() AnchorKind {
+	switch {
+	case a.Quote != "":
+		return AnchorText
+	case a.Element != nil:
+		return AnchorElement
+	}
+	return AnchorBlock
 }
 
 // Empty reports whether a points at nothing.
-func (a Anchor) Empty() bool { return a.Block == "" && a.Quote == "" }
+func (a Anchor) Empty() bool { return a.Block == "" && a.Quote == "" && a.Element == nil }
 
 // anchorBlock is one top-level element fence of a doc.
 type anchorBlock struct {
