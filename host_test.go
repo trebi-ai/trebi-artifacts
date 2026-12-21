@@ -826,3 +826,102 @@ func TestServeHostExport(t *testing.T) {
 		t.Errorf("an export route with no format must not be in the page: %s", body)
 	}
 }
+
+func TestServeHostTimeline(t *testing.T) {
+	t.Parallel()
+	h, _ := bundleHost(t, map[string]string{"index.html": "<!doctype html><html><body>plain</body></html>"}, artifacts.HostOptions{})
+	token := linkToken(t, h)
+	at := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	o := artifacts.HostPageOptions{
+		Timeline: &artifacts.HostTimeline{
+			Versions: []artifacts.HostVersion{
+				{N: 3, At: at, By: "you"},
+				{N: 2, At: at.Add(-time.Hour), By: "browser", Label: "snapshot"},
+			},
+			Changed: 2,
+		},
+		Follow:     true,
+		VersionURL: "/artifacts/t1/v/{n}",
+		LatestURL:  "/artifacts/t1",
+		Snapshot:   "/artifacts/t1/snapshot",
+	}
+	cfg, w := servedConfig(t, h, token, o)
+	tl := cfg.Timeline
+	if tl == nil || len(tl.Versions) != 2 || tl.Changed != 2 {
+		t.Fatalf("timeline %+v", tl)
+	}
+	first := tl.Versions[0]
+	if first.N != 3 || !first.At.Equal(at) || first.By != "you" || first.Label != "" {
+		t.Errorf("the newest version %+v", first)
+	}
+	second := tl.Versions[1]
+	if second.N != 2 || !second.At.Equal(at.Add(-time.Hour)) || second.By != "browser" || second.Label != "snapshot" {
+		t.Errorf("the oldest version %+v", second)
+	}
+	// {n} stays in the address: the host page fills it.
+	if !cfg.Follow || cfg.VersionURL != "/artifacts/t1/v/{n}" || cfg.LatestURL != "/artifacts/t1" || cfg.Snapshot != "/artifacts/t1/snapshot" {
+		t.Errorf("follow %v, version_url %q, latest_url %q, snapshot %q", cfg.Follow, cfg.VersionURL, cfg.LatestURL, cfg.Snapshot)
+	}
+	for _, key := range []string{`"timeline":`, `"follow":true`, `"version_url":"/artifacts/t1/v/{n}"`, `"latest_url":"/artifacts/t1"`, `"snapshot":"/artifacts/t1/snapshot"`} {
+		if !bytes.Contains(pageConfig(t, w), []byte(key)) {
+			t.Errorf("the page has no %s", key)
+		}
+	}
+	// The snapshot route is a route that the page calls. The two addresses are not.
+	connect := cspDirective(w.Header().Get("Content-Security-Policy"), "connect-src")
+	if connect != "http://example.com/bridge http://example.com/bridge/confirm http://example.com/artifacts/t1/snapshot" {
+		t.Errorf("connect-src = %q", connect)
+	}
+}
+
+func TestServeHostNoTimelineKeepsSwitch(t *testing.T) {
+	t.Parallel()
+	h, _ := bundleHost(t, map[string]string{"index.html": "<!doctype html><html><body>plain</body></html>"}, artifacts.HostOptions{})
+	token := linkToken(t, h)
+	cfg, w := servedConfig(t, h, token, artifacts.HostPageOptions{State: artifacts.HostLive, Switch: "/artifacts/t1/live"})
+	if cfg.Switch != "/artifacts/t1/live" || cfg.State != artifacts.HostLive {
+		t.Errorf("switch %q, state %q", cfg.Switch, cfg.State)
+	}
+	// A host that sets no new field has no new key in its page.
+	raw := pageConfig(t, w)
+	for _, key := range []string{`"timeline"`, `"follow"`, `"version_url"`, `"latest_url"`, `"snapshot"`} {
+		if bytes.Contains(raw, []byte(key)) {
+			t.Errorf("the page has %s with no timeline: %s", key, raw)
+		}
+	}
+	if connect := cspDirective(w.Header().Get("Content-Security-Policy"), "connect-src"); connect != "http://example.com/bridge http://example.com/bridge/confirm" {
+		t.Errorf("connect-src = %q", connect)
+	}
+}
+
+// pageConfig gives the JSON of the config in the body of a host page.
+func pageConfig(t *testing.T, w *httptest.ResponseRecorder) []byte {
+	t.Helper()
+	const marker = `<script type="application/json" id="trebi-host">`
+	body := w.Body.String()
+	i := strings.Index(body, marker)
+	if i < 0 {
+		t.Fatalf("the page has no config:\n%s", body)
+	}
+	end := strings.Index(body[i:], "</script>")
+	if end < 0 {
+		t.Fatalf("the config of the page does not end:\n%s", body)
+	}
+	return []byte(body[i+len(marker) : i+end])
+}
+
+func TestHostTimelineProgress(t *testing.T) {
+	t.Parallel()
+	none := artifacts.HostTimeline{}
+	saved := artifacts.HostTimeline{Versions: []artifacts.HostVersion{{N: 4}}}
+	changed := artifacts.HostTimeline{Versions: []artifacts.HostVersion{{N: 5}, {N: 4}}, Changed: 2}
+	if !none.Progress() || none.Newest() != 0 {
+		t.Errorf("no version is in progress: %+v", none)
+	}
+	if saved.Progress() || saved.Newest() != 4 {
+		t.Errorf("no change with a version is not in progress: %+v", saved)
+	}
+	if !changed.Progress() || changed.Newest() != 5 {
+		t.Errorf("a change is in progress, and the newest version is the first: %+v", changed)
+	}
+}

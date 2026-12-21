@@ -35,8 +35,54 @@ type HostPageOptions struct {
 	Share *HostShare
 	// Switch is the address of the other view of the artifact: the live draft
 	// from a saved version, the newest saved version from the live draft.
-	// Empty hides the Live control.
+	// Empty hides the Live control. A Timeline hides it too.
 	Switch string
+	// Timeline is the list of versions of the version picker, newest first,
+	// with the count of files that changed since the newest one. Nil keeps the
+	// version chip and hides the picker, the pill and Go to latest.
+	Timeline *HostTimeline
+	// Follow says that the page shows the newest state: the change stream
+	// patches the frame. False is a fixed view of one version.
+	Follow bool
+	// VersionURL is the address of the page of one version. {n} is the number
+	// of the version. Empty gives the picker no row for a version.
+	VersionURL string
+	// LatestURL is the address of the page that follows the newest state.
+	// Empty hides Go to latest and the Show button of the pill.
+	LatestURL string
+	// Snapshot is the route that saves the newest state as a version. The host
+	// page POSTs {} to it. Empty makes snapshotNow fail.
+	Snapshot string
+}
+
+// HostVersion is one saved version in the version picker of the host page.
+type HostVersion struct {
+	N     int       `json:"n"`
+	At    time.Time `json:"at"`
+	By    string    `json:"by,omitempty"`
+	Label string    `json:"label,omitempty"`
+}
+
+// HostTimeline is the list of the saved versions of an artifact, newest first,
+// and the count of files of the newest state that differ from the newest
+// version. With no version, each file counts.
+type HostTimeline struct {
+	Versions []HostVersion `json:"versions"`
+	Changed  int           `json:"changed"`
+}
+
+// Newest gives the number of the newest version, or 0 when there is none.
+func (t HostTimeline) Newest() int {
+	if len(t.Versions) == 0 {
+		return 0
+	}
+	return t.Versions[0].N
+}
+
+// Progress reports that the newest state is not a saved version: files changed
+// since the newest version, or there is no version.
+func (t HostTimeline) Progress() bool {
+	return t.Changed > 0 || len(t.Versions) == 0
 }
 
 // HostState is the state of the artifact that a host page shows. It sets the
@@ -101,7 +147,10 @@ type HostShareConfig struct {
 // frame; Popups adds the popup flags to the sandbox of the page. State, N,
 // and Of make the version chip and the mark of the tab. Icon is a data URL
 // that replaces the mark. Export is the export route. Share is the share
-// route with its scopes. Switch is the address of the other view.
+// route with its scopes. Switch is the address of the other view. Timeline is
+// the list of versions with the count of changed files: it hides the chip and
+// the Live control. Follow says that the page follows the newest state.
+// VersionURL, LatestURL and Snapshot are the routes of the version picker.
 type HostConfig struct {
 	V      int               `json:"v"`
 	Page   string            `json:"page"`
@@ -120,6 +169,12 @@ type HostConfig struct {
 	Export *HostExportConfig `json:"export,omitempty"`
 	Share  *HostShareConfig  `json:"share,omitempty"`
 	Switch string            `json:"switch,omitempty"`
+	// Timeline is nil for a host that has no version picker.
+	Timeline   *HostTimeline `json:"timeline,omitempty"`
+	Follow     bool          `json:"follow,omitempty"`
+	VersionURL string        `json:"version_url,omitempty"`
+	LatestURL  string        `json:"latest_url,omitempty"`
+	Snapshot   string        `json:"snapshot,omitempty"`
 }
 
 // hostMarker is the place of the config in host.html.
@@ -129,8 +184,10 @@ const hostMarker = "<!--trebi:host-->"
 // of the runtime folder, and it may call only the routes of its config.
 // origin is scheme://host, with no path. connect lists the routes that the
 // page may call, from the root of the origin: the bridge, its confirm route,
-// the reload, the export and the share route. The share route also lists its
-// folder with a slash, so that the revoke calls of its children pass.
+// the reload, the export, the share route and the snapshot route. The share
+// route also lists its folder with a slash, so that the revoke calls of its
+// children pass. The addresses of the version picker are not routes that the
+// page calls: the browser goes to them.
 func hostCSP(origin string, connect []string, cap string) string {
 	srcs := make([]string, 0, len(connect))
 	for _, route := range connect {
@@ -191,16 +248,21 @@ func (h *Host) ServeHost(w http.ResponseWriter, r *http.Request, token string, o
 		kind = v.Manifest.Type
 	}
 	cfg := HostConfig{
-		V:      1,
-		Page:   linkURL(token, v),
-		Cap:    token,
-		Bridge: bridge,
-		Title:  v.Title,
-		Type:   kind,
-		Frames: viewers[v.Kind].frames,
-		Popups: viewers[v.Kind].popups,
-		Reload: o.Reload,
-		Switch: o.Switch,
+		V:          1,
+		Page:       linkURL(token, v),
+		Cap:        token,
+		Bridge:     bridge,
+		Title:      v.Title,
+		Type:       kind,
+		Frames:     viewers[v.Kind].frames,
+		Popups:     viewers[v.Kind].popups,
+		Reload:     o.Reload,
+		Switch:     o.Switch,
+		Timeline:   o.Timeline,
+		Follow:     o.Follow,
+		VersionURL: o.VersionURL,
+		LatestURL:  o.LatestURL,
+		Snapshot:   o.Snapshot,
 	}
 	if o.State == HostLive || o.State == HostWaiting {
 		cfg.State = o.State
@@ -242,6 +304,7 @@ func (h *Host) ServeHost(w http.ResponseWriter, r *http.Request, token string, o
 	if shareURL != "" {
 		connect = append(connect, shareURL, shareURL+"/")
 	}
+	connect = append(connect, o.Snapshot)
 	hdr.Set("Content-Security-Policy", hostCSP(scheme+"://"+host, connect, token))
 	hdr.Set("X-Content-Type-Options", "nosniff")
 	hdr.Set("Referrer-Policy", "no-referrer")
