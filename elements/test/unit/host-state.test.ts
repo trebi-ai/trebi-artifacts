@@ -7,6 +7,7 @@ import {
 	type HostState,
 	iconFor,
 	markFor,
+	timelineTitle,
 	titleFor,
 } from "../../src/host/state";
 
@@ -102,5 +103,26 @@ describe("the state of the host page", () => {
 		// A version that is not known hides the chip.
 		applyState(p.doc, { state: "saved", title: "Pricing page", n: 0, of: 0 });
 		expect(p.chip.hidden).toBe(true);
+	});
+
+	it("applyState keeps the chip hidden with a timeline, and the title says that the page is in progress", () => {
+		const p = page();
+		applyState(p.doc, { state: "live", title: "Pricing page", n: 2, of: 4, timeline: true });
+		expect(p.doc.title).toBe("In progress · Pricing page");
+		expect(p.chip.hidden).toBe(true);
+		expect(p.chip.classes.has("live")).toBe(false);
+		expect(p.icon.attrs.get("href")).toBe(markFor("live"));
+		// A saved version has no prefix, and the chip stays hidden.
+		applyState(p.doc, { state: "saved", title: "Pricing page", n: 2, of: 4, timeline: true });
+		expect(p.doc.title).toBe("Pricing page");
+		expect(p.chip.hidden).toBe(true);
+		expect(p.chip.textContent).toBe("");
+		expect(p.icon.attrs.get("href")).toBe(markFor("saved"));
+		// A waiting draft with a timeline has no prefix: its state comes from the timeline.
+		applyState(p.doc, { state: "waiting", title: "Pricing page", n: 0, of: 0, timeline: true });
+		expect(p.doc.title).toBe("Pricing page");
+		expect(p.chip.hidden).toBe(true);
+		expect(timelineTitle(true, "Pricing page")).toBe("In progress · Pricing page");
+		expect(timelineTitle(false, "Pricing page")).toBe("Pricing page");
 	});
 });

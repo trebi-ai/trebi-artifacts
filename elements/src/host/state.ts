@@ -5,13 +5,14 @@ import waitingSvg from "../../../contract/host-icons/waiting.svg?raw";
 /** The state of the artifact that the host page shows: a saved version, a live draft, or a draft that waits for its first edit. */
 export type HostState = "saved" | "live" | "waiting";
 
-/** What the header and the tab show: the state, the title, the version, and the picture of the tab when the artifact has one. */
+/** What the header and the tab show: the state, the title, the version, and the picture of the tab when the artifact has one. `timeline` says that the page has a version picker: the chip stays hidden and the title tells the progress. */
 export interface StateView {
 	state: HostState;
 	title: string;
 	n: number;
 	of: number;
 	icon?: string;
+	timeline?: boolean;
 }
 
 const MARKS: Record<HostState, string> = { saved: savedSvg, live: liveSvg, waiting: waitingSvg };
@@ -54,15 +55,20 @@ export function chipFor(state: HostState, n: number, of: number): string {
 	return `v${n} of ${of}`;
 }
 
-/** Sets the title of the tab, the version chip, and the icon of the tab. */
+/** The title of the tab of a page with a version picker: the state is in words only while the newest state is in progress. */
+export function timelineTitle(progress: boolean, title: string): string {
+	return progress ? `In progress · ${title}` : title;
+}
+
+/** Sets the title of the tab, the version chip, and the icon of the tab. With a timeline, the chip stays hidden and the title tells the progress. */
 export function applyState(doc: Document, s: StateView): void {
-	doc.title = titleFor(s.state, s.title);
+	doc.title = s.timeline ? timelineTitle(s.state === "live", s.title) : titleFor(s.state, s.title);
 	const chip = doc.getElementById("chip");
 	if (chip) {
-		const text = chipFor(s.state, s.n, s.of);
+		const text = s.timeline ? "" : chipFor(s.state, s.n, s.of);
 		chip.textContent = text;
 		chip.hidden = text === "";
-		chip.classList.toggle("live", s.state !== "saved");
+		chip.classList.toggle("live", !s.timeline && s.state !== "saved");
 	}
 	const icon = doc.getElementById("icon");
 	if (icon) {
