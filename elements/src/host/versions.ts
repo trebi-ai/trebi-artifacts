@@ -1,3 +1,6 @@
+import { ago } from "./ago";
+import { failure } from "./error";
+
 /** One saved version in the version picker. */
 export interface HostVersion {
 	n: number;
@@ -81,17 +84,6 @@ export function sinceText(t: Timeline, follow: boolean, n: number): string {
 	return `${t.changed} ${t.changed === 1 ? "change" : "changes"} since v${n}`;
 }
 
-/** The time of a version in words: "now", "5 min ago", "3 h ago", "2 d ago", or its date. */
-function ago(at: string, now: Date): string {
-	const then = new Date(at).getTime();
-	const s = (now.getTime() - then) / 1000;
-	if (!Number.isFinite(then) || s < 60) return "now";
-	if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-	if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
-	if (s < 7 * 86400) return `${Math.floor(s / 86400)} d ago`;
-	return new Date(at).toLocaleDateString("en", { day: "numeric", month: "short" });
-}
-
 /** The address `url` with the query and the hash of `from`, for example a board that Play shows. */
 export function withQuery(url: string, from: Location): string {
 	const to = new URL(url, from.href);
@@ -151,19 +143,11 @@ export async function postSnapshot(
 		headers: { "content-type": "application/json" },
 		body: "{}",
 	});
+	if (!res.ok) throw await failure(res, "snapshot route");
 	const body = (await res.json().catch(() => null)) as {
 		version?: unknown;
 		unchanged?: unknown;
-		error?: { message?: unknown };
 	} | null;
-	if (!res.ok) {
-		const message = body?.error?.message;
-		throw new Error(
-			typeof message === "string" && message !== ""
-				? message
-				: `the snapshot route answered ${res.status}`,
-		);
-	}
 	return {
 		version: typeof body?.version === "number" ? body.version : 0,
 		unchanged: body?.unchanged === true,

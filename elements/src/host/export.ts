@@ -1,3 +1,5 @@
+import { failure } from "./error";
+
 /** A row of the Export menu. */
 export interface Row {
 	format: string;
@@ -84,13 +86,7 @@ export async function runExport(cfg: ExportConfig, row: Row, board?: string): Pr
 	u.searchParams.set("format", row.format);
 	if (row.board === true && board !== undefined) u.searchParams.set("board", board);
 	const res = await fetch(u);
-	if (!res.ok) {
-		const body = (await res.json().catch(() => null)) as { error?: { message?: unknown } } | null;
-		const message = body?.error?.message;
-		throw new Error(
-			typeof message === "string" && message !== "" ? message : `the export answered ${res.status}`,
-		);
-	}
+	if (!res.ok) throw await failure(res, "export");
 	const blob = await res.blob();
 	const name = safeName(
 		fileNameOf(res.headers.get("content-disposition")) || `export.${EXT[row.format] ?? "bin"}`,

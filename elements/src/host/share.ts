@@ -1,3 +1,6 @@
+import { el } from "./el";
+import { failure } from "./error";
+
 /** One scope of a share, from the config of the host page. */
 export interface ShareScope {
 	scope: string;
@@ -46,17 +49,6 @@ function route(cfg: ShareConfig): URL {
 	return new URL(cfg.url, location.href);
 }
 
-/** The message of an error envelope of the host, else a line with the status. */
-async function failure(res: Response): Promise<Error> {
-	const body = (await res.json().catch(() => null)) as { error?: { message?: unknown } } | null;
-	const message = body?.error?.message;
-	return new Error(
-		typeof message === "string" && message !== ""
-			? message
-			: `the share route answered ${res.status}`,
-	);
-}
-
 /** The share of a host with its version set: 0 when the host left the field out (the latest). */
 function normalize(share: Share): Share {
 	return { ...share, version: typeof share.version === "number" ? share.version : 0 };
@@ -65,7 +57,7 @@ function normalize(share: Share): Share {
 /** Lists the active shares of the artifact. A share that the host ended (`revokedAt`) is not in the list. */
 export async function listShares(cfg: ShareConfig): Promise<ShareList> {
 	const res = await fetch(route(cfg));
-	if (!res.ok) throw await failure(res);
+	if (!res.ok) throw await failure(res, "share route");
 	const body = (await res.json()) as Partial<ShareList>;
 	const shares = Array.isArray(body.shares) ? body.shares : [];
 	return { shares: shares.filter((share) => !share.revokedAt).map(normalize) };
@@ -78,7 +70,7 @@ export async function makeShare(cfg: ShareConfig, version: number): Promise<Shar
 		headers: { "content-type": "application/json" },
 		body: JSON.stringify({ version }),
 	});
-	if (!res.ok) throw await failure(res);
+	if (!res.ok) throw await failure(res, "share route");
 	return normalize((await res.json()) as Share);
 }
 
@@ -87,7 +79,7 @@ export async function revokeShare(cfg: ShareConfig, id: string): Promise<void> {
 	const res = await fetch(`${route(cfg).href}/${encodeURIComponent(id)}/revoke`, {
 		method: "POST",
 	});
-	if (!res.ok) throw await failure(res);
+	if (!res.ok) throw await failure(res, "share route");
 }
 
 /** Copies text. True when the clipboard or the fallback took it; false when the reader must copy it by hand. */
@@ -132,18 +124,6 @@ export function madeOn(share: Share): string {
 	const day = at.getDate();
 	const month = at.toLocaleString("en", { month: "short" });
 	return `${day} ${month}`;
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(
-	doc: Document,
-	tag: K,
-	className?: string,
-	text?: string,
-): HTMLElementTagNameMap[K] {
-	const node = doc.createElement(tag);
-	if (className !== undefined) node.className = className;
-	if (text !== undefined) node.textContent = text;
-	return node;
 }
 
 /** Renders the popover of the share: the scope, the toggle, the link, and the shares with Revoke. */
