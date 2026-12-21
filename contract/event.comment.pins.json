@@ -1,0 +1,41 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "event",
+  "name": "comment.pins",
+  "data": {
+    "pins": [
+      {
+        "id": "c12",
+        "n": 3,
+        "state": "pending",
+        "anchor": {
+          "element": {
+            "oid": "cta-start",
+            "tag": "button"
+          }
+        }
+      },
+      {
+        "id": "c13",
+        "n": 3,
+        "state": "addressed",
+        "anchor": {
+          "element": {
+            "oid": "kpi-revenue",
+            "tag": "t-kpi"
+          }
+        }
+      },
+      {
+        "id": "c15",
+        "n": 3,
+        "state": "open",
+        "anchor": {
+          "quote": "grows 12%",
+          "prefix": "Revenue ",
+          "suffix": " in Q4"
+        }
+      }
+    ]
+  }
+}

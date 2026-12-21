@@ -33,6 +33,7 @@ element. The host page has no inline script.
 | `export` | `Export`? | The export route of the host: `url` (the route, with the id of the artifact in place of `{id}`) and `formats` (the formats that the route answers, in the order of the menu). Absent hides the Export control. |
 | `share` | `Share`? | The share route of the host: `url` (the route, with the id of the artifact in place of `{id}`), `version` (the number of the open page, for "Only v<n>"), and `scopes` (each `{scope, label, detail?, available, reason?}`; a scope that is off shows its reason and has no button). Absent hides the Share control. |
 | `session` | `Session`? | The route of the linked agent session: `url` (the route, with the id of the artifact in place of `{id}`). The page reads the link with `GET <url>`, lists the sessions with `GET <url>/sessions`, and sets or clears the link with `POST <url>`. Absent hides the session chip. |
+| `comments` | `Comments`? | The comments route of the host: `url` (the route, with the id of the artifact in place of `{id}`) and `version` (the number of the open page; `0` is a state in progress). Absent hides the Comment control. |
 | `switch` | string? | The address of the other view of the artifact: the live draft when `state` is absent, the newest saved version when `state` is `live` or `waiting`. Absent hides the Live control. A `timeline` hides it too. |
 | `timeline` | `Timeline`? | The version picker of the page: `versions` (the saved versions, newest first, each `{n, at, by?, label?}`; `[]` when the artifact has no version) and `changed` (the count of files of the newest state that differ from the newest version; each file counts when there is no version). It hides the version chip and the Live control. Absent keeps them. |
 | `follow` | bool? | `true` on a page that shows the newest state: `files` events reach the page, and the frame gets `?live=1`. Absent is a fixed view of one version: a `files` event changes nothing in the frame, and the page uses only the `timeline` events. |
@@ -40,11 +41,11 @@ element. The host page has no inline script.
 | `latest_url` | string? | The address of the page that follows the newest state. It is the row "Latest" of the picker, the button "Go to latest", and the button "Show" of the pill. |
 | `snapshot` | string? | The route that saves the newest state as a version. The page posts `{}` to it. Absent makes `snapshotNow` reject. |
 
-The fixtures are `host-config.json` (with `bridge`), `host-config.static.json` (with `ready`), `host-config.export.json` (with `export`), `host-config.share.json` (with `export` and `share`), `host-config.session.json` (with `session`), `host-config.live.json` (with `state` and `switch`), `host-config.follow.json` (with `timeline`, `follow`, the two addresses, and `snapshot`), and `host-config.fixed.json` (the same with no `follow`).
+The fixtures are `host-config.json` (with `bridge`), `host-config.static.json` (with `ready`), `host-config.export.json` (with `export`), `host-config.share.json` (with `export` and `share`), `host-config.session.json` (with `session`), `host-config.comments.json` (with `comments`), `host-config.live.json` (with `state` and `switch`), `host-config.follow.json` (with `timeline`, `follow`, the two addresses, and `snapshot`), and `host-config.fixed.json` (the same with no `follow`).
 
 ## The frame
 
-The host page frames `page` with `sandbox="allow-scripts"`, plus `allow-popups allow-popups-to-escape-sandbox` when `popups` is set. It never adds `allow-same-origin`: the page keeps the opaque origin and the CSP of its `/a/` reply. It adds `?theme=` from `prefers-color-scheme`, `?live=1` when `reload` is set and the page follows the newest state or has no `timeline`, and the plain `#hash` of its own address (`/^[A-Za-z0-9_.-]{1,128}$/`).
+The host page frames `page` with `sandbox="allow-scripts"`, plus `allow-popups allow-popups-to-escape-sandbox` when `popups` is set. It never adds `allow-same-origin`: the page keeps the opaque origin and the CSP of its `/a/` reply. It adds `?theme=` from `prefers-color-scheme`, `?live=1` when `reload` is set and the page follows the newest state or has no `timeline`, and the plain `#hash` of its own address (`/^[A-Za-z0-9_.-]{1,128}$/`). The content link of a plain page adds `live.js` to its entry for `?live=1` and for `?comment=1`.
 
 ## The header
 
@@ -112,6 +113,7 @@ The host page calls only the routes of its config, and only with `fetch`:
 - `GET <session.url>` gives the link of the artifact to an agent session: `{state, session?, reason?}`. `state` is `live`, `queued`, `broken`, or `none`. `session` is the agent session of the link: `{id, agent, title?, folder?, lastTurn?}`. It is absent when there is no link. `agent` is the name of the coding agent. `lastTurn` is a time in RFC 3339. `reason` is a line for people that tells why the state is not live. The fixtures are `host-session.link.json` and `host-session.list.json`.
 - `GET <session.url>/sessions` gives the running sessions that the host can link: `{sessions: [{id, agent, title?, folder?, lastTurn?}]}`.
 - `POST <session.url>` with `{session}`. The id of a session sets the link to that session. An empty `session` clears the link. The answer is the new link, in the shape of the answer of the GET. An error is the error envelope of the host, and shows in the banner with the text of the server. For example, a 409 says that the session ended. The fixture is `host-session.set.json`.
+- `GET <comments.url>` lists the comments of the artifact: `{comments: [Comment]}` (`response.comments.list`). `POST <comments.url>` with `{version, anchor, text, parent_id?}` adds a comment, or a reply with `parent_id`, and gives the `Comment`. `POST <comments.url>/<id>/edit` with `{text}` changes a pending comment. `POST <comments.url>/<id>/delete` deletes a pending comment. `POST <comments.url>/<id>/resolve` resolves a thread and gives the `Comment`. `POST <comments.url>/submit` with `{version, note}` sends the pending comments of the version as one batch. The answer is the batch: `{id, artifact_id, version, note, comments, author, created_at}`. `comments` is the list of the ids of its comments. `GET <comments.url>/stream` is an `EventSource`: each `event: comments` has `data: {artifact_id, comment, state, revision}`, and the page reads the list again. An error is the error envelope of the host, and shows in the banner with the text of the server.
 - `GET <reload>` as an `EventSource`. It writes `: connected`, then `event: timeline` with `data: <Timeline>` when the stream has a timeline, then `event: files` and `data: {"paths":[...]}` for each change, and `event: timeline` after each save. When `trebi.json` is in the paths, the host page loads again in full: the kind of the page can change. When the page is a canvas, or a plain page that sent `page.live`, the host posts `files.changed` with the paths. Else it mounts a new frame and posts `scroll.restore` after the frame loads. A plain message with no event name loads the frame again. A fixed page (`timeline` with no `follow`) uses only the `timeline` events: `files` and a plain message change nothing in its frame.
 - `POST <snapshot>` with `{}`. The answer is `{"version": <n>, "unchanged": <bool>}`: `unchanged` is `true` when the files had no change, and `version` is then the newest version. An error is the error envelope of the host `{error: {code, message}}`, and `snapshotNow` rejects with its message.
 
@@ -128,14 +130,15 @@ the person.
 The CSP of the host page is:
 
 ```
-default-src 'none'; script-src <origin>/_t/; style-src <origin>/_t/ 'unsafe-inline'; connect-src <origin><bridge> <origin><bridge>/confirm [<origin><reload>] [<origin><export>] [<origin><share> <origin><share>/] [<origin><session> <origin><session>/] [<origin><snapshot>]; frame-src <origin>/a/<cap>/; img-src data: <origin>/_t/; base-uri 'none'; form-action 'none'
+default-src 'none'; script-src <origin>/_t/; style-src <origin>/_t/ 'unsafe-inline'; connect-src <origin><bridge> <origin><bridge>/confirm [<origin><reload>] [<origin><export>] [<origin><share> <origin><share>/] [<origin><session> <origin><session>/] [<origin><comments> <origin><comments>/] [<origin><snapshot>]; frame-src <origin>/a/<cap>/; img-src data: <origin>/_t/; base-uri 'none'; form-action 'none'
 ```
 
 - `connect-src` lists exactly the bridge route, its `/confirm` route, the
   reload route, the export route, the share route, the folder of the
   share route with a slash, for its revoke calls, the session route, the
-  folder of the session route with a slash, for its list of sessions, and
-  the snapshot route.
+  folder of the session route with a slash, for its list of sessions, the
+  comments route, the folder of the comments route with a slash, for its
+  children, and the snapshot route.
   `version_url` and `latest_url` are addresses that the browser goes to, not
   routes that the page calls: they are not in the list. It has no `'self'`,
   `*`, or bare origin. A call to any other path, such as `/v1/...`, fails in
@@ -156,13 +159,14 @@ default-src 'none'; script-src <origin>/_t/; style-src <origin>/_t/ 'unsafe-inli
 
 - `GET /h/<cap>/` serves the host page with `Bridge` `/bridge`.
 - `Host.ServeHost` serves one token with the `Bridge`, `Reload`, `State`,
-  `Of`, `Export`, `Share`, `Session`, `Switch`, `Timeline`, `Follow`,
-  `VersionURL`, `LatestURL`, and `Snapshot` of its options. A nil `Timeline`
-  puts no new field in the config. `Snapshot` goes into `connect-src`. It fills the `icon`
-  of the config from the manifest of the version. It calls `HostOptions.Allow`
-  after it verifies the cap; `ErrCapRevoked` answers 410 with the code
-  `revoked`.
+  `Of`, `Export`, `Share`, `Session`, `Comments`, `Switch`, `Timeline`,
+  `Follow`, `VersionURL`, `LatestURL`, and `Snapshot` of its options. A nil
+  `Timeline` puts no new field in the config. `Snapshot` goes into
+  `connect-src`. It fills the `icon` of the config from the manifest of the
+  version. It calls `HostOptions.Allow` after it verifies the cap;
+  `ErrCapRevoked` answers 410 with the code `revoked`.
 - `HostSession` is the `Session` of the options. Its `URL` may hold `{id}`. The config gets the route with the id of the artifact, and `connect-src` gets the route and the route with a slash. A nil `Session` puts no `session` field in the config and no source in `connect-src`. `HostSessionLink` is the answer of the GET and of the POST. `HostSessionList` is the answer of the list. `HostSessionSet` is the body of the POST. `HostSessionState` has the values `HostSessionLive`, `HostSessionQueued`, `HostSessionBroken`, and `HostSessionNone`.
+- `HostComments` is the `Comments` of the options. Its `URL` may hold `{id}`. The config gets the route with the id of the artifact and its `Version`, and `connect-src` gets the route and the route with a slash. A nil `Comments`, or an empty `URL`, puts no `comments` field in the config and no source in `connect-src`. `CommentNewArgs` is the body of the POST that adds a comment. `CommentEditArgs` is the body of an edit. `CommentSubmitArgs` is the body of a submit, and `Batch` is its answer. `CommentChange` is the data of one `comments` frame of the stream.
 - `HostTimeline` is the `Timeline` of the config. `Newest()` gives the number
   of the newest version, or 0. `Progress()` is true when `Changed` is over 0
   or when there is no version.

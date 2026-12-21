@@ -5,38 +5,73 @@
   "result": {
     "comments": [
       {
-        "id": "cmt_01jh8x5k2m9q4r7t0v3w6y1z2a",
+        "id": "c12",
         "artifact_id": "art_01jh8x5k2m9q4r7t0v3w6y1z2a",
         "version": 3,
         "anchor": {
-          "block": "revenue"
+          "element": {
+            "oid": "cta-start",
+            "tag": "button",
+            "text": "Get started",
+            "box": {
+              "x": 32,
+              "y": 418,
+              "w": 148,
+              "h": 44
+            }
+          }
+        },
+        "text": "This button is too close to the form.",
+        "author_kind": "user",
+        "author": "you",
+        "state": "pending",
+        "orphaned": false,
+        "revision": 1,
+        "created_at": "2026-12-21T10:00:00Z",
+        "updated_at": "2026-12-21T10:00:00Z"
+      },
+      {
+        "id": "c13",
+        "artifact_id": "art_01jh8x5k2m9q4r7t0v3w6y1z2a",
+        "version": 3,
+        "anchor": {
+          "element": {
+            "oid": "kpi-revenue",
+            "tag": "t-kpi",
+            "path": "body/main/t-kpi[1]"
+          }
         },
         "text": "Add the source of this chart.",
         "author_kind": "user",
-        "author": "user",
-        "state": "sent",
+        "author": "you",
+        "state": "addressed",
+        "batch": "b1",
+        "addressed": 4,
         "orphaned": false,
-        "conversation_id": "cnv_01jh8x5k2m9q4r7t0v3w6y1z2b",
         "revision": 2,
-        "created_at": "2026-12-05T12:00:00Z",
-        "updated_at": "2026-12-05T12:00:01Z"
+        "created_at": "2026-12-21T10:01:00Z",
+        "updated_at": "2026-12-21T10:06:00Z"
       },
       {
-        "id": "cmt_01jh8x5k2m9q4r7t0v3w6y1z2c",
+        "id": "c14",
         "artifact_id": "art_01jh8x5k2m9q4r7t0v3w6y1z2a",
         "version": 3,
-        "parent_id": "cmt_01jh8x5k2m9q4r7t0v3w6y1z2a",
+        "parent_id": "c13",
         "anchor": {
-          "block": "revenue"
+          "element": {
+            "oid": "kpi-revenue",
+            "tag": "t-kpi",
+            "path": "body/main/t-kpi[1]"
+          }
         },
-        "text": "Done in version 4.",
+        "text": "The source is in version 4.",
         "author_kind": "agent",
         "author": "assistant",
         "state": "open",
         "orphaned": false,
         "revision": 1,
-        "created_at": "2026-12-05T12:05:00Z",
-        "updated_at": "2026-12-05T12:05:00Z"
+        "created_at": "2026-12-21T10:05:00Z",
+        "updated_at": "2026-12-21T10:05:00Z"
       }
     ]
   }

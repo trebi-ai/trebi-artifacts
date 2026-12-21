@@ -105,6 +105,14 @@ func TestContractFixtures(t *testing.T) {
 			v = &ConfirmCall{}
 		case base == "bridge-confirm-denied.json":
 			v = &ConfirmDenied{}
+		// The comments decode into their type: the states, the batch and the anchors.
+		case base == "response.comments.list.json":
+			v = &struct {
+				V      string             `json:"v"`
+				Type   string             `json:"type"`
+				ID     string             `json:"id"`
+				Result CommentsListResult `json:"result"`
+			}{}
 		case strings.HasPrefix(base, "host-config."):
 			v = &HostConfig{}
 		case strings.HasPrefix(base, "host-session.link."):
@@ -154,6 +162,27 @@ func TestContractFixtures(t *testing.T) {
 			case EventLiveJump:
 				var d LiveJumpData
 				if err := json.Unmarshal(e.Data, &d); err != nil || (d.Target == "" && d.Board == "") {
+					t.Errorf("%s: data = %v, %v", p, d, err)
+				}
+			case EventCommentPick:
+				var d struct {
+					Anchor Anchor `json:"anchor"`
+				}
+				want := AnchorElement
+				if strings.HasSuffix(p, "comment.pick.text.json") {
+					want = AnchorText
+				}
+				if err := json.Unmarshal(e.Data, &d); err != nil || d.Anchor.Kind() != want {
+					t.Errorf("%s: anchor = %+v, %v", p, d.Anchor, err)
+				}
+			case EventCommentPins:
+				var d struct {
+					Pins []struct {
+						State  CommentState `json:"state"`
+						Anchor Anchor       `json:"anchor"`
+					} `json:"pins"`
+				}
+				if err := json.Unmarshal(e.Data, &d); err != nil || len(d.Pins) == 0 {
 					t.Errorf("%s: data = %v, %v", p, d, err)
 				}
 			}

@@ -1,0 +1,16 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "event",
+  "name": "comment.pick",
+  "data": {
+    "anchor": {
+      "quote": "grows 12%",
+      "prefix": "Revenue ",
+      "suffix": " in Q4",
+      "element": {
+        "tag": "p",
+        "path": "body/main/p[2]"
+      }
+    }
+  }
+}
