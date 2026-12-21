@@ -111,19 +111,29 @@ func scan(dir string) (map[string]fileState, error) {
 	return out, err
 }
 
-// Hub is the SSE stream of the changes of one folder. Each client gets each Change.
+// frame is one event of a stream: its name and its data as JSON.
+type frame struct {
+	name string
+	data []byte
+}
+
+// Hub is the SSE stream of the changes of one folder. Each client gets each
+// Change and each timeline. A client that connects gets the last timeline first.
 type Hub struct {
 	mu      sync.Mutex
-	clients map[chan Change]struct{}
+	clients map[chan frame]struct{}
+	// last is the JSON of the last timeline, or nil.
+	last []byte
 }
 
 // NewHub makes an empty hub.
 func NewHub() *Hub {
-	return &Hub{clients: map[chan Change]struct{}{}}
+	return &Hub{clients: map[chan frame]struct{}{}}
 }
 
-// ServeHTTP answers one SSE stream. It writes ": connected", then "event: files" and
-// "data: {paths}" for each Send. It ends when the request ends.
+// ServeHTTP answers one SSE stream. It writes ": connected", then the last
+// timeline as "event: timeline" when the hub has one, then one event for each
+// Send and each SendTimeline. It ends when the request ends.
 func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
@@ -135,9 +145,12 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	hdr.Set("Cache-Control", "no-cache")
 	hdr.Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusOK)
-	ch := make(chan Change, 1)
+	ch := make(chan frame, 1)
 	h.mu.Lock()
+	// The client is in the list before the lock ends, so a timeline that comes
+	// later goes to its channel: the last one is read first and none is lost.
 	h.clients[ch] = struct{}{}
+	last := h.last
 	h.mu.Unlock()
 	defer func() {
 		h.mu.Lock()
@@ -146,14 +159,14 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}()
 	_, _ = fmt.Fprint(w, ": connected\n\n")
 	flusher.Flush()
+	if last != nil {
+		_, _ = fmt.Fprintf(w, "event: timeline\ndata: %s\n\n", last)
+		flusher.Flush()
+	}
 	for {
 		select {
-		case c := <-ch:
-			raw, err := json.Marshal(c)
-			if err != nil {
-				continue
-			}
-			_, _ = fmt.Fprintf(w, "event: files\ndata: %s\n\n", raw)
+		case f := <-ch:
+			_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", f.name, f.data)
 			flusher.Flush()
 		case <-r.Context().Done():
 			return
@@ -164,11 +177,34 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // Send gives one change to each open stream. A full stream drops the change: the next
 // change carries the paths again.
 func (h *Hub) Send(c Change) {
+	raw, err := json.Marshal(c)
+	if err != nil {
+		return
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.give(frame{name: "files", data: raw})
+}
+
+// SendTimeline gives a timeline to each open stream and keeps it as the last
+// timeline: a stream that connects later gets it first. A full stream drops the
+// timeline: the next timeline carries the full list again.
+func (h *Hub) SendTimeline(t artifacts.HostTimeline) {
+	raw, err := json.Marshal(t)
+	if err != nil {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.last = raw
+	h.give(frame{name: "timeline", data: raw})
+}
+
+// give puts one frame on the channel of each open stream. The caller holds mu.
+func (h *Hub) give(f frame) {
 	for ch := range h.clients {
 		select {
-		case ch <- c:
+		case ch <- f:
 		default:
 		}
 	}

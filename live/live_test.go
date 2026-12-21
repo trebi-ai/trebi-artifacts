@@ -11,6 +11,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/trebi-ai/trebi-artifacts"
 )
 
 func write(t *testing.T, dir, name, body string) {
@@ -125,5 +127,49 @@ func TestHubSendsFilesEvent(t *testing.T) {
 	}
 	if h.Clients() != 0 {
 		t.Fatalf("clients after the end %d", h.Clients())
+	}
+}
+
+func TestHubSendsTimelineEvent(t *testing.T) {
+	h := NewHub()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	// open answers one stream and waits for its ": connected".
+	open := func() (*streamWriter, <-chan struct{}) {
+		w := &streamWriter{flushed: make(chan struct{}, 4)}
+		done := make(chan struct{})
+		r := httptest.NewRequest(http.MethodGet, "/_reload", nil).WithContext(ctx)
+		go func() { h.ServeHTTP(w, r); close(done) }()
+		<-w.flushed
+		return w, done
+	}
+	timeline := artifacts.HostTimeline{
+		Versions: []artifacts.HostVersion{
+			{N: 5, At: time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC), By: "browser", Label: "snapshot"},
+		},
+		Changed: 2,
+	}
+	const timelineEvent = "event: timeline\ndata: {\"versions\":[{\"n\":5,\"at\":\"2026-12-21T10:00:00Z\",\"by\":\"browser\",\"label\":\"snapshot\"}],\"changed\":2}\n\n"
+	const filesEvent = "event: files\ndata: {\"paths\":[\"a.html\"]}\n\n"
+	first, firstDone := open()
+	h.SendTimeline(timeline)
+	<-first.flushed
+	// The change event still works after a timeline.
+	h.Send(Change{Paths: []string{"a.html"}})
+	<-first.flushed
+	// A stream that connects later gets the last timeline after ": connected".
+	second, secondDone := open()
+	<-second.flushed
+	cancel()
+	<-firstDone
+	<-secondDone
+	if got := first.String(); got != ": connected\n\n"+timelineEvent+filesEvent {
+		t.Errorf("the first stream %q", got)
+	}
+	if got := second.String(); got != ": connected\n\n"+timelineEvent {
+		t.Errorf("the second stream %q", got)
+	}
+	if h.Clients() != 0 {
+		t.Errorf("clients after the end %d", h.Clients())
 	}
 }
