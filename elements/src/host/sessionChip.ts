@@ -1,4 +1,4 @@
-import { failure } from "./error";
+import { failure } from "./export";
 
 /** The session route in the config of the host page. */
 export interface SessionConfig {
@@ -26,8 +26,8 @@ export interface SessionLink {
 	reason?: string;
 }
 
-/** The name of a session for the chip and for a row of the picker: `claude · “title”`. Empty when there is no session. */
-export function sessionName(session?: AgentSession | null): string {
+/** The agent and the title of a session: `claude · “title”`. Empty when there is no session. */
+function nameOf(session?: AgentSession | null): string {
 	if (!session) return "";
 	return [session.agent, session.title ? `“${session.title}”` : ""]
 		.filter((part) => part !== "")
@@ -36,7 +36,7 @@ export function sessionName(session?: AgentSession | null): string {
 
 /** The symbol and the words of the chip for the state of the link. The symbol is for the eye only. `text` is the link and its session, and a narrow bar can cut it. `state` is the state in words, and it stays visible. */
 export function sessionChip(link: SessionLink): { symbol: string; text: string; state: string } {
-	const name = sessionName(link.session);
+	const name = nameOf(link.session);
 	const linked = name ? `Linked · ${name}` : "Linked";
 	switch (link.state) {
 		case "none":

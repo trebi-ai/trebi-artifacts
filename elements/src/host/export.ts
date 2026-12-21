@@ -1,5 +1,3 @@
-import { failure } from "./error";
-
 /** A row of the Export menu. */
 export interface Row {
 	format: string;
@@ -78,6 +76,15 @@ export function safeName(name: string): string {
 	// biome-ignore lint/suspicious/noControlCharactersInRegex: this removes them
 	const clean = (name.split(/[\\/]/).pop() ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim();
 	return /^\.*$/.test(clean) ? "download" : clean;
+}
+
+/** The message of an error reply of the host, else "the <what> answered <status>". `what` names the route, for example "export". */
+export async function failure(res: Response, what: string): Promise<Error> {
+	const body = (await res.json().catch(() => null)) as { error?: { message?: unknown } } | null;
+	const message = body?.error?.message;
+	return new Error(
+		typeof message === "string" && message !== "" ? message : `the ${what} answered ${res.status}`,
+	);
 }
 
 /** Runs one row: reads the file from the export route and saves it with an anchor download. The name comes from Content-Disposition. */
