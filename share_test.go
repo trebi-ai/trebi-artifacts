@@ -185,3 +185,47 @@ func TestServeHostShareConfig(t *testing.T) {
 		t.Errorf("no share route: %+v, csp %q", cfg.Share, w.Header().Get("Content-Security-Policy"))
 	}
 }
+
+// TestServeHostComments: the config has comments with the id of the artifact in place of {id}
+// and the version of the open page, and the CSP connect-src has the route and its folder, for
+// the children of the route. With no route, the config has no comments and the CSP has no
+// source for it.
+func TestServeHostComments(t *testing.T) {
+	t.Parallel()
+	h, _ := bundleHost(t, map[string]string{"index.html": "<!doctype html><html><body>plain</body></html>"}, artifacts.HostOptions{})
+	token := tokenOf(t, h, artifacts.ViewerOwner)
+	cfg, w := servedConfig(t, h, token, artifacts.HostPageOptions{Comments: &artifacts.HostComments{URL: "/v1/artifacts/{id}/comments", Version: 4}})
+	if cfg.Comments == nil || cfg.Comments.URL != "/v1/artifacts/art_1/comments" || cfg.Comments.Version != 4 {
+		t.Fatalf("comments = %+v", cfg.Comments)
+	}
+	if raw := pageConfig(t, w); !bytes.Contains(raw, []byte(`"comments":{"url":"/v1/artifacts/art_1/comments","version":4}`)) {
+		t.Errorf("the page has no comments route: %s", raw)
+	}
+	const route = "http://example.com/v1/artifacts/art_1/comments"
+	if connect := cspDirective(w.Header().Get("Content-Security-Policy"), "connect-src"); connect != "http://example.com/bridge http://example.com/bridge/confirm "+route+" "+route+"/" {
+		t.Errorf("connect-src = %q", connect)
+	}
+	// The route comes after the session route and before the snapshot route. Version 0 is on the page.
+	_, w = servedConfig(t, h, token, artifacts.HostPageOptions{
+		Session:  &artifacts.HostSession{URL: "/v1/artifacts/{id}/session"},
+		Comments: &artifacts.HostComments{URL: "/v1/artifacts/{id}/comments"},
+		Snapshot: "/v1/artifacts/art_1/snapshot",
+	})
+	const want = "http://example.com/bridge http://example.com/bridge/confirm http://example.com/v1/artifacts/art_1/session http://example.com/v1/artifacts/art_1/session/ " +
+		route + " " + route + "/ http://example.com/v1/artifacts/art_1/snapshot"
+	if connect := cspDirective(w.Header().Get("Content-Security-Policy"), "connect-src"); connect != want {
+		t.Errorf("connect-src with session and snapshot = %q", connect)
+	}
+	if raw := pageConfig(t, w); !bytes.Contains(raw, []byte(`"version":0`)) {
+		t.Errorf("the page has no version 0: %s", raw)
+	}
+	// No comments route: no comments in the config and no source in the CSP.
+	for _, o := range []artifacts.HostPageOptions{{}, {Comments: &artifacts.HostComments{}}} {
+		cfg, w = servedConfig(t, h, token, o)
+		raw := pageConfig(t, w)
+		connect := cspDirective(w.Header().Get("Content-Security-Policy"), "connect-src")
+		if cfg.Comments != nil || bytes.Contains(raw, []byte(`"comments"`)) || strings.Contains(connect, "comments") || connect != "http://example.com/bridge http://example.com/bridge/confirm" {
+			t.Errorf("no comments route: %+v, config %s, connect-src %q", cfg.Comments, raw, connect)
+		}
+	}
+}

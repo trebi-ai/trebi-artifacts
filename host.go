@@ -56,6 +56,9 @@ type HostPageOptions struct {
 	// Snapshot is the route that saves the newest state as a version. The host
 	// page POSTs {} to it. Empty makes snapshotNow fail.
 	Snapshot string
+	// Comments is the comments route of the host for one artifact. Nil hides
+	// the Comment control.
+	Comments *HostComments
 }
 
 // HostVersion is one saved version in the version picker of the host page.
@@ -203,6 +206,25 @@ type HostSessionSet struct {
 	Session string `json:"session"`
 }
 
+// HostComments is the comments route of the host for one artifact. URL may
+// hold {id}, which becomes the artifact id. The host page lists the comments
+// with a GET on URL, and adds one with a POST of CommentNewArgs on URL. It
+// edits, deletes and resolves one with a POST on URL/<id>/edit, /delete and
+// /resolve. It sends the pending comments as one batch with a POST of
+// CommentSubmitArgs on URL/submit. It listens to URL/stream: each comments
+// frame holds a CommentChange. Version is the number of the open page. 0 is
+// a state in progress. Nil hides the Comment control.
+type HostComments struct {
+	URL     string
+	Version int
+}
+
+// HostCommentsConfig is the comments route in the config of the host page.
+type HostCommentsConfig struct {
+	URL     string `json:"url"`
+	Version int    `json:"version"`
+}
+
 // HostConfig is the JSON that the host page reads at the marker. V is 1.
 // Page is the content link of the page. Cap is its token. Bridge and Reload
 // are the routes that the host page may call. Ready is the answer to hello
@@ -211,6 +233,7 @@ type HostSessionSet struct {
 // and Of make the version chip and the mark of the tab. Icon is a data URL
 // that replaces the mark. Export is the export route. Share is the share
 // route with its scopes. Session is the route of the linked agent session.
+// Comments is the comments route with the number of the open page.
 // Switch is the address of the other view. Timeline is the list of versions
 // with the count of changed files: it hides the chip and the Live control.
 // Follow says that the page follows the newest state. VersionURL, LatestURL
@@ -233,8 +256,9 @@ type HostConfig struct {
 	Export *HostExportConfig `json:"export,omitempty"`
 	Share  *HostShareConfig  `json:"share,omitempty"`
 	// Session is nil for a host that shows no session chip.
-	Session *HostSessionConfig `json:"session,omitempty"`
-	Switch  string             `json:"switch,omitempty"`
+	Session  *HostSessionConfig  `json:"session,omitempty"`
+	Comments *HostCommentsConfig `json:"comments,omitempty"`
+	Switch   string              `json:"switch,omitempty"`
 	// Timeline is nil for a host that has no version picker.
 	Timeline   *HostTimeline `json:"timeline,omitempty"`
 	Follow     bool          `json:"follow,omitempty"`
@@ -250,10 +274,11 @@ const hostMarker = "<!--trebi:host-->"
 // of the runtime folder, and it may call only the routes of its config.
 // origin is scheme://host, with no path. connect lists the routes that the
 // page may call, from the root of the origin: the bridge, its confirm route,
-// the reload, the export, the share route, the session route and the snapshot
-// route. The share route and the session route also list their folder with a
-// slash, so that the calls to their children pass. The addresses of the
-// version picker are not routes that the page calls: the browser goes to them.
+// the reload, the export, the share route, the session route, the comments
+// route and the snapshot route. The share route, the session route and the
+// comments route also list their folder with a slash, so that the calls to
+// their children pass. The addresses of the version picker are not routes
+// that the page calls: the browser goes to them.
 func hostCSP(origin string, connect []string, cap string) string {
 	srcs := make([]string, 0, len(connect))
 	for _, route := range connect {
@@ -350,6 +375,11 @@ func (h *Host) ServeHost(w http.ResponseWriter, r *http.Request, token string, o
 		sessionURL = strings.ReplaceAll(o.Session.URL, "{id}", c.ArtifactID)
 		cfg.Session = &HostSessionConfig{URL: sessionURL}
 	}
+	var commentsURL string
+	if o.Comments != nil && o.Comments.URL != "" {
+		commentsURL = strings.ReplaceAll(o.Comments.URL, "{id}", c.ArtifactID)
+		cfg.Comments = &HostCommentsConfig{URL: commentsURL, Version: o.Comments.Version}
+	}
 	if v.Manifest != nil && v.Manifest.Icon != "" {
 		cfg.Icon = h.iconOf(r.Context(), v)
 	}
@@ -377,6 +407,9 @@ func (h *Host) ServeHost(w http.ResponseWriter, r *http.Request, token string, o
 	}
 	if sessionURL != "" {
 		connect = append(connect, sessionURL, sessionURL+"/")
+	}
+	if commentsURL != "" {
+		connect = append(connect, commentsURL, commentsURL+"/")
 	}
 	connect = append(connect, o.Snapshot)
 	hdr.Set("Content-Security-Policy", hostCSP(scheme+"://"+host, connect, token))
