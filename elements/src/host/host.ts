@@ -11,6 +11,7 @@ import {
 import { type ExportConfig, menuRows, type Row, runExport, safeName } from "./export";
 import type { PopoverState, Share, ShareConfig } from "./share";
 import { applyState, type HostState, type StateView } from "./state";
+import type { Picker, PickerConfig, Timeline } from "./versions";
 
 /** The config that the server puts at the marker of host.html. */
 interface HostConfig {
@@ -31,6 +32,11 @@ interface HostConfig {
 	export?: ExportConfig;
 	share?: ShareConfig;
 	switch?: string;
+	timeline?: Timeline;
+	follow?: boolean;
+	version_url?: string;
+	latest_url?: string;
+	snapshot?: string;
 }
 
 type Frame = Record<string, unknown> & { type: string };
@@ -64,10 +70,17 @@ let frame = document.getElementById("page") as HTMLIFrameElement;
 const canvas = cfg.type === "canvas";
 if (canvas) play.hidden = false;
 
-/** The state of the artifact: a draft becomes live at its first change, and never goes back. */
+/** The state of the artifact: a draft becomes live at its first change, and never goes back. A page with a timeline takes its state from the timeline. */
 let state: HostState = cfg.state === "live" || cfg.state === "waiting" ? cfg.state : "saved";
 function view(): StateView {
-	return { state, title: cfg.title, n: cfg.n ?? 0, of: cfg.of ?? 0, icon: cfg.icon };
+	return {
+		state,
+		title: cfg.title,
+		n: cfg.n ?? 0,
+		of: cfg.of ?? 0,
+		icon: cfg.icon,
+		timeline: !!cfg.timeline,
+	};
 }
 if (cfg.title) {
 	const title = document.getElementById("title");
@@ -119,12 +132,15 @@ function plainHash(hash: string): string | undefined {
 	return /^[A-Za-z0-9_.-]{1,128}$/.test(clean) ? clean : undefined;
 }
 
-/** The src of the page frame: the content link plus the theme and the hash of the host page. */
+/** A page with a timeline that does not follow the newest state: a fixed view of one version. */
+const fixed = !!cfg.timeline && !cfg.follow;
+
+/** The src of the page frame: the content link plus the theme and the hash of the host page. A fixed page gets no live script. */
 function pageSrc(): string {
 	const u = new URL(cfg.page, location.href);
 	const dark = matchMedia("(prefers-color-scheme: dark)").matches;
 	u.searchParams.set("theme", dark ? "dark" : "light");
-	if (cfg.reload) u.searchParams.set("live", "1");
+	if (cfg.reload && !fixed) u.searchParams.set("live", "1");
 	const hash = plainHash(location.hash);
 	if (hash !== undefined) u.hash = hash;
 	return u.href;
@@ -714,6 +730,7 @@ function openExport(): void {
 			b.className = "row";
 			b.setAttribute("role", "menuitem");
 			const text = document.createElement("span");
+			text.className = "text";
 			const label = document.createElement("span");
 			label.className = "label";
 			label.textContent = row.label;
@@ -743,9 +760,12 @@ exportBtn.addEventListener("keydown", (ev) => {
 	ev.preventDefault();
 	if (exportMenu.hidden) openExport();
 });
-exportMenu.addEventListener("keydown", (ev) => {
-	const items = [...exportMenu.querySelectorAll<HTMLButtonElement>(".row")];
-	const at = items.indexOf(document.activeElement as HTMLButtonElement);
+exportMenu.addEventListener("keydown", (ev) => menuKeys(ev, exportMenu, exportBtn, closeExport));
+
+/** The keys of a menu: the arrows and Home and End move between its rows, Escape closes it and returns the focus to its button, and Tab closes it. */
+function menuKeys(ev: KeyboardEvent, menu: HTMLElement, btn: HTMLElement, close: () => void): void {
+	const items = [...menu.querySelectorAll<HTMLElement>(".row")];
+	const at = items.indexOf(document.activeElement as HTMLElement);
 	switch (ev.key) {
 		case "ArrowDown":
 			ev.preventDefault();
@@ -765,26 +785,119 @@ exportMenu.addEventListener("keydown", (ev) => {
 			return;
 		case "Escape":
 			ev.preventDefault();
-			closeExport();
-			exportBtn.focus();
+			close();
+			btn.focus();
 			return;
 		case "Tab":
-			closeExport();
+			close();
 			return;
 	}
+}
+
+// The version picker, Go to latest and the pill. versions.ts is a lazy chunk: the host page
+// loads it at the start when the config has a timeline, and at the first freezeAt or snapshotNow.
+const picker: Picker = {
+	btn: document.getElementById("versions") as HTMLButtonElement,
+	text: document.getElementById("versions-text") as HTMLElement,
+	menu: document.getElementById("versions-menu") as HTMLDivElement,
+	go: document.getElementById("to-latest") as HTMLButtonElement,
+	since: document.getElementById("since") as HTMLDivElement,
+	sinceText: document.getElementById("since-text") as HTMLElement,
+	sinceShow: document.getElementById("since-show") as HTMLButtonElement,
+};
+const pickerCfg: PickerConfig = {
+	follow: !!cfg.follow,
+	n: cfg.n ?? 0,
+	latestURL: cfg.latest_url ?? "",
+	versionURL: cfg.version_url ?? "",
+};
+let timeline: Timeline | undefined;
+let versions: typeof import("./versions") | null = null;
+let versionsLoading: Promise<typeof import("./versions")> | null = null;
+
+/** Loads versions.ts once. The module is in `versions` after the first load, and the menu opens only after it. */
+function loadVersions(): Promise<typeof import("./versions")> {
+	if (!versionsLoading) {
+		versionsLoading = import("./versions");
+		void versionsLoading.then((m) => {
+			versions = m;
+		});
+	}
+	return versionsLoading;
+}
+
+/** Reads a timeline from the config or from a stream event, keeps it, and draws the picker, Go to latest, the pill and the state of the tab from it. Data that is not a timeline changes nothing. */
+async function showTimeline(data: unknown): Promise<void> {
+	const m = await loadVersions();
+	const t = m.readTimeline(data);
+	if (!t) return;
+	timeline = t;
+	state = m.inProgress(t) ? "live" : "saved";
+	applyState(document, view());
+	m.renderHeader(picker, pickerCfg, t);
+}
+
+if (cfg.timeline) void showTimeline(cfg.timeline);
+
+function closeVersions(): void {
+	versions?.closeMenu(picker);
+}
+
+picker.btn.addEventListener("click", () => {
+	if (!picker.menu.hidden) closeVersions();
+	else
+		void loadVersions().then((m) => {
+			if (timeline) m.openMenu(picker, pickerCfg, timeline);
+		});
 });
-// A click elsewhere closes the menu. The button toggles it with its own click.
+picker.menu.addEventListener("keydown", (ev) =>
+	menuKeys(ev, picker.menu, picker.btn, closeVersions),
+);
+
+/** Goes to an address of the host with the query and the hash of the page. */
+function go(url: string): void {
+	void loadVersions().then((m) => location.assign(m.withQuery(url, location)));
+}
+
+picker.go.addEventListener("click", () => {
+	if (cfg.latest_url) go(cfg.latest_url);
+});
+picker.sinceShow.addEventListener("click", () => {
+	if (cfg.latest_url) go(cfg.latest_url);
+});
+
+/** Goes to the page of version n. It does nothing when the config has no version address. */
+function freezeAt(n: number): void {
+	if (!cfg.version_url) return;
+	void loadVersions().then((m) =>
+		location.assign(m.versionHref(cfg.version_url ?? "", n, location)),
+	);
+}
+
+/** Saves the newest state as a version and gives its number. It rejects when the config has no snapshot route, or with the message of the host. */
+async function snapshotNow(): Promise<number> {
+	if (!cfg.snapshot) throw new Error("The page has no snapshot route.");
+	const m = await loadVersions();
+	return (await m.postSnapshot(cfg.snapshot)).version;
+}
+
+// The comment layer of a later version and the tests call these two functions.
+(window as unknown as { trebiHost: unknown }).trebiHost = { freezeAt, snapshotNow };
+
+// A click elsewhere closes an open menu. A button toggles its own menu with its click.
 document.addEventListener("pointerdown", (ev) => {
-	if (exportMenu.hidden || ev.target === exportBtn || exportMenu.contains(ev.target as Node))
-		return;
-	closeExport();
+	if (!exportMenu.hidden && ev.target !== exportBtn && !exportMenu.contains(ev.target as Node))
+		closeExport();
+	if (!picker.menu.hidden && ev.target !== picker.btn && !picker.menu.contains(ev.target as Node))
+		closeVersions();
 });
 
 // The Share control. share.ts is a lazy chunk: the host page loads it at the first click.
 // The Live control goes to the other view: the live draft, or the newest saved version.
+// A page with a timeline has the version picker in its place.
 const liveBtn = document.getElementById("live") as HTMLButtonElement;
 const switchURL = cfg.switch;
-if (switchURL) {
+if (switchURL && !cfg.timeline) {
 	const on = cfg.state === "live" || cfg.state === "waiting";
 	liveBtn.setAttribute("aria-pressed", String(on));
 	liveBtn.title = on ? "Show the newest saved version" : "Show the live draft";
@@ -998,12 +1111,13 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", theme);
 
 if (cfg.reload) {
 	const source = new EventSource(cfg.reload);
-	// A plain message with no event name loads the frame again, as before.
+	// A plain message with no event name loads the frame again, as before. A fixed page never loads its frame again.
 	source.onmessage = () => {
-		mountFrame();
+		if (!fixed) mountFrame();
 	};
-	// The change stream names the files that changed.
+	// The change stream names the files that changed. A fixed page uses only the timeline events.
 	source.addEventListener("files", (ev) => {
+		if (fixed) return;
 		if (state === "waiting") {
 			// The first change of the files makes a waiting draft live.
 			state = "live";
@@ -1024,6 +1138,8 @@ if (cfg.reload) {
 		dirty = true;
 		if (loading === "done") mountFrame();
 	});
+	// The stream sends the saved versions and the count of the changed files after each save.
+	source.addEventListener("timeline", (ev) => void showTimeline((ev as MessageEvent).data));
 }
 
 mountFrame();

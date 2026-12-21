@@ -33,6 +33,12 @@ interface HostTestConfig {
 	n?: number;
 	of?: number;
 	icon?: string;
+	switch?: string;
+	timeline?: unknown;
+	follow?: boolean;
+	version_url?: string;
+	latest_url?: string;
+	snapshot?: string;
 	export?: { url: string; formats: string[] };
 	share?: { url: string; version: number; scopes: unknown[] };
 }
@@ -43,6 +49,7 @@ function hostCSP(cfg: HostTestConfig): string {
 	if (cfg.reload) connect.push(cfg.reload);
 	if (cfg.export) connect.push(cfg.export.url);
 	if (cfg.share) connect.push(cfg.share.url, `${cfg.share.url}/`);
+	if (cfg.snapshot) connect.push(cfg.snapshot);
 	return [
 		"default-src 'none'",
 		`script-src ${cfg.pack}/_t/`,
@@ -60,27 +67,34 @@ export function hostPagesPlugin(): Plugin {
 	const hosts = new Map<string, HostTestConfig>();
 	// The reload stream of each host page that a test made, by id.
 	const streams = new Map<string, ServerResponse>();
+	// The bodies that the snapshot route of a test got.
+	const snapshotLog: string[] = [];
 	let serial = 0;
 	return {
 		name: "trebi-test-hosts",
 		configureServer(server) {
 			server.middlewares.use((req, res, next) => {
 				const url = new URL(req.url ?? "/", "http://x");
-				// The change stream of a host page: GET keeps the SSE open, POST sends a files event.
+				// The change stream of a host page: GET keeps the SSE open, POST sends a files event,
+				// and POST <id>/timeline sends a timeline event.
 				if (url.pathname.startsWith("/__reload/")) {
-					const id = url.pathname.slice("/__reload/".length);
+					const [id, kind] = url.pathname.slice("/__reload/".length).split("/");
 					if (req.method === "POST") {
 						const chunks: Buffer[] = [];
 						req.on("data", (c: Buffer) => chunks.push(c));
 						req.on("end", () => {
-							const out = streams.get(id);
+							const out = streams.get(id as string);
 							if (!out) {
 								res.writeHead(404, { "Content-Type": "text/plain" });
 								res.end("no stream");
 								return;
 							}
-							const paths = JSON.parse(Buffer.concat(chunks).toString("utf8") || "[]") as string[];
-							out.write(`event: files\ndata: ${JSON.stringify({ paths })}\n\n`);
+							const body = Buffer.concat(chunks).toString("utf8");
+							if (kind === "timeline") out.write(`event: timeline\ndata: ${body}\n\n`);
+							else
+								out.write(
+									`event: files\ndata: ${JSON.stringify({ paths: JSON.parse(body || "[]") })}\n\n`,
+								);
 							res.writeHead(200, { "Content-Type": "text/plain" });
 							res.end("ok");
 						});
@@ -94,9 +108,36 @@ export function hostPagesPlugin(): Plugin {
 						"Access-Control-Allow-Origin": "*",
 					});
 					res.write(": connected\n\n");
-					streams.set(id, res);
+					streams.set(id as string, res);
 					req.on("close", () => {
-						if (streams.get(id) === res) streams.delete(id);
+						if (streams.get(id as string) === res) streams.delete(id as string);
+					});
+					return;
+				}
+				// The snapshot route of a test: POST answers {version, unchanged}; the paths
+				// /__snapshot/unchanged and /__snapshot/fail answer a host that finds no change,
+				// or an error envelope. GET /__snapshot/log lists the bodies that the route got.
+				if (url.pathname === "/__snapshot/log" && req.method === "GET") {
+					res.writeHead(200, { "Content-Type": "application/json" });
+					res.end(JSON.stringify(snapshotLog));
+					return;
+				}
+				if (url.pathname.startsWith("/__snapshot") && req.method === "POST") {
+					const chunks: Buffer[] = [];
+					req.on("data", (c: Buffer) => chunks.push(c));
+					req.on("end", () => {
+						snapshotLog.push(Buffer.concat(chunks).toString("utf8"));
+						const json = (status: number, value: unknown) => {
+							res.writeHead(status, { "Content-Type": "application/json" });
+							res.end(JSON.stringify(value));
+						};
+						if (url.pathname === "/__snapshot/fail")
+							return json(400, {
+								error: { code: "invalid", message: "The draft has no content yet." },
+							});
+						if (url.pathname === "/__snapshot/unchanged")
+							return json(200, { version: 4, unchanged: true });
+						json(200, { version: 5, unchanged: false });
 					});
 					return;
 				}
