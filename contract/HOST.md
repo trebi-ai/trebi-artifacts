@@ -25,43 +25,36 @@ element. The host page has no inline script.
 | `type` | `Kind` | `app`, `doc`, `canvas`, or the kind of a plain page. |
 | `frames` | bool | The page shows the files of its link in frames (a canvas). |
 | `popups` | bool | A link of the page opens a new tab (a doc). It adds the popup flags to the sandbox. |
-| `reload` | string? | The URL of an SSE route. `event: files` with `{paths}` goes to a canvas as `files.changed`, and to a plain page that sent `page.live`; when `trebi.json` is in the paths, the host page loads again in full. For other kinds, the host loads the frame again with `live=1` and sends `scroll.restore` with the last `page.scroll`. A plain message with no event name loads the frame again. |
-| `state` | `HostState`? | `live` or `waiting`. Absent means a saved version. It sets the mark of the tab, the prefix of the title, and the version chip. |
+| `reload` | string? | The URL of an SSE route. `event: files` with `{paths}` goes to a canvas as `files.changed`, and to a plain page that sent `page.live`; when `trebi.json` is in the paths, the host page loads again in full. For other kinds, the host loads the frame again with `live=1` and sends `scroll.restore` with the last `page.scroll`. A plain message with no event name loads the frame again. `event: timeline` with a `Timeline` draws the version picker, the pill, and "Go to latest" again. |
+| `state` | `HostState`? | `live` or `waiting`. Absent means a saved version. It sets the mark of the tab, the prefix of the title, and the version chip. A page with a `timeline` takes the state of its tab from the timeline. |
 | `n` | int? | The number of the version. |
 | `of` | int? | The number of saved versions of the artifact. Absent or `0` means not known. |
 | `icon` | string? | A data URL of the picture of the tab, made from the `icon` file of the manifest (PNG, SVG, ICO, or WebP, at most 64 KiB). When it is absent, the tab shows the mark of the state. |
 | `export` | `Export`? | The export route of the host: `url` (the route, with the id of the artifact in place of `{id}`) and `formats` (the formats that the route answers, in the order of the menu). Absent hides the Export control. |
 | `share` | `Share`? | The share route of the host: `url` (the route, with the id of the artifact in place of `{id}`), `version` (the number of the open page, for "Only v<n>"), and `scopes` (each `{scope, label, detail?, available, reason?}`; a scope that is off shows its reason and has no button). Absent hides the Share control. |
-| `switch` | string? | The address of the other view of the artifact: the live draft when `state` is absent, the newest saved version when `state` is `live` or `waiting`. Absent hides the Live control. |
+| `switch` | string? | The address of the other view of the artifact: the live draft when `state` is absent, the newest saved version when `state` is `live` or `waiting`. Absent hides the Live control. A `timeline` hides it too. |
+| `timeline` | `Timeline`? | The version picker of the page: `versions` (the saved versions, newest first, each `{n, at, by?, label?}`; `[]` when the artifact has no version) and `changed` (the count of files of the newest state that differ from the newest version; each file counts when there is no version). It hides the version chip and the Live control. Absent keeps them. |
+| `follow` | bool? | `true` on a page that shows the newest state: `files` events reach the page, and the frame gets `?live=1`. Absent is a fixed view of one version: a `files` event changes nothing in the frame, and the page uses only the `timeline` events. |
+| `version_url` | string? | The address of the page of one version. `{n}` is the number of the version. Absent gives the picker no row for a version, and `freezeAt` does nothing. |
+| `latest_url` | string? | The address of the page that follows the newest state. It is the row "Latest" of the picker, the button "Go to latest", and the button "Show" of the pill. |
+| `snapshot` | string? | The route that saves the newest state as a version. The page posts `{}` to it. Absent makes `snapshotNow` reject. |
 
-The fixtures are `host-config.json` (with `bridge`),
-`host-config.static.json` (with `ready`), `host-config.export.json` (with
-`export`), `host-config.share.json` (with `export` and `share`), and
-`host-config.live.json` (with `state` and `switch`).
+The fixtures are `host-config.json` (with `bridge`), `host-config.static.json` (with `ready`), `host-config.export.json` (with `export`), `host-config.share.json` (with `export` and `share`), `host-config.live.json` (with `state` and `switch`), `host-config.follow.json` (with `timeline`, `follow`, the two addresses, and `snapshot`), and `host-config.fixed.json` (the same with no `follow`).
 
 ## The frame
 
-The host page frames `page` with `sandbox="allow-scripts"`, plus
-`allow-popups allow-popups-to-escape-sandbox` when `popups` is set. It never
-adds `allow-same-origin`: the page keeps the opaque origin and the CSP of
-its `/a/` reply. It adds `?theme=` from `prefers-color-scheme`, `?live=1` when
-`reload` is set, and the plain `#hash` of its own address
-(`/^[A-Za-z0-9_.-]{1,128}$/`).
+The host page frames `page` with `sandbox="allow-scripts"`, plus `allow-popups allow-popups-to-escape-sandbox` when `popups` is set. It never adds `allow-same-origin`: the page keeps the opaque origin and the CSP of its `/a/` reply. It adds `?theme=` from `prefers-color-scheme`, `?live=1` when `reload` is set and the page follows the newest state or has no `timeline`, and the plain `#hash` of its own address (`/^[A-Za-z0-9_.-]{1,128}$/`).
 
 ## The header
 
-The bar shows the title, the version chip, and Play for a canvas. At the
-right, the "Updated" pill comes before the group of controls. The group
-holds Live, Share and Export.
+The bar shows the title, the version chip, and Play for a canvas. At the right, the "Updated" pill comes before the group of controls. The group holds Live, Share and Export. With a `timeline`, the version picker takes the place of the chip, and the pill "N changes since v<n>" and "Go to latest" come after the picker.
 
-- **The chip.** A saved version shows `v<n> · latest` when `n` equals `of`,
-  `v<n> of <of>` when `of` is known, and `v<n>` when `of` is not known. A
-  live draft and a waiting draft show a green dot and "Live draft". The word
-  "Live" is in the chip, so the color is not the only signal.
-- **Live.** The control shows when `switch` is set. It is a toggle button
-  with a dot and the word "Live", so the color is not the only signal.
-  `aria-pressed` is `true` on a live or a waiting draft. A click goes to
-  `switch` in the same tab, with the query and the hash of the host page.
+- **The version picker.** It shows when `timeline` is set and the config gives an address for a row. A page that follows shows "Latest · in progress" while files changed since the newest version or there is no version, and "Latest · v<n>" when the newest state is the newest version. A fixed page shows "v<n> · latest" on the newest version and "v<n> · old" on another version. A solid ring marks a saved version. A dashed amber ring marks a state in progress, so the color is not the only signal. A click, Enter or Space opens the menu: the row "Latest" with the detail "in progress" or the version that the newest state equals, then one row for each version, "v<n> · <label>" with a line "<by> · <time>". The row of the open page has `aria-current="page"` and the focus. A click on a row goes to its address with the query and the hash of the page. The arrow keys and Home and End move between the rows. Escape closes the menu and returns the focus to the picker. Tab closes it. The menu is a lazy chunk: the page loads it when the config has a `timeline`, and a `timeline` event draws the rows of an open menu again.
+- **Go to latest.** The button shows on a fixed page of a version that is not the newest, when `latest_url` is set. A click goes to `latest_url` with the query and the hash of the page.
+- **The pill.** A fixed page on the newest version with `changed` files shows "1 change since v<n>" or "N changes since v<n>" and a Show button. The button shows only when `latest_url` is set. The text comes from `timeline` at load and from each `timeline` event. Show goes to `latest_url` with the query and the hash of the page.
+- **The tab with a timeline.** The title is "In progress · <title>" while the newest state is in progress, and "<title>" else. The mark of the tab is the mark of `live` in progress, and the mark of `saved` else.
+- **The chip.** A page with a `timeline` hides the chip. A saved version shows `v<n> · latest` when `n` equals `of`, `v<n> of <of>` when `of` is known, and `v<n>` when `of` is not known. A live draft and a waiting draft show a green dot and "Live draft". The word "Live" is in the chip, so the color is not the only signal.
+- **Live.** The control shows when `switch` is set and `timeline` is absent. It is a toggle button with a dot and the word "Live", so the color is not the only signal. `aria-pressed` is `true` on a live or a waiting draft. A click goes to `switch` in the same tab, with the query and the hash of the host page.
 - **Export.** The control shows when `export.formats` has a format of the
   kind. The menu lists the formats of the kind that are in `formats`, each
   with a line that tells what the file is:
@@ -113,7 +106,8 @@ The host page calls only the routes of its config, and only with `fetch`:
   `error` frame for the request id.
 - `GET <export.url>?format=<format>[&board=<path>]` for the Export menu. The reply is the file, with `Content-Disposition: attachment; filename="..."`. An error is the error envelope of the host.
 - `GET <share.url>` lists the shares of the artifact (`{shares: [{id, url, version, createdAt, revokedAt?}]}`); `POST <share.url>` with `{version}` makes one (0 is the latest); `POST <share.url>/<id>/revoke` ends one. The answer of a share has `version` 0 or no `version` for the latest. A host may keep the ended shares in its list with `revokedAt`: the popover shows the active shares only. An error is the error envelope of the host, and shows in the banner with the text of the server.
-- `GET <reload>` as an `EventSource`. It writes `: connected`, then `event: files` and `data: {"paths":[...]}` for each change. When `trebi.json` is in the paths, the host page loads again in full: the kind of the page can change. When the page is a canvas, or a plain page that sent `page.live`, the host posts `files.changed` with the paths. Else it mounts a new frame and posts `scroll.restore` after the frame loads. A plain message with no event name loads the frame again.
+- `GET <reload>` as an `EventSource`. It writes `: connected`, then `event: timeline` with `data: <Timeline>` when the stream has a timeline, then `event: files` and `data: {"paths":[...]}` for each change, and `event: timeline` after each save. When `trebi.json` is in the paths, the host page loads again in full: the kind of the page can change. When the page is a canvas, or a plain page that sent `page.live`, the host posts `files.changed` with the paths. Else it mounts a new frame and posts `scroll.restore` after the frame loads. A plain message with no event name loads the frame again. A fixed page (`timeline` with no `follow`) uses only the `timeline` events: `files` and a plain message change nothing in its frame.
+- `POST <snapshot>` with `{}`. The answer is `{"version": <n>, "unchanged": <bool>}`: `unchanged` is `true` when the files had no change, and `version` is then the newest version. An error is the error envelope of the host `{error: {code, message}}`, and `snapshotNow` rejects with its message.
 
 The host shows an "Updated" pill on `page.patched {changes}`: "Updated · <label 1>, <label 2>", and `+N` for more. The pill stays 8 seconds, longer while it has the pointer or the focus. Its Show button posts `live.jump` with the `target` of a change, and each click goes to the next change. The close button and Escape hide it. On `page.remount {anchor}` the host makes a new frame that replaces the old one only when the new one loads, and it sends `scroll.restore` with the anchor.
 
@@ -121,19 +115,23 @@ The host shows an "Updated" pill on `page.patched {changes}`: "Updated · <label
 with a 64 MiB cap, a safe file name, and three saves a minute before it asks
 the person.
 
+`window.trebiHost` holds two functions of the module for a layer that freezes a view, such as comments on a version. `snapshotNow()` posts to `snapshot` and gives the number of the version as a promise. It rejects when `snapshot` is absent, or with the message of the host. `freezeAt(n)` goes to the page of version `n` through `version_url`, and keeps the query and the hash of the page. It does nothing when `version_url` is absent.
+
 ## The policy
 
 The CSP of the host page is:
 
 ```
-default-src 'none'; script-src <origin>/_t/; style-src <origin>/_t/ 'unsafe-inline'; connect-src <origin><bridge> <origin><bridge>/confirm [<origin><reload>] [<origin><export>] [<origin><share> <origin><share>/]; frame-src <origin>/a/<cap>/; img-src data: <origin>/_t/; base-uri 'none'; form-action 'none'
+default-src 'none'; script-src <origin>/_t/; style-src <origin>/_t/ 'unsafe-inline'; connect-src <origin><bridge> <origin><bridge>/confirm [<origin><reload>] [<origin><export>] [<origin><share> <origin><share>/] [<origin><snapshot>]; frame-src <origin>/a/<cap>/; img-src data: <origin>/_t/; base-uri 'none'; form-action 'none'
 ```
 
 - `connect-src` lists exactly the bridge route, its `/confirm` route, the
-  reload route, the export route, the share route, and the folder of the
-  share route with a slash, for its revoke calls. It has no `'self'`, `*`, or
-  bare origin. A call to any other path, such as `/v1/...`, fails in the
-  browser.
+  reload route, the export route, the share route, the folder of the
+  share route with a slash, for its revoke calls, and the snapshot route.
+  `version_url` and `latest_url` are addresses that the browser goes to, not
+  routes that the page calls: they are not in the list. It has no `'self'`,
+  `*`, or bare origin. A call to any other path, such as `/v1/...`, fails in
+  the browser.
 - `img-src` lists `data:` (the icon of the tab) and `<origin>/_t/` (the
   apple-touch icon of the runtime folder).
 - The scripts come only from `<origin>/_t/`. The host page runs no script
@@ -150,9 +148,19 @@ default-src 'none'; script-src <origin>/_t/; style-src <origin>/_t/ 'unsafe-inli
 
 - `GET /h/<cap>/` serves the host page with `Bridge` `/bridge`.
 - `Host.ServeHost` serves one token with the `Bridge`, `Reload`, `State`,
-  `Of`, `Export`, and `Share` of its options. It fills the `icon` of the
-  config from the manifest of the version. It calls `HostOptions.Allow` after
-  it verifies the cap; `ErrCapRevoked` answers 410 with the code `revoked`.
+  `Of`, `Export`, `Share`, `Switch`, `Timeline`, `Follow`, `VersionURL`,
+  `LatestURL`, and `Snapshot` of its options. A nil `Timeline` puts no new
+  field in the config. `Snapshot` goes into `connect-src`. It fills the `icon`
+  of the config from the manifest of the version. It calls `HostOptions.Allow`
+  after it verifies the cap; `ErrCapRevoked` answers 410 with the code
+  `revoked`.
+- `HostTimeline` is the `Timeline` of the config. `Newest()` gives the number
+  of the newest version, or 0. `Progress()` is true when `Changed` is over 0
+  or when there is no version.
+- `live.Hub` is the SSE route of `reload`. `Send` gives `event: files` to
+  each open stream. `SendTimeline` gives `event: timeline` to each open
+  stream and keeps the timeline: a stream that connects later gets it after
+  `: connected`.
 - `HostIcon(state)` gives the data URL of the mark of a state.
 - `Host.ServeLatest` mints a short cap for the newest version of an id and
   redirects (303) to `/h/<cap>/`. The module does not mount it: the caller
