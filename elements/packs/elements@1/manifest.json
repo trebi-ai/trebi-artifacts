@@ -1,7 +1,7 @@
 {
 	"lib": "elements",
 	"major": "1",
-	"version": "1.25.0",
+	"version": "1.26.0",
 	"files": {
 		"assets/apple-touch-icon.png": {
 			"sha256": "fd3109714bf71bc8ef3d4c913de41059a1dd1bcd4077a24daf2eef9432f7a5dc",
@@ -55,6 +55,11 @@
 			"immutable": true,
 			"raw_sha256": "69a7baa4a01613fec97407fd454d39636a507f850a7e4db6f2cd120753d2a370",
 			"encoding": "gzip"
+		},
+		"chunks/ago-CF_2jbYY.js": {
+			"sha256": "8bc7a7bbcbc5de8761e88b1527160967df239e0c4ddd5d126a9e899cb00eab87",
+			"size": 371,
+			"immutable": true
 		},
 		"chunks/arc-Di3l6oUA.js": {
 			"sha256": "8fc06ad3ebab4bf36bed79c52ad67387556bb178042072277c76432c0aa59473",
@@ -123,6 +128,16 @@
 			"immutable": true,
 			"raw_sha256": "0c18a0c40d09c5753f289c3b22c333cf3a003b1bd7c027e3b4d05bfb2d8a6d47",
 			"encoding": "gzip"
+		},
+		"chunks/el-CgTNz9X4.js": {
+			"sha256": "0b44effcb38279f90333cc9f5791672de9b0db72006fb6c2eb0a9068a5ee7f22",
+			"size": 164,
+			"immutable": true
+		},
+		"chunks/error-43e9aU-q.js": {
+			"sha256": "8668d83536fdec61b15f0e0087574e85bfb2a21f4262e711cbb8a08a71d8f5c0",
+			"size": 212,
+			"immutable": true
 		},
 		"chunks/extension-D_WX6s5S.js": {
 			"sha256": "6921cce32dd6fb283b7e39c1e89576632529d3220c169fea70720faecd6a34ec",
@@ -219,9 +234,14 @@
 			"size": 369,
 			"immutable": true
 		},
-		"chunks/share-CHXMdTtz.js": {
-			"sha256": "f258fbe285e7166c4cf1c9e5401b363406e254c8ad6931e0aec84601c4e4a958",
-			"size": 3873,
+		"chunks/session-DdhQ8BDv.js": {
+			"sha256": "b5f4ba61220f775bd60b57ec547618f8ed16d27d3e09112601e6d72e15d5bd16",
+			"size": 2276,
+			"immutable": true
+		},
+		"chunks/share-BcRW8O5e.js": {
+			"sha256": "513abf7eb0b244aa7204938dd03e8d1b7f0ba00d306faef677110c608d8a546e",
+			"size": 3669,
 			"immutable": true
 		},
 		"chunks/sync-DilBC2bA.js": {
@@ -229,9 +249,9 @@
 			"size": 924,
 			"immutable": true
 		},
-		"chunks/versions-ybq1U1QN.js": {
-			"sha256": "62766aec38f58f9b332138941607aeea07a529e0b4d0ac9b95ac803231f382a1",
-			"size": 4356,
+		"chunks/versions-DpqSsdhT.js": {
+			"sha256": "9ba0066222db63e013371cea2e3b2fc10eed5cb734db6b1ca0fb732f1361311b",
+			"size": 3986,
 			"immutable": true
 		},
 		"doc.html": {
@@ -245,13 +265,13 @@
 			"immutable": false
 		},
 		"host.html": {
-			"sha256": "f9ade35285371df39976ae6df94bcd2e585ec06c2c0d0f8fc10ea7d5dae8e05e",
-			"size": 11310,
+			"sha256": "fe14d835a5caf1438bfe7dc616264f249c5999ea15a361cc37070f6f86b9429f",
+			"size": 13210,
 			"immutable": false
 		},
 		"host.js": {
-			"sha256": "47d076ea9e3ca744fe6ebe4d8e107920aae78b04ff1d0efc0eabf47032388eec",
-			"size": 26858,
+			"sha256": "fc7389318b2eff2c5d0899d0847cf7e0941c6b1bd27c2606f86a7ef14303c84c",
+			"size": 29342,
 			"immutable": false
 		},
 		"index.js": {

@@ -71,12 +71,28 @@
 	#share-pop label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
 	#share-pop .link { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
 	#share-pop .link a { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--t-primary, LinkText); }
-	#share-pop .btn { font: inherit; font-size: 12px; color: inherit; background: none; border: 1px solid var(--t-border, color-mix(in srgb, CanvasText 15%, transparent)); border-radius: 6px; padding: 3px 8px; cursor: pointer; white-space: nowrap; }
-	#share-pop .btn:disabled { opacity: .5; cursor: default; }
+	#share-pop .btn, #session-pop .btn { font: inherit; font-size: 12px; color: inherit; background: none; border: 1px solid var(--t-border, color-mix(in srgb, CanvasText 15%, transparent)); border-radius: 6px; padding: 3px 8px; cursor: pointer; white-space: nowrap; }
+	#share-pop .btn:disabled, #session-pop .btn:disabled { opacity: .5; cursor: default; }
 	#share-pop .scope { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: 12px; }
 	#share-pop .scope small { color: var(--t-muted, color-mix(in srgb, CanvasText 62%, Canvas)); }
 	#share-pop .foot { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--t-border, color-mix(in srgb, CanvasText 15%, transparent)); font-size: 12px; color: var(--t-muted, color-mix(in srgb, CanvasText 62%, Canvas)); }
 	#share-pop .share-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 0; }
+	/* The session chip: a symbol and words tell the state, so the color is not the only signal. The live dot is --t-ok. A narrow bar cuts the name of the session, and the state stays. */
+	#session { max-width: min(46vw, 420px); }
+	#session .sym { color: var(--t-idle, color-mix(in srgb, CanvasText 62%, Canvas)); }
+	#session[data-state="live"] { border-color: var(--t-ok, #1fb386); }
+	#session[data-state="live"] .sym { color: var(--t-ok, #1fb386); }
+	#session[data-state="queued"] .sym { color: var(--t-wait, #e9a21a); }
+	#session[data-state="broken"] .sym { color: var(--t-fail, #e05252); }
+	#session-text { overflow: hidden; text-overflow: ellipsis; }
+	#session-state { flex: none; }
+	#session-pop { left: 0; width: max-content; min-width: 320px; max-width: min(440px, calc(100vw - 120px)); }
+	#session-pop:focus { outline: 0; }
+	#session-pop h2 { margin: 0; padding: 4px 8px 2px; font-size: 13px; font-weight: 600; }
+	#session-pop .line { margin: 0; padding: 2px 8px 6px; font-size: 12px; color: var(--t-muted, color-mix(in srgb, CanvasText 62%, Canvas)); }
+	#session-pop .row .check { flex: none; width: 12px; color: var(--t-ok, #1fb386); text-align: center; }
+	#session-pop .row .tag { flex: none; font-size: 11px; color: var(--t-muted, color-mix(in srgb, CanvasText 62%, Canvas)); }
+	#session-pop .foot { display: flex; justify-content: flex-end; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--t-border, color-mix(in srgb, CanvasText 15%, transparent)); }
 	@media (prefers-reduced-motion: reduce) { .menu .busy { animation-duration: 3s; } }
 </style>
 </head>
@@ -85,6 +101,10 @@
 	<div class="bar">
 		<h1 id="title">Trebi</h1>
 		<span id="chip" class="chip" hidden></span>
+		<div class="tools">
+			<button id="session" class="chip" type="button" aria-haspopup="dialog" aria-expanded="false" hidden><span id="session-sym" class="sym" aria-hidden="true"></span><span id="session-text"></span><span id="session-state"></span></button>
+			<div id="session-pop" class="menu" role="dialog" aria-label="Linked session" tabindex="-1" hidden></div>
+		</div>
 		<div class="tools">
 			<button id="versions" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="versions-menu" hidden><span class="ring" aria-hidden="true"></span><span id="versions-text"></span></button>
 			<div id="versions-menu" class="menu" role="menu" aria-label="Versions" hidden></div>
