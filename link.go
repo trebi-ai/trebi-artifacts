@@ -193,6 +193,9 @@ type OpenOpts struct {
 	// Live adds live.js to the entry of a plain page: the page keeps its scroll and
 	// tells the host page its scroll position.
 	Live bool
+	// Comment adds live.js to the entry of a plain page: the page then takes the
+	// element or the text that the person picks for a comment.
+	Comment bool
 }
 
 // trebiScriptSrc matches a script tag whose src ends in trebi.js. That
@@ -399,7 +402,7 @@ func (h *Host) openVersion(ctx context.Context, v Version, path string, o OpenOp
 	if err != nil {
 		return nil, File{}, err
 	}
-	if (o.Theme != "" || o.Live) && strings.HasPrefix(f.MIME, "text/html") && f.SizeBytes <= maxBoardPage {
+	if (o.Theme != "" || o.Live || o.Comment) && strings.HasPrefix(f.MIME, "text/html") && f.SizeBytes <= maxBoardPage {
 		body, err := io.ReadAll(io.LimitReader(rc, maxBoardPage+1))
 		_ = rc.Close()
 		if err != nil {
@@ -415,7 +418,7 @@ func (h *Host) openVersion(ctx context.Context, v Version, path string, o OpenOp
 				changed = true
 			}
 		}
-		if o.Live && path == v.Entry {
+		if (o.Live || o.Comment) && path == v.Entry {
 			script := `<script type="module" src="/_t/elements@` + viewerMajor(v) + `/live.js"></script>`
 			body = injectHead(body, []byte(script))
 			changed = true
@@ -685,7 +688,8 @@ func isolationHeaders(w http.ResponseWriter, base string) {
 
 // ServeContent serves file path of the content link token. It sets the
 // isolation headers first, so an error keeps them. It writes no body on an
-// error; the caller maps the error.
+// error; the caller maps the error. The query sets the options of a plain
+// page: theme, live=1 and comment=1.
 func (h *Host) ServeContent(w http.ResponseWriter, r *http.Request, token, path string) error {
 	isolationHeaders(w, "")
 	host := r.Host
@@ -693,13 +697,13 @@ func (h *Host) ServeContent(w http.ResponseWriter, r *http.Request, token, path 
 		return Invalid("host", "bad host")
 	}
 	var o OpenOpts
-	switch theme := r.URL.Query().Get("theme"); theme {
+	q := r.URL.Query()
+	switch theme := q.Get("theme"); theme {
 	case "light", "dark":
 		o.Theme = theme
 	}
-	if r.URL.Query().Get("live") == "1" {
-		o.Live = true
-	}
+	o.Live = q.Get("live") == "1"
+	o.Comment = q.Get("comment") == "1"
 	rc, f, c, err := h.OpenLink(r.Context(), token, path, o)
 	if err == nil {
 		if err = h.allow(r.Context(), c); err != nil {

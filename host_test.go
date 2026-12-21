@@ -603,6 +603,30 @@ func TestServeContentLiveInjectsScript(t *testing.T) {
 	}
 }
 
+// TestServeContentCommentInjectsScript: ?comment=1 adds live.js to the entry of a saved plain
+// page, as ?live=1 does. A board page of a canvas does not change.
+func TestServeContentCommentInjectsScript(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"index.html": "<!doctype html><html><head></head><body>plain</body></html>"}
+	h, _ := bundleHost(t, files, artifacts.HostOptions{})
+	token := linkToken(t, h)
+	if w := get(h, "/a/"+token+"/index.html?comment=1", nil); w.Code != 200 || !strings.Contains(w.Body.String(), `src="/_t/elements@1/live.js"`) {
+		t.Fatalf("comment: status %d body %s", w.Code, w.Body)
+	}
+	// A board page does not change.
+	h, _ = bundleHost(t, map[string]string{
+		"trebi.json":  `{"type":"canvas"}`,
+		"canvas.json": `{"boards":{"b.html":{"x":0,"y":0,"w":100,"h":100}},"order":["b.html"]}`,
+		"b.html":      "<html><head><title>b</title></head><body>board</body></html>",
+	}, artifacts.HostOptions{})
+	token = linkToken(t, h)
+	for _, target := range []string{"/a/" + token + "/?comment=1", "/a/" + token + "/b.html?comment=1"} {
+		if w := get(h, target, nil); strings.Contains(w.Body.String(), "live.js") {
+			t.Fatalf("%s got live.js: %s", target, w.Body)
+		}
+	}
+}
+
 func TestServeContentErrorHasCORS(t *testing.T) {
 	t.Parallel()
 	h, _ := bundleHost(t, map[string]string{"index.html": "<!doctype html><html><body>plain</body></html>"}, artifacts.HostOptions{})
