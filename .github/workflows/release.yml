@@ -97,6 +97,7 @@ jobs:
             "$RUNNER_TEMP/pack/elements-1.manifest.json" \
             "$RUNNER_TEMP/pack/react-1.manifest.json" \
             "$RUNNER_TEMP/pack/ssr-1.manifest.json" \
+            "$RUNNER_TEMP/pack/app-1.manifest.json" \
             dist/trebi-artifacts_${version}_darwin_amd64.tar.gz \
             dist/trebi-artifacts_${version}_darwin_arm64.tar.gz \
             dist/trebi-artifacts_${version}_linux_amd64.tar.gz \

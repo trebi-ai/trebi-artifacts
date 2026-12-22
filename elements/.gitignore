@@ -2,6 +2,7 @@ node_modules/
 dist/
 dist-react/
 dist-ssr/
+dist-app/
 pack/
 coverage/
 .vitest-attachments/

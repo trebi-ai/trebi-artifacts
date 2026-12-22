@@ -334,3 +334,17 @@ func testFS(t *testing.T, extra ...map[string][]byte) (fs.FS, map[string][]byte)
 	m["elements@1/manifest.json"] = &fstest.MapFile{Data: mf}
 	return m, raw
 }
+
+func TestLibraryHasAppPack(t *testing.T) {
+	t.Parallel()
+	lib, err := New(FS())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !lib.Has("app", "1") {
+		t.Fatal("no app@1")
+	}
+	if _, err := lib.ReadFile("app@1", "index.js"); err != nil {
+		t.Fatal(err)
+	}
+}

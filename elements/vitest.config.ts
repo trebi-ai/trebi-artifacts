@@ -1,4 +1,5 @@
 /// <reference types="@vitest/browser/providers/playwright" />
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 import { duckdbFiles } from "./scripts/duckdb-files";
 import { hostPagesPlugin } from "./test/helpers/hostServer";
@@ -20,6 +21,11 @@ export default defineConfig({
 			},
 			{
 				plugins: [duckdbFiles(), hostPagesPlugin()],
+				resolve: {
+					alias: {
+						"@trebi/elements": fileURLToPath(new URL("./src/index.ts", import.meta.url)),
+					},
+				},
 				test: {
 					name: "browser",
 					include: ["test/browser/**/*.browser.test.ts"],
