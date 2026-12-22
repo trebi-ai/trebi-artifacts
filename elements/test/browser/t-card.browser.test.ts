@@ -15,10 +15,9 @@ async function card(html: string): Promise<HTMLElement> {
 const inside = (el: Element, selector: string) => el.shadowRoot?.querySelector(selector) ?? null;
 
 /** The computed color of a token, as the browser writes it. */
-function tokenColor(token: string): string {
-	const probe = mount(`<span style="color: var(${token})"></span>`).querySelector(
-		"span",
-	) as HTMLElement;
+function tokenColor(token: string, mix = ""): string {
+	const color = mix ? `color-mix(in oklch, var(${token}) ${mix})` : `var(${token})`;
+	const probe = mount(`<span style="color: ${color}"></span>`).querySelector("span") as HTMLElement;
 	return getComputedStyle(probe).color;
 }
 
@@ -143,7 +142,7 @@ describe("t-card", () => {
 		const box = inside(bad, "[part=card]") as HTMLElement;
 		expect(getComputedStyle(box).borderLeftColor).toBe(tokenColor("--t-fail"));
 		expect(getComputedStyle(inside(bad, "[part=badge]") as HTMLElement).color).toBe(
-			tokenColor("--t-fail"),
+			tokenColor("--t-fail", "70%, var(--t-foreground)"),
 		);
 		const odd = await card(`<t-card heading="Y" tone="purple"></t-card>`);
 		expect(inside(odd, "[part=card]")?.getAttribute("data-tone")).toBe("neutral");

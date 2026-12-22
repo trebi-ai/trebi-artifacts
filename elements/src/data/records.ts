@@ -1,9 +1,11 @@
 // The records of an app page for the elements: one live connection for each page, and each
 // record type as a source of rows. A lazy chunk.
+import { bucketOf } from "../chart/time";
 import { BridgeError } from "../runtime/bridge";
 import type { LiveFrame, RecordFieldInfo, RecordItem, RecordTypeInfo } from "../runtime/protocol";
 import type { LiveHandle, RecordFilter, RecordQuery, RecordsClient } from "../runtime/records";
 import type { Trebi } from "../runtime/trebi";
+import { TooManyRecords } from "./errors";
 import { aggName } from "./expr";
 import { andWhere, applyQuery, outputColumns } from "./query";
 import { Schema } from "./schema";
@@ -276,18 +278,32 @@ export class RecordsStore extends EventTarget implements DataSource {
 			return done(rows, total, columns);
 		}
 		const out = outputColumns(q, schema);
-		if (!where || !onRoute(q)) {
-			const all = where ? (await this.#list(base, 0)).rows : [];
+		const buckets = Object.entries(q.buckets ?? {});
+		// The route buckets in its own time zone, so only a plain date goes to it.
+		const dates = buckets.every(([f]) =>
+			type.fields.some((c) => c.name === f && c.type === "date"),
+		);
+		if (!where || !onRoute(q) || !dates) {
+			const read = where ? await this.#list(base, 0) : { rows: [], more: false };
+			if (read.more) throw new TooManyRecords();
+			const all = buckets.length
+				? read.rows.map((row) => {
+						const out: Row = { ...row };
+						for (const [f, unit] of buckets) out[f] = bucketOf(out[f], unit);
+						return out;
+					})
+				: read.rows;
 			const r = applyQuery(all, { ...q, where: undefined }, schema);
 			return done(r.rows, r.total, out);
 		}
 		const measures = q.aggregates ?? [];
 		const answer = await this.hub.client(this.name).aggregate({
 			...base,
-			group: q.groupBy,
+			group: q.groupBy?.map((f) => (q.buckets?.[f] ? `${f}:${q.buckets[f]}` : f)),
 			measure: measures.length ? measures.map(measureOf) : ["count"],
 			limit: GROUPS,
 		});
+		if (answer.truncated) throw new TooManyRecords();
 		const groups = answer.groups.map(
 			(g) =>
 				Object.fromEntries([
@@ -306,7 +322,7 @@ export class RecordsStore extends EventTarget implements DataSource {
 		query: RecordQuery,
 		offset: number,
 		limit = MAX_ROWS,
-	): Promise<{ rows: RecordRow[]; total?: number }> {
+	): Promise<{ rows: RecordRow[]; total?: number; more: boolean }> {
 		const key = JSON.stringify(query);
 		const last = this.#kept.get(key);
 		const resume = offset > 0 && last?.given === offset ? last : null;
@@ -330,7 +346,7 @@ export class RecordsStore extends EventTarget implements DataSource {
 			} while (cursor && rows.length < limit);
 		}
 		this.#kept.set(key, { given: offset + rows.length, cursor, total });
-		return { rows, total };
+		return { rows, total, more: !!cursor };
 	}
 
 	// A t-param does not filter records.

@@ -1,4 +1,5 @@
 import {
+	CategoryColors,
 	type ChartSpec,
 	initChart,
 	loadChartModules,
@@ -9,11 +10,12 @@ import {
 	toEChartsOption,
 	validateChartSpec,
 } from "../chart";
+import { andWhere } from "../data/query";
 import type { DataSource } from "../data/store";
-import type { Row, RowSet } from "../data/types";
+import type { Row, RowSet, Where } from "../data/types";
 import type { DataReader } from "../runtime/capabilities";
 import type { BlockImage } from "../runtime/protocol";
-import { resolveSource } from "./base";
+import { allRows, resolveSource } from "./base";
 import { type Snapshottable, settled } from "./snapshot";
 
 type ChartInstance = Awaited<ReturnType<typeof initChart>>;
@@ -59,10 +61,11 @@ const isOffline = (err: unknown) =>
 /**
  * A chart of a dataset. The spec is trebi-chart/1, in the spec attribute or in a child
  * script of type application/json. The option attribute is a raw ECharts option that wins.
+ * With records="<type>", the rows are the records of an app. where (JSON) narrows the rows.
  * The element sends a `draw` event after each draw.
  */
 export class TChart extends HTMLElement implements Snapshottable {
-	static observedAttributes = ["data", "spec", "option", "height", "values"];
+	static observedAttributes = ["data", "spec", "option", "height", "values", "records", "where"];
 
 	/** Reads the rows. When unset, the chart reads the dataset or query that the data attribute names. */
 	reader: DataReader | null = null;
@@ -75,6 +78,8 @@ export class TChart extends HTMLElement implements Snapshottable {
 	#rows: RowSet | null = null;
 	#gen = 0;
 	#queued = false;
+	/** The width at the last draw of a legend. 0 with no legend. */
+	#legendWidth = 0;
 	#redrawQueued = false;
 	#resize: ResizeObserver | null = null;
 	#watch: MutationObserver | null = null;
@@ -103,7 +108,11 @@ export class TChart extends HTMLElement implements Snapshottable {
 	}
 
 	connectedCallback(): void {
-		this.#resize = new ResizeObserver(() => this.#chart?.resize());
+		this.#resize = new ResizeObserver(() => {
+			this.#chart?.resize();
+			// The layout of a legend depends on the width.
+			if (this.#legendWidth && this.#legendWidth !== this.#frame.clientWidth) this.#redraw();
+		});
 		this.#resize.observe(this.#frame);
 		this.#watch = new MutationObserver(() => this.#schedule());
 		this.#watch.observe(this, { childList: true, characterData: true, subtree: true });
@@ -257,12 +266,21 @@ export class TChart extends HTMLElement implements Snapshottable {
 			if (!Array.isArray(values)) throw new Error("The values attribute must be a list of rows");
 			return { columns: [], rows: values as Row[], version: 0, asOf: "" };
 		}
+		const type = this.getAttribute("records");
+		const where = json(this.getAttribute("where"), "The where attribute") as Where | undefined;
+		if (type) {
+			const source = resolveSource(this, type, { type, where });
+			this.#follow(source);
+			return allRows(await source.query(queryFor(spec, true)));
+		}
 		const name = this.getAttribute("data") ?? spec.data;
 		if (!name) throw new Error("The chart has no data: set the data attribute or data in the spec");
-		if (this.reader) return (await this.reader.rows(name, queryFor(spec))) as RowSet;
+		const q = queryFor(spec);
+		if (where) q.where = andWhere(q.where, where);
+		if (this.reader) return (await this.reader.rows(name, q)) as RowSet;
 		const source = resolveSource(this, name);
 		this.#follow(source);
-		return source.query(queryFor(spec));
+		return source.query(q);
 	}
 
 	#follow(source: DataSource | null): void {
@@ -289,7 +307,14 @@ export class TChart extends HTMLElement implements Snapshottable {
 				this.#chart = chart;
 			}
 			let option = {};
-			if (spec && this.#rows) option = toEChartsOption(spec, this.#rows, readChartTheme(this));
+			const width = this.#frame.clientWidth;
+			if (spec && this.#rows) {
+				option = toEChartsOption(spec, this.#rows, readChartTheme(this), {
+					width,
+					colors: CategoryColors.of(this.ownerDocument),
+				});
+			}
+			this.#legendWidth = "legend" in option ? width : 0;
 			if (raw) option = mergeOption(option, raw);
 			if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
 				option = mergeOption(option, { animation: false });

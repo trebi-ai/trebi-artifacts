@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
+import "../../src/index";
 import { applyTheme, installDefaults } from "../../src/runtime/theme";
 import { toRgb } from "../../src/theme/color";
 import defaults from "../../src/theme/defaults.css?raw";
+import { cleanup, mount, ready } from "../helpers/page";
 
 // The browser turns oklch() into sRGB on a canvas. toRgb must agree.
 function browserRgb(color: string): [number, number, number, number] {
@@ -66,5 +68,52 @@ describe("default tokens", () => {
 		installDefaults();
 		installDefaults();
 		expect(document.querySelectorAll("#trebi-defaults").length).toBe(1);
+	});
+});
+
+/** The WCAG contrast of a text on layers of ground colors. */
+function contrast(text: string, grounds: string[]): number {
+	const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+	if (!ctx) throw new Error("no canvas");
+	ctx.canvas.width = ctx.canvas.height = 1;
+	const paint = (color: string) => {
+		ctx.fillStyle = color;
+		ctx.fillRect(0, 0, 1, 1);
+		const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => {
+			const c = v / 255;
+			return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+		}) as [number, number, number];
+		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+	};
+	let under = 0;
+	for (const g of grounds) under = paint(g);
+	const over = paint(text);
+	return (Math.max(over, under) + 0.05) / (Math.min(over, under) + 0.05);
+}
+
+describe("tone pill", () => {
+	afterEach(cleanup);
+
+	it("each tone pill has a contrast of at least 4.5:1 in light and dark", async () => {
+		installDefaults();
+		for (const mode of ["dark", "light"] as const) {
+			applyTheme({ mode });
+			const tones = ["good", "warn", "bad", "info", "neutral"];
+			const host = mount(tones.map((t) => `<t-kpi delta="steady" tone="${t}">1</t-kpi>`).join(""));
+			for (const [i, kpi] of [...host.querySelectorAll("t-kpi")].entries()) {
+				await ready(kpi);
+				const pill = getComputedStyle(
+					kpi.shadowRoot?.querySelector("[part=change]") as HTMLElement,
+				);
+				for (const token of ["--t-background", "--t-panel"]) {
+					const ground = getComputedStyle(kpi).getPropertyValue(token);
+					expect(
+						contrast(pill.color, [ground, pill.backgroundColor]),
+						`${mode} ${tones[i]} ${token}`,
+					).toBeGreaterThanOrEqual(4.5);
+				}
+			}
+			cleanup();
+		}
 	});
 });

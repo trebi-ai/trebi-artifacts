@@ -2,12 +2,20 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DataRegistry } from "../../src/data/registry";
 import { installDefaults } from "../../src/runtime/theme";
 import "../../src/index";
-import { cleanup, mount, ready, rowsReader, textOf } from "../helpers/page";
+import { cleanup, mount, ready, rowsReader, textOf, until } from "../helpers/page";
+import { RecordsServer, record } from "../helpers/recordsServer";
 
 beforeEach(() => installDefaults());
 afterEach(cleanup);
 
-/** The computed color of a token, as the browser writes it. */
+/** The computed text color of the pill of a tone token, as the browser writes it. */
+function pillColor(token: string): string {
+	const probe = mount(
+		`<span style="color: color-mix(in oklch, var(${token}) 70%, var(--t-foreground))"></span>`,
+	).querySelector("span") as HTMLElement;
+	return getComputedStyle(probe).color;
+}
+
 function tokenColor(token: string): string {
 	const probe = mount(`<span style="color: var(${token})"></span>`).querySelector(
 		"span",
@@ -15,13 +23,15 @@ function tokenColor(token: string): string {
 	return getComputedStyle(probe).color;
 }
 
+const figureOf = (el: Element) => el.shadowRoot?.querySelector("[part=value]")?.textContent;
+
 const columns = [
 	{ name: "amount", type: "float64" },
 	{ name: "closed", type: "date" },
 ];
 
 describe("t-kpi", () => {
-	it("shows the newest month and the change from the month before", async () => {
+	it("value-of newest is the old behavior: the newest month and its change", async () => {
 		DataRegistry.install(
 			document,
 			rowsReader(columns, [
@@ -40,6 +50,50 @@ describe("t-kpi", () => {
 		expect(text).toContain("$1.24M");
 		expect(text).toContain("▲ 8% from the month before");
 		expect(kpi.shadowRoot?.querySelector("svg polyline")).not.toBeNull();
+	});
+
+	it("records with value-of total gives the sum of the range and keeps the sparkline", async () => {
+		const server = RecordsServer.start(
+			[
+				["a", "2026-10-02", 100],
+				["b", "2026-11-05", 70],
+				["c", "2025-01-01", 999],
+			].map(([id, done_on, cost]) => record("service", String(id), { kind: "Oil", done_on, cost })),
+		);
+		// The stand-in filters by eq and in only.
+		const where = JSON.stringify({ done_on: ["2026-10-02", "2026-11-05"] });
+		try {
+			const host = mount(
+				`<t-kpi records="service" value="sum(cost)" value-of="total" trend="done_on:month" where='${where}'></t-kpi>`,
+			);
+			const kpi = host.querySelector("t-kpi") as HTMLElement;
+			await ready(kpi);
+			expect(figureOf(kpi)).toBe("170");
+			expect(kpi.shadowRoot?.querySelector("[part=spark] polyline")).not.toBeNull();
+			expect(kpi.shadowRoot?.querySelector("[part=change]")).toBeNull();
+
+			kpi.setAttribute("value-of", "newest");
+			await until(() => figureOf(kpi) === "70");
+			expect(textOf(kpi)).toContain("from the month before");
+		} finally {
+			server.stop();
+		}
+	});
+
+	it("where filters a dataset", async () => {
+		DataRegistry.install(
+			document,
+			rowsReader(columns, [
+				{ amount: 5, closed: "2026-10-04" },
+				{ amount: 7, closed: "2026-11-04" },
+			]),
+		);
+		const host = mount(
+			`<t-kpi data="deals" value="sum(amount)" where='{"closed":{"gte":"2026-11-01"}}'></t-kpi>`,
+		);
+		const kpi = host.querySelector("t-kpi") as HTMLElement;
+		await ready(kpi);
+		expect(figureOf(kpi)).toBe("7");
 	});
 
 	it("shows one number with no trend", async () => {
@@ -61,7 +115,7 @@ describe("t-kpi", () => {
 		expect(kpi.shadowRoot?.querySelector("[part=label]")?.textContent).toBe("Cars");
 		const change = kpi.shadowRoot?.querySelector("[part=change]") as HTMLElement;
 		expect(change.textContent).toBe("+3");
-		expect(getComputedStyle(change).color).toBe(tokenColor("--t-ok"));
+		expect(getComputedStyle(change).color).toBe(pillColor("--t-ok"));
 		expect(reader.reads).toHaveLength(0);
 		expect(await kpi.snapshot()).toMatchObject({ png: expect.any(String) });
 	});
@@ -72,7 +126,7 @@ describe("t-kpi", () => {
 			const kpi = host.querySelector("t-kpi") as HTMLElement;
 			await ready(kpi);
 			const change = kpi.shadowRoot?.querySelector("[part=change]") as HTMLElement;
-			expect(getComputedStyle(change).color).toBe(tokenColor("--t-fail"));
+			expect(getComputedStyle(change).color).toBe(pillColor("--t-fail"));
 		}
 	});
 
@@ -81,7 +135,7 @@ describe("t-kpi", () => {
 		const kpi = host.querySelector("t-kpi") as HTMLElement;
 		await ready(kpi);
 		const change = kpi.shadowRoot?.querySelector("[part=change]") as HTMLElement;
-		expect(getComputedStyle(change).color).toBe(tokenColor("--t-fail"));
+		expect(getComputedStyle(change).color).toBe(pillColor("--t-fail"));
 	});
 
 	it("shows the unit, the tone pill, and a spark with a gap", async () => {
@@ -94,7 +148,7 @@ describe("t-kpi", () => {
 		expect(root.querySelector("[part=value]")?.textContent).toBe("64");
 		expect(root.querySelector("[part=unit]")?.textContent).toBe("bpm");
 		const change = root.querySelector("[part=change]") as HTMLElement;
-		expect(getComputedStyle(change).color).toBe(tokenColor("--t-wait"));
+		expect(getComputedStyle(change).color).toBe(pillColor("--t-wait"));
 		expect(getComputedStyle(change).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
 		const lines = root.querySelectorAll("[part=spark] polyline");
 		expect(lines).toHaveLength(2);

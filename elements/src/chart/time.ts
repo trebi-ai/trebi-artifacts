@@ -3,7 +3,8 @@ import type { TimeUnit } from "./spec";
 export type Fields = { y: number; m: number; d: number; h: number };
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const ISO_MONTH = /^(\d{4})-(\d{2})$/;
+// A month, or a year alone.
+const ISO_MONTH = /^(\d{4})(?:-(\d{2}))?$/;
 const MAX_FILL = 5000;
 
 const zoneFormats = new Map<string, Intl.DateTimeFormat>();
@@ -54,7 +55,7 @@ export function toFields(v: unknown, timeZone?: string): Fields | null {
 		const day = ISO_DATE.exec(v);
 		if (day) return { y: Number(day[1]), m: Number(day[2]), d: Number(day[3]), h: 0 };
 		const month = ISO_MONTH.exec(v);
-		if (month) return { y: Number(month[1]), m: Number(month[2]), d: 1, h: 0 };
+		if (month) return { y: Number(month[1]), m: Number(month[2] ?? 1), d: 1, h: 0 };
 	}
 	const ms = toMs(v);
 	return ms === null ? null : zoned(ms, timeZone);

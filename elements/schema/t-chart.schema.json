@@ -1,0 +1,66 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://catalog.trebi.ai/schema/t-chart.schema.json",
+	"title": "t-chart",
+	"description": "A chart of a dataset or of the records of an app. The spec is trebi-chart/1.",
+	"type": "object",
+	"additionalProperties": false,
+	"properties": {
+		"data": {
+			"type": "string",
+			"description": "The name of a dataset or a query."
+		},
+		"records": {
+			"type": "string",
+			"description": "The record type of an app. The rows are its records."
+		},
+		"where": {
+			"type": "string",
+			"description": "Field or column to a value, a list of values, or {gte, lt}. It narrows the rows.",
+			"contentMediaType": "application/json",
+			"contentSchema": {
+				"type": "object"
+			}
+		},
+		"spec": {
+			"type": "string",
+			"description": "The chart spec. A child script of type application/json can hold it too.",
+			"contentMediaType": "application/json",
+			"contentSchema": {
+				"$ref": "trebi-chart-1.schema.json"
+			}
+		},
+		"option": {
+			"type": "string",
+			"description": "A raw ECharts option. It wins over the spec.",
+			"contentMediaType": "application/json",
+			"contentSchema": {
+				"type": "object"
+			}
+		},
+		"height": {
+			"type": "string",
+			"description": "A CSS height, or a number of pixels. Default 280px."
+		},
+		"values": {
+			"type": "string",
+			"description": "The rows, in place of data.",
+			"contentMediaType": "application/json",
+			"contentSchema": {
+				"type": "array",
+				"items": {
+					"type": "object"
+				}
+			}
+		}
+	},
+	"examples": [
+		{
+			"records": "service",
+			"spec": "{\"mark\": \"bar\", \"x\": {\"field\": \"done_on\", \"timeUnit\": \"month\"}, \"y\": {\"field\": \"cost\", \"aggregate\": \"sum\"}}"
+		}
+	],
+	"x-events": ["draw"],
+	"x-slots": [],
+	"x-parts": ["frame", "chart", "state", "skeleton", "message"]
+}

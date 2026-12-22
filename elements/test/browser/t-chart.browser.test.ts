@@ -1,4 +1,5 @@
 import { page } from "@vitest/browser/context";
+import { getInstanceByDom } from "echarts/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readChartTheme } from "../../src/chart";
 import { TChart } from "../../src/elements/t-chart";
@@ -7,6 +8,7 @@ import "../../src/index";
 import pipelineHtml from "../../examples/pipeline.html?raw";
 import { dealRows, exampleSpecs } from "../helpers/examples";
 import { MemoryReader } from "../helpers/memoryReader";
+import { RecordsServer, record } from "../helpers/recordsServer";
 
 const reader = () => new MemoryReader({ deals: dealRows });
 
@@ -76,6 +78,22 @@ async function mountPipeline(): Promise<TChart[]> {
 	await Promise.all(done);
 	return charts;
 }
+
+const monthly = {
+	mark: "bar",
+	x: { field: "done_on", timeUnit: "month" },
+	y: { field: "cost", aggregate: "sum" },
+};
+const byCategory = {
+	mark: "bar",
+	x: { field: "k" },
+	y: { field: "v", aggregate: "sum" },
+	color: { field: "k" },
+};
+const instanceOf = (el: Element) =>
+	getInstanceByDom(el.shadowRoot?.querySelector('[part="chart"]') as HTMLElement);
+const dataOf = (el: Element) =>
+	(instanceOf(el)?.getOption().series as { data: number[] }[] | undefined)?.[0]?.data;
 
 describe("t-chart", () => {
 	it("the pipeline example screenshots in dark and light", async () => {
@@ -355,6 +373,68 @@ describe("t-chart", () => {
 		host.append(el);
 		await back;
 		expect(canvasOf(el)).not.toBeNull();
+	});
+
+	it("records: draws sum of cost per month from the records, and a live change draws again", async () => {
+		const service = (id: string, done_on: string, cost: number) =>
+			record("service", id, { kind: "Oil", done_on, cost });
+		const real = window.trebi;
+		const server = RecordsServer.start([
+			service("a", "2026-10-02", 100),
+			service("b", "2026-10-20", 50),
+			service("c", "2026-11-05", 70),
+		]);
+		try {
+			const el = chartOf(monthly, { records: "service" });
+			const done = drawn(el);
+			host.append(el);
+			await done;
+			expect(dataOf(el)).toEqual([150, 70]);
+			expect(server.lists[0]?.getAll("group")).toEqual(["done_on:month"]);
+
+			server.items.service?.push(service("d", "2026-11-09", 30));
+			const again = drawn(el);
+			server.push("service", "d", "added");
+			await again;
+			expect(dataOf(el)).toEqual([150, 100]);
+			el.remove();
+		} finally {
+			server.stop();
+			window.trebi = real;
+		}
+	});
+
+	it("a legend of 9 items does not cover the plot at 390 px", async () => {
+		const values = Array.from({ length: 9 }, (_, i) => ({ k: `Category number ${i}`, v: i + 1 }));
+		for (const width of [390, 700]) {
+			host.style.width = `${width}px`;
+			const el = chartOf(byCategory, { values: JSON.stringify(values) });
+			const done = drawn(el);
+			host.append(el);
+			await done;
+			// biome-ignore lint/suspicious/noExplicitAny: the boxes are only in the model of ECharts
+			const chart = instanceOf(el) as any;
+			const model = chart.getModel();
+			const grid = model.getComponent("grid").coordinateSystem.getRect();
+			const legend = chart.getViewOfComponentModel(model.getComponent("legend")).group;
+			const box = legend.getBoundingRect();
+			expect(legend.y + box.y + box.height, `${width}`).toBeLessThanOrEqual(grid.y);
+			el.remove();
+		}
+	});
+
+	it("the same category has the same color in two charts", async () => {
+		const colors: string[][] = [];
+		for (const keys of [["Brakes", "Glass"], ["Glass"]]) {
+			const values = keys.map((k) => ({ k, v: 1 }));
+			const el = chartOf(byCategory, { values: JSON.stringify(values) });
+			const done = drawn(el);
+			host.append(el);
+			await done;
+			colors.push(instanceOf(el)?.getOption().color as string[]);
+		}
+		expect(colors[1]?.[0]).toBe(colors[0]?.[1]);
+		expect(colors[1]?.[0]).not.toBe(colors[0]?.[0]);
 	});
 
 	it("registers once", () => {

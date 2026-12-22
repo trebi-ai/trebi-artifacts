@@ -31,19 +31,43 @@ function pushable(spec: ChartSpec): boolean {
 	});
 }
 
+const BUCKET_UNITS = ["day", "week", "month", "year"] as const;
+type Buckets = NonNullable<RowsQuery["buckets"]>;
+
+/** The time buckets that the records of an app can group by. Null when the rows are needed. */
+function bucketsOf(spec: ChartSpec): Buckets | null {
+	const encs = channelsOf(spec).map((c) => spec[c] as Encoding);
+	const out: Buckets = {};
+	for (const e of encs) {
+		if (e.bin || e.aggregate === "median" || e.aggregate === "distinct") return null;
+		if (!e.timeUnit) continue;
+		const unit = BUCKET_UNITS.find((u) => u === e.timeUnit);
+		if (!unit || e.aggregate || (out[e.field] ?? unit) !== unit) return null;
+		out[e.field] = unit;
+	}
+	// A field with a bucket has no other use.
+	const mixed = encs.some((e) => !e.timeUnit && e.field in out);
+	return mixed || Object.keys(out).length === 0 ? null : out;
+}
+
 /** The name of an aggregated column in the rows that the reader returns. */
 function alias(e: Encoding): string {
 	return `${e.aggregate}_${e.field}`;
 }
 
-/** The rows that the chart needs. The reader returns them already grouped when it can. */
-export function queryFor(spec: ChartSpec): RowsQuery {
+/**
+ * The rows that the chart needs. The reader returns them already grouped when it can.
+ * `records` says that the reader can group by a time bucket.
+ */
+export function queryFor(spec: ChartSpec, records = false): RowsQuery {
 	const q: RowsQuery = {};
 	if (spec.filter) q.where = spec.filter;
 	const encs = channelsOf(spec).map((c) => spec[c] as Encoding);
 	const plain = [...new Set(encs.filter((e) => !e.aggregate).map((e) => e.field))];
 	const aggregated = encs.filter((e) => e.aggregate);
-	if (aggregated.length > 0 && pushable(spec)) {
+	const buckets = records ? bucketsOf(spec) : null;
+	if (aggregated.length > 0 && (buckets || pushable(spec))) {
+		if (buckets) q.buckets = buckets;
 		q.groupBy = plain;
 		const seen = new Set<string>();
 		q.aggregates = [];
@@ -135,7 +159,7 @@ export class Shaper {
 		// Rows that lack the aggregated columns are raw rows, for example inline values.
 		const first = rows[0];
 		this.#pushed =
-			pushable(this.#spec) &&
+			(pushable(this.#spec) || !!bucketsOf(this.#spec)) &&
 			(!first ||
 				this.#channels.every((c) => {
 					const e = this.#enc(c);

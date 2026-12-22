@@ -33,7 +33,7 @@ const FALLBACK = {
 	fontMono: "ui-monospace, Menlo, monospace",
 };
 
-const PALETTE_SIZE = 8;
+export const PALETTE_SIZE = 8;
 
 /** Reads the --t-* tokens at an element. ECharts cannot parse oklch(), so each color becomes rgb(). */
 export function readChartTheme(el: Element): ChartTheme {

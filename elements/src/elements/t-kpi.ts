@@ -4,12 +4,12 @@ import { readChartTheme } from "../chart/theme";
 import { bucketOf, fillKeys } from "../chart/time";
 import { aggregate } from "../data/aggregate";
 import { aggName, parseAggregate } from "../data/expr";
-import type { Aggregate, Row } from "../data/types";
+import type { Aggregate, Row, Where } from "../data/types";
 import type { BlockImage } from "../runtime/protocol";
 import { barColor } from "./bars";
-import { TElement } from "./base";
+import { allRows, TElement } from "./base";
 import { type Snapshottable, settled } from "./snapshot";
-import { toneOf, toneRules } from "./tone";
+import { toneOf, tonePill, toneRules } from "./tone";
 
 const STYLE = `
 :host { display: block; }
@@ -18,7 +18,8 @@ const STYLE = `
 [part="figure"] { display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; line-height: 1.15; }
 [part="value"] { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 [part="unit"] { font-size: 14px; font-weight: 500; color: var(--t-muted-foreground); }
-[part="change"] { --tone: var(--t-muted-foreground); padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; line-height: 1.4; color: var(--tone); background: color-mix(in oklch, var(--tone) 14%, transparent); }
+[part="change"] { --tone: var(--t-muted-foreground); padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; line-height: 1.4; }
+${tonePill('[part="change"]')}
 [part="change"][data-trend="up"] { --tone: var(--t-ok); }
 [part="change"][data-trend="down"] { --tone: var(--t-fail); }
 ${toneRules('[part="change"]', "--tone")}
@@ -39,7 +40,9 @@ const text = (v: number | null, format: string) =>
  * (money, pct, compact, number), label, unit (smaller text after the value), color (the
  * palette index or hex color of the trend line), trend ("<time column>:<unit>").
  * With trend, the value is the newest period. The element shows the change from the period
- * before and a sparkline of all periods.
+ * before and a sparkline of all periods. With value-of="total", the value is the sum of all
+ * periods, with no change line. With records="<type>", the rows are the records of an app.
+ * where (JSON) narrows the rows.
  *
  * With no data and with element text, the text is the value (a number that the server
  * computed). Then delta is the change line, and tone (good, warn, bad, info, neutral) sets its
@@ -52,6 +55,7 @@ export class TKpi extends TElement implements Snapshottable {
 		"records",
 		"where",
 		"value",
+		"value-of",
 		"format",
 		"label",
 		"trend",
@@ -78,7 +82,7 @@ export class TKpi extends TElement implements Snapshottable {
 
 	protected async load(gen: number): Promise<void> {
 		const literal = this.textContent?.trim() ?? "";
-		if (!this.getAttribute("data") && literal) {
+		if (!this.getAttribute("data") && !this.getAttribute("records") && literal) {
 			this.follow(null);
 			this.#renderLiteral(literal);
 			this.show("ready");
@@ -89,23 +93,29 @@ export class TKpi extends TElement implements Snapshottable {
 		const agg: Aggregate = parseAggregate(this.getAttribute("value") ?? "count()");
 		const trend = this.#trend();
 		const format = this.getAttribute("format") ?? "";
+		// The source of records has the where already.
+		const attr = this.getAttribute("records") ? null : this.getAttribute("where");
+		const where = attr ? (JSON.parse(attr) as Where) : undefined;
+		const total = this.getAttribute("value-of") === "total";
 		this.show("loading");
 
 		let value: number | null;
 		let series: { key: string; v: number | null }[] = [];
 		if (trend) {
 			const cols = [trend.column, ...(agg.column ? [agg.column] : [])];
-			const rs = await source.query({ columns: [...new Set(cols)] });
+			const rs = await source.query({ where, columns: [...new Set(cols)] });
 			if (!this.current(gen)) return;
-			series = this.#series(rs.rows, agg, trend);
-			value = series.at(-1)?.v ?? null;
+			series = this.#series(allRows(rs).rows, agg, trend);
+			const known = series.flatMap((s) => (s.v === null ? [] : [s.v]));
+			if (!total) value = series.at(-1)?.v ?? null;
+			else value = known.length ? known.reduce((a, b) => a + b) : null;
 		} else {
-			const rs = await source.query({ aggregates: [agg] });
+			const rs = await source.query({ where, aggregates: [agg] });
 			if (!this.current(gen)) return;
 			const v = rs.rows[0]?.[aggName(agg)];
 			value = typeof v === "number" ? v : v === null || v === undefined ? null : Number(v);
 		}
-		this.#render(value, series, format, trend?.unit);
+		this.#render(value, series, format, total ? undefined : trend?.unit);
 		this.show("ready");
 		this.dispatchEvent(new Event("draw"));
 	}
@@ -258,21 +268,24 @@ export class TKpi extends TElement implements Snapshottable {
 	): void {
 		const box = this.#box(text(value, format), this.#unit());
 		if (series.length >= 2) {
-			const prev = series.at(-2)?.v ?? null;
-			const change = document.createElement("div");
-			change.setAttribute("part", "change");
-			if (value !== null && prev !== null && prev !== 0) {
-				const pct = ((value - prev) / Math.abs(prev)) * 100;
-				const rounded = Math.round(Math.abs(pct));
-				const dir = rounded === 0 ? "flat" : pct > 0 ? "up" : "down";
-				change.setAttribute("data-trend", dir);
-				const mark = dir === "up" ? "▲" : dir === "down" ? "▼" : "–";
-				change.textContent = `${mark} ${rounded}% from the ${unit} before`;
-			} else {
-				change.textContent = `No value for the ${unit} before`;
+			// A total has no unit and no change line.
+			if (unit) {
+				const prev = series.at(-2)?.v ?? null;
+				const change = document.createElement("div");
+				change.setAttribute("part", "change");
+				if (value !== null && prev !== null && prev !== 0) {
+					const pct = ((value - prev) / Math.abs(prev)) * 100;
+					const rounded = Math.round(Math.abs(pct));
+					const dir = rounded === 0 ? "flat" : pct > 0 ? "up" : "down";
+					change.setAttribute("data-trend", dir);
+					const mark = dir === "up" ? "▲" : dir === "down" ? "▼" : "–";
+					change.textContent = `${mark} ${rounded}% from the ${unit} before`;
+				} else {
+					change.textContent = `No value for the ${unit} before`;
+				}
+				box.append(change);
 			}
 			box.append(
-				change,
 				spark(
 					series.map((s) => s.v),
 					this.#color(),
