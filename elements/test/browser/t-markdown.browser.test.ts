@@ -310,6 +310,49 @@ describe("t-markdown comments", () => {
 		]);
 	});
 
+	it("asks for the threads of all versions: a comment with match.anchor marks its new place, a changed block gets a dashed outline, and a missing one shows nothing", async () => {
+		let list: CommentRecord[] = [];
+		const host = new FakeHost(["comments"], (f) =>
+			f.capability === "comments" && f.method === "list"
+				? { result: { comments: list } }
+				: { result: {} },
+		);
+		host.install();
+		const md = await render(
+			`${text}\n\n${fence("t-kpi #k1", '{"text":"1"}')}\n\n${fence("t-kpi #k2", '{"text":"2"}')}`,
+		);
+		await until(() => host.sent("request").length === 1);
+		expect(host.sent("request")[0]?.args).toEqual({ all_versions: true });
+		list = [
+			// The quote of v1 moved: the mark is at the place of v2.
+			comment(
+				"c1",
+				{ quote: "most of the growth" },
+				{
+					match: { version: 2, status: "same", check: "source", anchor: { quote: "New business" } },
+				},
+			),
+			comment(
+				"c2",
+				{ block: "k1" },
+				{ match: { version: 2, status: "changed", changes: ["text"], check: "source" } },
+			),
+			comment("c3", { block: "k2" }, { match: { version: 2, status: "same", check: "source" } }),
+			comment(
+				"c4",
+				{ quote: "Renewals" },
+				{ match: { version: 2, status: "missing", check: "source" } },
+			),
+		];
+		host.send("comments.changed");
+		await until(() => inside(md, "mark[data-comment=c1]"));
+		expect(inside(md, "mark[data-comment=c1]")?.textContent).toBe("New business");
+		expect(inside(md, 't-kpi[data-block="k1"]')?.hasAttribute("data-changed")).toBe(true);
+		expect(inside(md, 't-kpi[data-block="k2"]')?.getAttribute("data-commented")).toBe("c3");
+		expect(inside(md, 't-kpi[data-block="k2"]')?.hasAttribute("data-changed")).toBe(false);
+		expect(inside(md, "mark[data-comment=c4]")).toBeNull();
+	});
+
 	it("reads the comments again after comments.changed", async () => {
 		let list: CommentRecord[] = [];
 		const host = new FakeHost(["comments"], () => ({ result: { comments: list } }));

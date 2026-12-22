@@ -42,7 +42,8 @@ export interface CanvasHost {
 			| "canvas.link"
 			| "page.patched"
 			| "comment.pick"
-			| "comment.key",
+			| "comment.key"
+			| "comment.anchored",
 	>(name: N, data: PageEventData[N]): void;
 	on<
 		N extends

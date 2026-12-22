@@ -31,6 +31,7 @@ t-chart[data-block], t-kpi[data-block], t-bars[data-block], t-ask[data-block] { 
 [data-block] { scroll-margin-top: 16px; }
 [part="kpi-row"] { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
 [data-commented] { outline: 2px solid color-mix(in oklch, var(--t-wait) 55%, transparent); outline-offset: 2px; }
+[data-commented][data-changed] { outline-style: dashed; }
 slot[hidden], [part="state"][hidden] { display: none !important; }
 [part="block-error"] { border: 1px solid var(--t-fail); border-radius: 8px; padding: 10px 12px; font-size: 13px; color: var(--t-fail); }
 `;
@@ -595,7 +596,7 @@ export class TMarkdown extends TElement {
 			this.#commentsOn = true;
 			const read = async () => {
 				try {
-					this.comments = await cap.list();
+					this.comments = await cap.list({ all_versions: true });
 				} catch (err) {
 					console.warn(`t-markdown: ${messageOf(err)}`);
 				}

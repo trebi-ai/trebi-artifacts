@@ -1,4 +1,4 @@
-import type { Anchor } from "../runtime/protocol";
+import type { Anchor, AnchorMatch } from "../runtime/protocol";
 
 const BLOCKS = "p,li,h1,h2,h3,h4,h5,h6,td,th,blockquote,pre,figcaption,div,summary";
 // Characters that Markdown source has and the rendered text does not.
@@ -133,25 +133,36 @@ export function quoteAnchor(root: ParentNode, range: Range, text: string): Ancho
 	};
 }
 
-/** Puts the open comments on a rendered document. A resolved or orphaned comment shows nothing. */
+/** Puts the open comments on a rendered document. A resolved comment shows nothing, and a comment whose anchor is missing in this version shows nothing too. A comment of an older version marks the place that its match names. */
 export class Highlights {
 	constructor(private readonly root: ParentNode) {}
 
-	apply(comments: { id: string; anchor: Anchor; state: string; orphaned?: boolean }[]): void {
+	apply(
+		comments: {
+			id: string;
+			anchor: Anchor;
+			state: string;
+			orphaned?: boolean;
+			match?: AnchorMatch;
+		}[],
+	): void {
 		this.clear();
-		const live = comments.filter((c) => c.state !== "resolved" && !c.orphaned);
+		const live = comments
+			.filter((c) => c.state !== "resolved" && !c.orphaned && c.match?.status !== "missing")
+			.map((c) => ({ ...c, at: c.match?.anchor ?? c.anchor }));
 		for (const c of live) {
-			if (c.anchor.block && !c.anchor.quote) {
-				this.root
-					.querySelector(`[data-block="${CSS.escape(c.anchor.block)}"]`)
-					?.setAttribute("data-commented", c.id);
+			if (c.at.block && !c.at.quote) {
+				const block = this.root.querySelector(`[data-block="${CSS.escape(c.at.block)}"]`);
+				block?.setAttribute("data-commented", c.id);
+				// A block with other text than in the version of the comment keeps a dashed outline.
+				if (c.match?.status === "changed") block?.setAttribute("data-changed", "");
 			}
 		}
 		// One index for all quotes would go stale after the first split. Rebuild it for each.
 		for (const c of live) {
-			if (!c.anchor.quote) continue;
+			if (!c.at.quote) continue;
 			const index = new TextIndex(this.root);
-			const range = index.find(c.anchor);
+			const range = index.find(c.at);
 			if (range) index.mark(range, c.id, c.state);
 		}
 	}
@@ -159,6 +170,7 @@ export class Highlights {
 	clear(): void {
 		for (const el of Array.from(this.root.querySelectorAll("[data-commented]"))) {
 			el.removeAttribute("data-commented");
+			el.removeAttribute("data-changed");
 		}
 		for (const m of Array.from(this.root.querySelectorAll("mark[data-comment]"))) {
 			m.replaceWith(...Array.from(m.childNodes));

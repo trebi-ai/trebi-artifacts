@@ -25,6 +25,7 @@ addEventListener("message", (ev) => {
 	if (d?.cmd === "close") parent.postMessage({ v: "trebi-artifact/1", type: "event", name: "canvas.close" }, "*");
 	if (d?.cmd === "menu") document.querySelector("#menu").hidden = false;
 	if (d?.cmd === "pick") parent.postMessage({ v: "trebi-artifact/1", type: "event", name: "comment.pick", data: d.data }, "*");
+	if (d?.cmd === "anchored") parent.postMessage({ v: "trebi-artifact/1", type: "event", name: "comment.anchored", data: d.data }, "*");
 	if (d?.cmd === "state") {
 		const loupe = document.querySelector("t-comment-loupe");
 		top.postMessage({ board: {
@@ -294,7 +295,7 @@ describe("comment mode of the canvas viewer", () => {
 		expect(c.host.sent("event", "comment.pick")).toEqual([]);
 	});
 
-	it("pins stay on their board through a zoom and a pan, a pin with no stored box takes the box that the frame answers, and a resolved thread has no pin", async () => {
+	it("pins stay on their board through a zoom and a pan, a pin with no stored box takes the box that the frame answers, a resolved thread and a thread missing in this version have no pin, and a changed thread of an older version has a tag", async () => {
 		const c = await open();
 		const element = { oid: "cta", tag: "button" };
 		await modeOn(c);
@@ -303,15 +304,37 @@ describe("comment mode of the canvas viewer", () => {
 				{ id: "c1", n: 1, state: "pending", anchor: { board, element: { ...element, box } } },
 				{ id: "c2", n: 1, state: "addressed", anchor: { board, element } },
 				{ id: "c3", n: 1, state: "resolved", anchor: { board, element } },
+				{
+					id: "c4",
+					n: 1,
+					state: "open",
+					anchor: { board, element },
+					match: { version: 2, status: "missing", check: "source" },
+				},
+				{
+					id: "c5",
+					n: 1,
+					num: 5,
+					state: "open",
+					anchor: { board, element: { ...element, box } },
+					match: { version: 2, status: "changed", changes: ["text"], check: "source" },
+				},
 			],
 		});
-		await until(() => c.pins().length === 2);
-		// The second pin gets the box of its element from the frame: both sit on the same corner.
+		await until(() => c.pins().length === 3);
+		// The second pin gets the box of its element from the frame: each one sits on the same corner.
 		await until(() => {
 			onBoards(c);
 			return true;
 		});
-		expect(c.pins().map((p) => p.textContent)).toEqual(["1", "✓"]);
+		expect(c.pins().map((p) => p.textContent)).toEqual(["1", "✓", "5"]);
+		// The tag of the thread of v1 sits under its pin.
+		const tag = c.board.querySelector(".pt") as HTMLElement;
+		expect([tag.textContent, tag.style.left, tag.style.top]).toEqual([
+			"▲ from v1",
+			`${box.x + box.w}px`,
+			`${box.y}px`,
+		]);
 		const zoom = c.viewer.camera.zoom;
 		c.viewer.zoomBy(2);
 		c.viewer.panBy(120, 60);
@@ -320,6 +343,38 @@ describe("comment mode of the canvas viewer", () => {
 		// The mode ends: the pins go.
 		c.host.send("comment.mode", { on: false });
 		await until(() => c.pins().length === 0);
+	});
+
+	it("a board that measured the anchors of its pins sends comment.anchored, and the viewer forwards the reports to the host with the board on each anchor", async () => {
+		const c = await open();
+		await modeOn(c);
+		c.frame?.contentWindow?.postMessage(
+			{
+				cmd: "anchored",
+				data: {
+					reports: [
+						{
+							comment_id: "c1",
+							status: "changed",
+							changes: ["box"],
+							anchor: { element: { tag: "button" } },
+						},
+					],
+				},
+			},
+			"*",
+		);
+		await until(() => c.host.sent("event", "comment.anchored").length === 1);
+		expect(c.host.sent("event", "comment.anchored")[0]?.data).toEqual({
+			reports: [
+				{
+					comment_id: "c1",
+					status: "changed",
+					changes: ["box"],
+					anchor: { board, element: { tag: "button" } },
+				},
+			],
+		});
 	});
 
 	it("a drag makes a region, not a pan: the viewer sends comment.region to the frame of the board, and the pick has the box in the pixels of the board with the elements under it", async () => {

@@ -2,7 +2,15 @@
 // the board under the pointer, the outline of the element that it hits, the region of a drag,
 // and the picks of the surface and of the labels of the boards. The viewer loads this chunk at
 // the first comment event of the host, so a canvas with no comments pays nothing.
-import type { Anchor, Box, DOMSnapshot, ElementAnchor, ImageBox, Pin } from "../runtime/protocol";
+import type {
+	Anchor,
+	AnchorReport,
+	Box,
+	DOMSnapshot,
+	ElementAnchor,
+	ImageBox,
+	Pin,
+} from "../runtime/protocol";
 import { nearestBoard, regionBoard, toCanvas } from "./anchors";
 import { type Camera, type CanvasDoc, isInteractive, type Rect } from "./camera";
 import type { CanvasHost } from "./canvas";
@@ -16,6 +24,7 @@ const STYLE = `
 .ht { position: absolute; left: 50%; bottom: 12px; z-index: 2; transform: translateX(-50%); padding: 3px 10px; border-radius: 999px; background: var(--t-foreground); color: var(--t-background); font-size: 12px; white-space: nowrap; pointer-events: none; }
 .ht[hidden] { display: none; }
 :host([data-comment]) .lb { pointer-events: auto; cursor: pointer; }
+.pt { position: absolute; z-index: 2; transform: translate(-50%, 0); margin-top: calc(11px * var(--inv)); padding: calc(1px * var(--inv)) calc(5px * var(--inv)); border-radius: calc(999px * var(--inv)); background: var(--t-panel); color: var(--t-foreground); font: 600 calc(10px * var(--inv))/1.3 var(--t-font-sans); white-space: nowrap; pointer-events: none; }
 `;
 
 /** The camera and the boards of the canvas, as they are now. */
@@ -44,6 +53,9 @@ const round = (r: Rect): Rect => ({
 	w: Math.round(r.w),
 	h: Math.round(r.h),
 });
+
+/** A resolved thread, and a thread whose anchor is missing in this version, has no pin. */
+const gone = (pin: Pin): boolean => pin.state === "resolved" || pin.match?.status === "missing";
 
 /** A rectangle of the canvas or of a board, as a node that the surface or the board holds. */
 function mark(doc: Document, r: Rect): HTMLElement {
@@ -146,8 +158,9 @@ export class Pins {
 		this.#free = [];
 		(Array.isArray(pins) ? pins : []).forEach((pin: Pin, i) => {
 			const path = pin?.anchor?.board;
-			if (!path) this.#free.push({ pin, n: i + 1 });
-			else this.#pins.set(path, [...(this.#pins.get(path) ?? []), { pin, n: i + 1 }]);
+			const n = { pin, n: pin?.num ?? i + 1 };
+			if (!path) this.#free.push(n);
+			else this.#pins.set(path, [...(this.#pins.get(path) ?? []), n]);
 		});
 		this.#drawAll();
 		for (const [path, list] of this.#pins) {
@@ -161,6 +174,7 @@ export class Pins {
 		const d = (data ?? {}) as {
 			box?: Box;
 			anchor?: Anchor;
+			reports?: AnchorReport[];
 			boxes?: Record<string, Box>;
 			under?: ElementAnchor[];
 			image?: ImageBox;
@@ -168,6 +182,17 @@ export class Pins {
 		};
 		if (name === "comment.hit") {
 			this.#hitBox(path, d.box);
+			return;
+		}
+		if (name === "comment.anchored") {
+			// The board measured the anchors of its pins. The host gets the reports with the board on each anchor.
+			const reports = (Array.isArray(d.reports) ? d.reports : []) as AnchorReport[];
+			this.#bridge.emit("comment.anchored", {
+				reports: reports.map((r) => ({
+					...r,
+					...(r.anchor ? { anchor: { ...r.anchor, board: path } } : {}),
+				})),
+			});
 			return;
 		}
 		if (name === "comment.under") {
@@ -239,19 +264,20 @@ export class Pins {
 
 	#drawAll(): void {
 		const doc = this.#host.ownerDocument;
-		for (const p of this.#surface.querySelectorAll(":scope > .pn")) p.remove();
+		for (const p of this.#surface.querySelectorAll(":scope > .pn, :scope > .pt")) p.remove();
 		for (const p of this.#pins.keys()) this.#draw(p);
 		if (!this.#on) return;
 		for (const { pin, n } of this.#free) {
 			const at = pin.anchor.canvas;
-			if (!at || pin.state === "resolved") continue;
+			if (!at || gone(pin)) continue;
 			const el = this.#pin(doc, pin, n);
 			el.style.left = `${at.x}px`;
 			el.style.top = `${at.y}px`;
-			this.#surface.append(el);
+			this.#surface.append(el, ...this.#tag(doc, pin, el));
 		}
 	}
 
+	/** A pin with its number, or its check when the thread is answered. */
 	#pin(doc: Document, pin: Pin, n: number): HTMLElement {
 		const el = doc.createElement("span");
 		el.className = pin.state === "addressed" ? "pn done" : "pn";
@@ -259,18 +285,29 @@ export class Pins {
 		return el;
 	}
 
+	/** The tag of a thread of another version under its pin: a triangle when its anchor changed, else only the version. Nothing for a thread of this version. */
+	#tag(doc: Document, pin: Pin, el: HTMLElement): HTMLElement[] {
+		if (!pin.match || pin.match.version === pin.n) return [];
+		const tag = doc.createElement("span");
+		tag.className = "pt";
+		tag.textContent = `${pin.match.status === "changed" ? "▲ " : ""}from v${pin.n}`;
+		tag.style.left = el.style.left;
+		tag.style.top = el.style.top;
+		return [tag];
+	}
+
 	/** Draws the pins of a board inside its box. A region is its box, with the pin at its top right corner. A pixel is a pin at the pixel. A board is a pin on its label. An element is a pin at the top right corner of the element, or at the label when the box is not known. A resolved thread has no pin. */
 	#draw(path: string): void {
 		const board = this.#board(path);
 		if (!board) return;
-		for (const p of board.querySelectorAll(".pn, .rb")) p.remove();
+		for (const p of board.querySelectorAll(".pn, .rb, .pt")) p.remove();
 		if (!this.#on) return;
 		const doc = board.ownerDocument;
 		const b = board.getBoundingClientRect();
 		// The pixels of the board from the pixels of the screen.
 		const k = board.offsetWidth / b.width;
 		for (const { pin, n, box } of this.#pins.get(path) ?? []) {
-			if (pin.state === "resolved") continue;
+			if (gone(pin)) continue;
 			const a = pin.anchor;
 			const el = this.#pin(doc, pin, n);
 			if (a.region) {
@@ -290,7 +327,7 @@ export class Pins {
 				el.style.left = `${box ? box.x + box.w : 0}px`;
 				el.style.top = `${box?.y ?? 0}px`;
 			}
-			board.append(el);
+			board.append(el, ...this.#tag(doc, pin, el));
 		}
 	}
 

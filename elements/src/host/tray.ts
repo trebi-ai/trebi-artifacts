@@ -89,7 +89,9 @@ function crop(
 			"cropnote",
 			c.state === "queued"
 				? "Crop in the queue"
-				: `No crop${from ? " of v" + from : ": " + (c.reason || "none")}`,
+				: from
+					? `No crop of v${from}`
+					: `No crop: ${c.reason || "none"}`,
 		);
 	const b = button(doc, `crop:${root.id}`, "", "crop");
 	b.setAttribute("aria-label", `Crop of comment ${n}${inVersion}, at full size`);
