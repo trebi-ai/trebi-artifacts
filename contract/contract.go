@@ -9,6 +9,6 @@ import (
 //go:embed *.json CONTRACT.md all:check all:dataset all:manifest all:host-icons all:anchor
 var files embed.FS
 
-// FS gives the fixture tree: one JSON file for each frame, CONTRACT.md, and
-// the dataset fixture.
+// FS gives the fixture tree: one JSON file for each frame, CONTRACT.md, the
+// dataset fixture, and the cases of Check and of the match of an anchor.
 func FS() fs.FS { return files }

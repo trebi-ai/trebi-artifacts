@@ -9,7 +9,7 @@
       "suffix": " in Q4",
       "element": {
         "tag": "p",
-        "path": "body/main/p[2]"
+        "path": "main > p:nth-of-type(2)"
       }
     }
   }

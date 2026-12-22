@@ -1,0 +1,48 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "event",
+  "name": "comment.anchored",
+  "data": {
+    "reports": [
+      {
+        "comment_id": "c21",
+        "status": "same",
+        "anchor": {
+          "element": {
+            "oid": "cta-start",
+            "path": "main > section > button",
+            "tag": "button",
+            "text": "Get started",
+            "box": {
+              "x": 32,
+              "y": 440,
+              "w": 148,
+              "h": 44
+            }
+          }
+        }
+      },
+      {
+        "comment_id": "c22",
+        "status": "changed",
+        "changes": [
+          "box"
+        ],
+        "anchor": {
+          "element": {
+            "oid": "cta-start",
+            "path": "main > section > button",
+            "tag": "button",
+            "text": "Get started",
+            "box": {
+              "x": 32,
+              "y": 460,
+              "w": 148,
+              "h": 44
+            }
+          }
+        }
+      }
+    ]
+  }
+}

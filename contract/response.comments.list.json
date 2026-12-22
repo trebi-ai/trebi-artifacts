@@ -38,7 +38,7 @@
           "element": {
             "oid": "kpi-revenue",
             "tag": "t-kpi",
-            "path": "body/main/t-kpi[1]"
+            "path": "main > t-kpi"
           }
         },
         "text": "Add the source of this chart.",
@@ -61,7 +61,7 @@
           "element": {
             "oid": "kpi-revenue",
             "tag": "t-kpi",
-            "path": "body/main/t-kpi[1]"
+            "path": "main > t-kpi"
           }
         },
         "text": "The source is in version 4.",

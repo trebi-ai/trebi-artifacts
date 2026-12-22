@@ -107,7 +107,7 @@ func TestContractFixtures(t *testing.T) {
 			v = &ConfirmDenied{}
 		// The comments decode into their type: the states, the batch, the anchors, the crops and the delivery.
 		case base == "response.comments.list.json", base == "response.comments.list.crop.json",
-			base == "response.comments.list.batches.json":
+			base == "response.comments.list.batches.json", base == "response.comments.list.all.json":
 			v = &struct {
 				V      string             `json:"v"`
 				Type   string             `json:"type"`
@@ -201,6 +201,11 @@ func TestContractFixtures(t *testing.T) {
 					Skipped string `json:"skipped"`
 				}
 				if err := decodeStrict(e.Data, &d); err != nil || d.HTML == "" {
+					t.Errorf("%s: data = %v, %v", p, d, err)
+				}
+			case EventCommentAnchored:
+				var d CommentsAnchoredArgs
+				if err := decodeStrict(e.Data, &d); err != nil || len(d.Reports) == 0 {
 					t.Errorf("%s: data = %v, %v", p, d, err)
 				}
 			}

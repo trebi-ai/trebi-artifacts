@@ -16,7 +16,7 @@
         "fy": 0.12
       },
       "element": {
-        "path": "body/main/img",
+        "path": "main > img",
         "tag": "img",
         "box": {
           "x": 18,

@@ -21,7 +21,7 @@
             "fy": 0.12
           },
           "element": {
-            "path": "body/main/img",
+            "path": "main > img",
             "tag": "img",
             "box": {
               "x": 18,
@@ -62,7 +62,7 @@
           "under": [
             {
               "id": "fields",
-              "path": "body/form/div[1]",
+              "path": "form > div:nth-of-type(1)",
               "tag": "div",
               "box": {
                 "x": 18,

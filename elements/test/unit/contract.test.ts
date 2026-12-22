@@ -55,6 +55,7 @@ describe("trebi-artifact/1 fixtures", () => {
 			"comment.under",
 			"comment.snapshotted",
 			"comment.key",
+			"comment.anchored",
 		] as const) {
 			const f = fixture(`event.${name}`) as { data: never };
 			expect(encodeEvent(name, f.data), name).toEqual(fixture(`event.${name}`));

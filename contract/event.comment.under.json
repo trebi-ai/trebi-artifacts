@@ -5,7 +5,7 @@
   "data": {
     "under": [
       {
-        "path": "body/img",
+        "path": "img",
         "tag": "img",
         "box": {
           "x": 300,

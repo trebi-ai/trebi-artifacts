@@ -1,0 +1,148 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "response",
+  "id": "m1",
+  "result": {
+    "comments": [
+      {
+        "id": "c21",
+        "artifact_id": "art_01jh8x5k2m9q4r7t0v3w6y1z2a",
+        "version": 3,
+        "anchor": {
+          "element": {
+            "oid": "cta-start",
+            "path": "main > button",
+            "tag": "button",
+            "text": "Get started",
+            "box": {
+              "x": 32,
+              "y": 418,
+              "w": 148,
+              "h": 44
+            }
+          }
+        },
+        "text": "This button is too close to the form.",
+        "author_kind": "user",
+        "author": "you",
+        "state": "open",
+        "batch": "b1",
+        "orphaned": false,
+        "match": {
+          "version": 5,
+          "status": "same",
+          "anchor": {
+            "element": {
+              "oid": "cta-start",
+              "path": "main > section > button",
+              "tag": "button",
+              "text": "Get started",
+              "box": {
+                "x": 32,
+                "y": 440,
+                "w": 148,
+                "h": 44
+              }
+            }
+          },
+          "check": "layout"
+        },
+        "revision": 1,
+        "created_at": "2026-12-21T10:00:00Z",
+        "updated_at": "2026-12-21T10:00:00Z"
+      },
+      {
+        "id": "c22",
+        "artifact_id": "art_01jh8x5k2m9q4r7t0v3w6y1z2a",
+        "version": 3,
+        "parent_id": "c21",
+        "anchor": {
+          "element": {
+            "oid": "cta-start",
+            "path": "main > button",
+            "tag": "button",
+            "text": "Get started",
+            "box": {
+              "x": 32,
+              "y": 418,
+              "w": 148,
+              "h": 44
+            }
+          }
+        },
+        "text": "Move it 20 px down.",
+        "author_kind": "agent",
+        "author": "assistant",
+        "state": "open",
+        "orphaned": false,
+        "revision": 1,
+        "created_at": "2026-12-21T10:05:00Z",
+        "updated_at": "2026-12-21T10:05:00Z"
+      },
+      {
+        "id": "c23",
+        "artifact_id": "art_01jh8x5k2m9q4r7t0v3w6y1z2a",
+        "version": 3,
+        "anchor": {
+          "element": {
+            "oid": "price",
+            "path": "main > span",
+            "tag": "span",
+            "text": "$9 a month"
+          }
+        },
+        "text": "The price is the old one.",
+        "author_kind": "user",
+        "author": "you",
+        "state": "open",
+        "batch": "b1",
+        "orphaned": false,
+        "match": {
+          "version": 5,
+          "status": "changed",
+          "anchor": {
+            "element": {
+              "oid": "price",
+              "path": "main > span",
+              "tag": "span",
+              "text": "$12 a month"
+            }
+          },
+          "changes": [
+            "text"
+          ],
+          "check": "source"
+        },
+        "revision": 1,
+        "created_at": "2026-12-21T10:00:00Z",
+        "updated_at": "2026-12-21T10:00:00Z"
+      },
+      {
+        "id": "c24",
+        "artifact_id": "art_01jh8x5k2m9q4r7t0v3w6y1z2a",
+        "version": 3,
+        "anchor": {
+          "element": {
+            "oid": "legacy-nav",
+            "path": "nav > a:nth-of-type(3)",
+            "tag": "a",
+            "text": "Docs"
+          }
+        },
+        "text": "This link is too small.",
+        "author_kind": "user",
+        "author": "you",
+        "state": "open",
+        "orphaned": true,
+        "match": {
+          "version": 5,
+          "status": "missing",
+          "check": "source"
+        },
+        "revision": 1,
+        "created_at": "2026-12-21T10:00:00Z",
+        "updated_at": "2026-12-21T10:00:00Z"
+      }
+    ]
+  }
+}

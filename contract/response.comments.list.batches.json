@@ -12,7 +12,7 @@
           "element": {
             "oid": "kpi-revenue",
             "tag": "t-kpi",
-            "path": "body/main/t-kpi[1]"
+            "path": "main > t-kpi"
           }
         },
         "text": "Add the source of this chart.",
@@ -33,7 +33,7 @@
           "quote": "grows 12%",
           "element": {
             "tag": "p",
-            "path": "body/p[1]"
+            "path": "p:nth-of-type(1)"
           }
         },
         "text": "Which quarter is the base?",
