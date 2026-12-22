@@ -3,7 +3,7 @@
 // no value of the host page, nor of comments.ts, which is part of the host page.
 
 import type { Anchor, CommentRecord, DOMSnapshot } from "../runtime/protocol";
-import type { DeliveryLine, Tab, Thread } from "./comments";
+import type { AnchorView, DeliveryLine, Tab, Thread } from "./comments";
 import { el } from "./el";
 
 /** A comment that the person writes: a new one on a place, a reply to a thread, or the change of a pending comment. */
@@ -32,6 +32,10 @@ export interface TrayState {
 	crop?: string;
 	/** The batches with open comments: the id, the count of the comments, and the delivery line. Null when the daemon gives no delivery. The Open tab shows one line for each. */
 	batches: { id: string; count: number; delivery: DeliveryLine | null }[];
+	/** The version of the page. 0 is a state in progress. */
+	view: number;
+	/** The thread whose popover of its origin shows, or null. */
+	origin: string | null;
 }
 
 const TABS: [Tab, string][] = [
@@ -44,10 +48,6 @@ const EMPTY: Record<Tab, string> = {
 	open: "No open comments",
 	resolved: "No resolved comments",
 };
-
-/** The words of the tag of a comment. An addressed root names the version of the change. */
-const tagOf = (state: string, addressed: number | undefined): string =>
-	state === "addressed" && addressed ? `Addressed in v${addressed}` : state;
 
 /** The composer and the note field keep their nodes while the tray is open, so that a new render does not lose their text. */
 let composerNode: { key: string; node: HTMLElement } | null = null;
@@ -63,26 +63,63 @@ function button(doc: Document, key: string, text: string, cls?: string): HTMLBut
 	return b;
 }
 
-/** The crop of a comment under its text: a thumbnail of a crop that is ready, the text for a crop in the queue, or the reason of no crop. Null when the comment has no crop. */
-function crop(doc: Document, root: CommentRecord, n: number, route?: string): HTMLElement | null {
+/** The tag of the state of a thread. An addressed thread names the version of the change, and a click on it goes there when the page shows an older version. */
+function stateTag(doc: Document, t: Thread, view: number): HTMLElement {
+	// The tag is a button when the page shows a version older than the one that addressed the thread.
+	return t.tag !== t.root.state && (t.root.addressed ?? 0) > view
+		? button(doc, `goto:${t.root.id}`, t.tag, "state button goto")
+		: el(doc, "span", "state", t.tag);
+}
+
+/** The crop of a comment under its text: a thumbnail of a crop that is ready, the text for a crop in the queue, or the reason of no crop. Null when the comment has no crop. `from` is the version of a thread of another version: the crop is of that version. */
+function crop(
+	doc: Document,
+	root: CommentRecord,
+	n: number,
+	route?: string,
+	from?: number,
+): HTMLElement | null {
 	const c = root.crop;
 	if (!c) return null;
+	const inVersion = from ? ` in v${from}` : "";
 	if (c.state !== "ready" || !route)
 		return el(
 			doc,
 			"p",
 			"cropnote",
-			c.state === "queued" ? "Crop in the queue" : `No crop: ${c.reason || "none"}`,
+			c.state === "queued"
+				? "Crop in the queue"
+				: `No crop${from ? " of v" + from : ": " + (c.reason || "none")}`,
 		);
 	const b = button(doc, `crop:${root.id}`, "", "crop");
-	b.setAttribute("aria-label", `Crop of comment ${n}, at full size`);
+	b.setAttribute("aria-label", `Crop of comment ${n}${inVersion}, at full size`);
 	const img = doc.createElement("img");
 	img.src = new URL(route.replace("{comment}", encodeURIComponent(root.id)), location.href).href;
-	img.alt = `Crop of comment ${n}`;
+	img.alt = `Crop of comment ${n}${inVersion}`;
 	img.loading = "lazy";
 	if (c.w && c.h) img.style.aspectRatio = `${c.w} / ${c.h}`;
 	b.append(img);
 	return b;
+}
+
+/** The mark and the words of the anchor of a thread in this version. A changed thread has a button that shows its origin. */
+function anchorLine(doc: Document, t: Thread): HTMLElement | null {
+	const s = t.status;
+	if (!s.text) return null;
+	const MARKS: Record<AnchorView["mark"], string> = {
+		none: "",
+		changed: "▲",
+		missing: "⊘",
+		checking: "○",
+		later: "↗",
+	};
+	const line = el(doc, "p", `anchor ${s.mark}`);
+	const mark = el(doc, "span", "mark", MARKS[s.mark]);
+	mark.setAttribute("aria-hidden", "true");
+	line.append(mark, el(doc, "span", "words", s.text));
+	if (s.mark === "changed")
+		line.append(button(doc, `origin:${t.root.id}`, `Show v${t.root.version}`));
+	return line;
 }
 
 /** A line of a batch on the Open tab: "Batch b7 · 3 comments", then the symbol and the words of its delivery. The symbol is for the eye only. */
@@ -102,23 +139,48 @@ function batch(doc: Document, b: TrayState["batches"][number]): HTMLElement {
 	return line;
 }
 
-/** A card of a thread: its number (the number of its pin), its place, a tag with its state, its text, its crop, its replies, and its actions. */
-function card(doc: Document, t: Thread, n: number, cropURL?: string): HTMLElement {
+/** The popover of the origin of a thread: the crop of its version, or the words that say why there is none, and the button that opens that version at the thread. */
+function origin(doc: Document, t: Thread, n: number, cropURL?: string): HTMLElement {
+	const { root } = t;
+	const pop = el(doc, "div", "popover");
+	pop.setAttribute("role", "dialog");
+	pop.setAttribute("aria-label", `Comment ${n} in v${root.version}`);
+	const picture = crop(doc, root, n, cropURL, root.version);
+	if (picture?.classList.contains("cropnote")) pop.append(el(doc, "p", "cropnote", t.label));
+	pop.append(
+		...(picture ? [picture] : []),
+		button(doc, `open:${root.id}`, `Open v${root.version}`, "open"),
+	);
+	return pop;
+}
+
+/** A card of a thread: its number (the number of its pin), its place as a button that shows the pin or opens the version of the thread, the tag of its version, a tag with its state, its anchor in this version, its text, its crop, its replies, and its actions. */
+function card(doc: Document, t: Thread, n: number, s: TrayState): HTMLElement {
 	const { root, replies } = t;
 	const done = root.state === "addressed" || root.state === "resolved";
+	const { target } = t;
 	const box = el(doc, "div", "thread");
 	box.dataset.key = `thread:${root.id}`;
 	box.dataset.state = root.state;
 	const num = el(doc, "span", done ? "num done" : "num", done ? "✓" : String(n));
 	num.setAttribute("aria-hidden", "true");
-	const head = el(doc, "div", "head");
-	head.append(
-		num,
-		el(doc, "span", "where", t.label),
-		el(doc, "span", "state", tagOf(root.state, root.addressed)),
+	const where = button(doc, `show:${root.id}`, t.label, "where");
+	where.setAttribute(
+		"aria-label",
+		"open" in target ? `Open v${target.open} at comment ${n}` : `Show comment ${n} on the page`,
 	);
-	const picture = crop(doc, root, n, cropURL);
-	box.append(head, el(doc, "p", "text", root.text), ...(picture ? [picture] : []));
+	const head = el(doc, "div", "head");
+	head.append(num, where);
+	if (t.from) head.append(el(doc, "span", "origin", t.from));
+	head.append(stateTag(doc, t, s.view));
+	const anchor = anchorLine(doc, t);
+	const picture = crop(doc, root, n, s.crop, root.version !== s.view ? root.version : undefined);
+	box.append(
+		head,
+		...(anchor ? [anchor] : []),
+		el(doc, "p", "text", root.text),
+		...(picture ? [picture] : []),
+	);
 	for (const r of replies) {
 		const who = [
 			r.author_kind === "agent"
@@ -139,6 +201,7 @@ function card(doc: Document, t: Thread, n: number, cropURL?: string): HTMLElemen
 			button(doc, `resolve:${root.id}`, "Resolve"),
 		);
 	box.append(acts);
+	if (s.origin === root.id) box.append(origin(doc, t, n, s.crop));
 	return box;
 }
 
@@ -241,7 +304,7 @@ export function render(root: HTMLElement, s: TrayState): void {
 	list.append(
 		...lines,
 		...(shown.length || lines.length
-			? shown.map(({ t, n }) => card(doc, t, n, s.crop))
+			? shown.map(({ t, n }) => card(doc, t, n, s))
 			: [el(doc, "p", "empty", EMPTY[s.tab])]),
 	);
 	const c = composer(doc, s.composer);

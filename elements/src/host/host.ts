@@ -1,5 +1,6 @@
 import {
 	type Anchor,
+	type AnchorReport,
 	type Change,
 	type CommentRecord,
 	type DOMSnapshot,
@@ -23,6 +24,7 @@ import {
 	pins as pinsOf,
 	remove as removeComment,
 	resolve as resolveThread,
+	anchored as sendAnchored,
 	submit as submitComments,
 	type Tab,
 	tabCounts,
@@ -307,13 +309,18 @@ function frameLoading(): void {
 
 let staleFrame: HTMLIFrameElement | null = null;
 
-/** What a new frame gets after its load: the scroll to restore, then the comment mode and the pins when the mode is on. */
+/** What a new frame gets after its load: the scroll to restore, then the comment mode and the pins when the mode is on, then the pin that the address named. */
 function frameReady(anchor?: ScrollAnchor): void {
 	loadSignal("load");
 	if (lastScroll || anchor) post(restoreEvent(anchor));
 	if (!commentOn) return;
 	post(event("comment.mode", { on: true }));
 	if (commentPins.length > 0) post(event("comment.pins", { pins: commentPins }));
+	if (pendingFocus) {
+		const id = pendingFocus;
+		pendingFocus = null;
+		showPin(id);
+	}
 }
 
 /** Makes a new frame, so a reload adds no entry to the history. */
@@ -719,6 +726,20 @@ function onPageEvent(f: EventFrame): void {
 			if (cfg.comments && (key === "c" || key === "Escape")) commentKey(key);
 			return;
 		}
+		case "comment.boxes": {
+			// The page has these pins: a thread that it must still find opens its origin when the pin is not there.
+			boxed = new Set(
+				Object.keys((isRecord(f.data) && isRecord(f.data.boxes) ? f.data.boxes : {}) as object),
+			);
+			return;
+		}
+		case "comment.anchored": {
+			// The page measured the anchors of its pins. The daemon keeps the first report of a row.
+			void anchored(
+				isRecord(f.data) && Array.isArray(f.data.reports) ? (f.data.reports as AnchorReport[]) : [],
+			);
+			return;
+		}
 		case "comment.focus": {
 			// A pin or a mark names a thread: its tab opens and its card comes into view.
 			const id = isRecord(f.data) && typeof f.data.comment === "string" ? f.data.comment : "";
@@ -1014,10 +1035,16 @@ let commentBatches: TrayState["batches"] = [];
 let tab: Tab = "pending";
 let composer: Composer | null = null;
 let focusId: string | null = null;
+/** The thread whose popover of its origin shows. */
+let origin: string | null = null;
+/** The thread that the next loaded frame scrolls to. */
+let pendingFocus: string | null = null;
+/** The pins that the frame says that it has. */
+let boxed = new Set<string>();
 let commentStream: EventSource | null = null;
 let trayLoading: Promise<typeof import("./tray")> | null = null;
 
-const threadsOf = () => commentThreads(commentList);
+const threadsOf = () => commentThreads(commentList, cfg.comments?.version ?? 0);
 
 async function renderTray(): Promise<void> {
 	trayLoading ??= import("./tray");
@@ -1033,8 +1060,44 @@ async function renderTray(): Promise<void> {
 		focus: focusId,
 		crop: cfg.comments?.crop,
 		batches: commentBatches,
+		view: cfg.comments?.version ?? 0,
+		origin,
 	});
 	focusId = null;
+}
+
+/** Sends the reports of a page to the comments route, then reads the list again. A state in progress stores nothing. */
+async function anchored(reports: AnchorReport[]): Promise<void> {
+	const comments = cfg.comments;
+	if (!comments || comments.version === 0 || reports.length === 0) return;
+	try {
+		await sendAnchored(comments, { version: comments.version, reports });
+	} catch (err) {
+		showBanner(messageOf(err));
+		return;
+	}
+	await refreshComments();
+}
+
+/** Scrolls the frame to the pin of a thread, or centers the board of a canvas on it. A thread that a page must still find opens its origin when the page has no pin for it. */
+function showPin(id: string): void {
+	const t = threadsOf().find((x) => x.root.id === id);
+	if (t?.root.match?.status === "pending" && !boxed.has(id)) {
+		openVersion(t.root.version, id);
+		return;
+	}
+	if (canvas && t?.root.anchor.board) post(event("live.jump", { board: t.root.anchor.board }));
+	post(event("comment.focus", { comment: id }));
+}
+
+/** Goes to the page of version n with the tray open on a thread. The address keeps its query, so the page of that version opens the thread. */
+function openVersion(n: number, id: string): void {
+	if (!cfg.version_url) return;
+	const u = new URL(location.href);
+	u.searchParams.set("thread", id);
+	u.searchParams.set("comment", "1");
+	history.replaceState(null, "", u.pathname + u.search + u.hash);
+	freezeAt(n);
 }
 
 /** Reads the list, then tells the frame: a doc draws its marks again, and a page draws its pins. */
@@ -1058,14 +1121,14 @@ async function refreshComments(): Promise<void> {
 	await renderTray();
 }
 
-function openTray(): void {
+function openTray(after?: () => void): void {
 	const url = cfg.comments?.url;
 	if (!url) return;
 	tray.hidden = false;
 	// Each frame of the stream reads the list again: the answer of an agent shows with no reload.
 	commentStream = new EventSource(`${url}/stream`);
 	commentStream.addEventListener("comments", () => void refreshComments());
-	void refreshComments();
+	void refreshComments().then(after);
 }
 
 /** Comment mode on or off. On, the frame takes picks and the tray opens with the stream of the comments route. */
@@ -1092,8 +1155,13 @@ function openComposer(c: Composer): void {
 	void renderTray();
 }
 
-/** A key of the page or of the frame: `c` changes the mode. Escape closes the composer, else it ends the mode. */
+/** A key of the page or of the frame: `c` changes the mode. Escape closes the popover of an origin, then the composer, else it ends the mode. */
 function commentKey(key: "c" | "Escape"): void {
+	if (key === "Escape" && origin) {
+		origin = null;
+		void renderTray();
+		return;
+	}
 	if (key === "Escape" && composer) {
 		composer = null;
 		void renderTray();
@@ -1150,6 +1218,25 @@ tray.addEventListener("click", async (ev) => {
 	const id = b.dataset.id ?? "";
 	const all = threadsOf();
 	const t = all.find((x) => x.root.id === id);
+	if (act === "show" && t) {
+		const target = t.target;
+		if ("open" in target) openVersion(target.open, target.comment);
+		else showPin(target.scroll);
+		return;
+	}
+	if (act === "origin" && t) {
+		origin = origin === t.root.id ? null : t.root.id;
+		void renderTray();
+		return;
+	}
+	if (act === "open" && t) {
+		openVersion(t.root.version, t.root.id);
+		return;
+	}
+	if (act === "goto" && t?.root.addressed) {
+		freezeAt(t.root.addressed);
+		return;
+	}
 	if (act === "cancel") composer = null;
 	else if (act === "edit" && t)
 		composer = { label: "Edit comment", anchor: t.root.anchor, edit: id, text: t.root.text };
@@ -1215,16 +1302,36 @@ commentBtn.addEventListener("click", () => {
 	else void startComments();
 });
 
-// The address can ask for comment mode at load: a freeze puts comment=1 in it. The flag goes out
-// of the address, so that a reload or a link that keeps the query does not start the mode again.
-if (cfg.comments && new URL(location.href).searchParams.get("comment") === "1") {
+// The address can ask for comment mode at load: a freeze puts comment=1 in it. A thread=<id>
+// opens the tray on that thread and the frame on its pin. Both go out of the address, so that a
+// reload or a link that keeps the query does not start the mode again.
+const atLoad = new URL(location.href).searchParams;
+if (cfg.comments && (atLoad.get("comment") === "1" || atLoad.has("thread"))) {
+	const thread = atLoad.get("thread");
 	const u = new URL(location.href);
 	u.searchParams.delete("comment");
+	u.searchParams.delete("thread");
 	history.replaceState(null, "", u.pathname + u.search + u.hash);
 	commentOn = true;
 	commentBtn.setAttribute("aria-pressed", "true");
 	commentHint.hidden = cfg.type === "doc";
-	openTray();
+	openTray(() => focusThread(thread));
+}
+
+/** Opens the tab of a thread that the address named, and shows its pin when the frame has it. */
+function focusThread(id: string | null): void {
+	if (!id) return;
+	const t = threadsOf().find((x) => x.root.id === id);
+	if (!t) return;
+	tab = t.tab;
+	focusId = id;
+	pendingFocus = id;
+	void renderTray().then(() => {
+		if (loading === "done" && pendingFocus === id) {
+			pendingFocus = null;
+			showPin(id);
+		}
+	});
 }
 
 // A click elsewhere closes an open menu or picker. A button toggles its own menu with its click.

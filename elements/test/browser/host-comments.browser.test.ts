@@ -279,7 +279,7 @@ describe("comment mode of the host page", () => {
 		expect(cards(h)).toEqual([[`thread:${(await listOf(key))[0]?.id}`, "pending"]]);
 		expect(field(h, "composer")).toBeNull();
 		expect(got.filter((g) => g.host === "comment.pins").at(-1)?.data).toEqual({
-			pins: [{ id: (await listOf(key))[0]?.id, n: 3, state: "pending", anchor: picked }],
+			pins: [{ id: (await listOf(key))[0]?.id, n: 3, num: 1, state: "pending", anchor: picked }],
 		});
 	});
 
@@ -295,8 +295,9 @@ describe("comment mode of the host page", () => {
 		// The Open tab: the addressed thread with the answer of the agent, and the open thread.
 		tab(h, "open")?.click();
 		await until(() => cards(h).length === 2);
+		// The page shows v3, older than v4 that addressed the thread: the tag says where to go.
 		expect(cards(h)).toEqual([
-			["thread:c13", "Addressed in v4"],
+			["thread:c13", "Addressed in v4 · Go to v4"],
 			["thread:c15", "open"],
 		]);
 		expect(tray(h).querySelector('[data-key="thread:c13"] .num')?.textContent).toBe("✓");
@@ -368,6 +369,182 @@ describe("comment mode of the host page", () => {
 		expect(tabLabels(h).join()).toBe("Pending,Open 2,Resolved 1");
 	});
 
+	it("a thread whose anchor is missing in this version says so, shows the crop of its origin, and a click opens that version at the thread", async () => {
+		const { key, comments: route } = comments();
+		await seed(key, [
+			comment("c16", {
+				version: 2,
+				state: "open",
+				anchor: { element: { oid: "gone", tag: "button", text: "Buy now" } },
+				text: "The old button.",
+				crop: { state: "ready", w: 128, h: 128 },
+				match: { version: 3, status: "missing", check: "source" },
+			}),
+			comment("c17", {
+				version: 2,
+				state: "open",
+				match: { version: 3, status: "missing", check: "source" },
+				crop: { state: "none", reason: "A canvas position has no crop." },
+			}),
+		]);
+		const versions = [{ n: 3, at, by: "you" }];
+		const h = await open(
+			{ html: plainPage },
+			{
+				comments: route,
+				timeline: { versions, changed: 0 },
+				version_url: "/v/{n}",
+				latest_url: "/latest",
+			},
+		);
+		await modeOn(h, () => tabLabels(h).join() === "Pending,Open 2,Resolved");
+		tab(h, "open")?.click();
+		await until(() => cards(h).length === 2);
+		const card = (id: string) => tray(h).querySelector(`[data-key="thread:${id}"]`) as HTMLElement;
+		expect(cards(h)).toEqual([
+			["thread:c16", "open"],
+			["thread:c17", "open"],
+		]);
+		const words = (id: string) =>
+			[...card(id).querySelectorAll(".origin, .anchor .mark, .anchor .words")].map(
+				(e) => e.textContent,
+			);
+		expect(words("c16")).toEqual(["from v2", "⊘", "Not in v3"]);
+		expect(words("c17")).toEqual(["from v2", "⊘", "Not in v3"]);
+		const img = card("c16").querySelector<HTMLImageElement>(".crop img") as HTMLImageElement;
+		expect([img.alt, img.closest("button")?.getAttribute("aria-label")]).toEqual([
+			"Crop of comment 1 in v2",
+			"Crop of comment 1 in v2, at full size",
+		]);
+		expect(card("c17").querySelector(".cropnote")?.textContent).toBe("No crop of v2");
+		// The place of the thread is a button that opens v2 at the thread. The query keeps the thread.
+		const show = card("c16").querySelector<HTMLButtonElement>(
+			"[data-act='show']",
+		) as HTMLButtonElement;
+		expect(show.getAttribute("aria-label")).toBe("Open v2 at comment 1");
+		const loaded = new Promise<void>((r) =>
+			h.frame.addEventListener("load", () => r(), { once: true }),
+		);
+		show.click();
+		await loaded;
+		expect(h.win.location.pathname + h.win.location.search).toBe("/v/2?thread=c16&comment=1");
+	});
+
+	it("a load with ?thread= opens the tray on the thread, scrolls the frame to its pin, and drops the query", async () => {
+		const { key, comments: route } = comments();
+		await seed(key, [
+			comment("c15", { state: "open", anchor: { quote: "grows 12%" } }),
+			comment("c12", {}),
+		]);
+		const versions = [{ n: 3, at, by: "you" }];
+		const got = await eventsOf(async () => {
+			const h = await open(
+				{ html: plainPage },
+				{
+					comments: route,
+					timeline: { versions, changed: 0 },
+					version_url: "/v/{n}",
+					latest_url: "/latest",
+				},
+				"?thread=c15",
+			);
+			await until(
+				() => tray(h).querySelector('[data-key="thread:c15"]')?.classList.contains("focus"),
+				10_000,
+			);
+			// The frame scrolls to its pin after the tray drew.
+			await wait(500);
+			expect(pressed(h)).toBe("true");
+			// The thread is open: its tab is Open.
+			expect(tab(h, "open")?.getAttribute("aria-selected")).toBe("true");
+			expect(h.win.location.search).toBe("");
+			expect(tray(h).querySelector("[data-key='thread:c12']")).toBeNull();
+		});
+		expect(got.filter((g) => g.host === "comment.focus").at(-1)?.data).toEqual({ comment: "c15" });
+	});
+
+	it("a changed thread has a mark and Show v<n>, which opens the crop of its origin and a link to that version", async () => {
+		const { key, comments: route } = comments();
+		await seed(key, [
+			comment("c18", {
+				version: 2,
+				state: "open",
+				text: "The button says Get started.",
+				crop: { state: "ready", w: 128, h: 128 },
+				match: { version: 3, status: "changed", changes: ["text"], check: "source" },
+			}),
+		]);
+		const versions = [{ n: 3, at, by: "you" }];
+		const h = await open(
+			{ html: plainPage },
+			{
+				comments: route,
+				timeline: { versions, changed: 0 },
+				version_url: "/v/{n}",
+				latest_url: "/latest",
+			},
+		);
+		await modeOn(h, () => tabLabels(h).join() === "Pending,Open 1,Resolved");
+		tab(h, "open")?.click();
+		await until(() => cards(h).length === 1);
+		const card = tray(h).querySelector("[data-key='thread:c18']") as HTMLElement;
+		expect(
+			[...card.querySelectorAll(".origin, .anchor .mark, .anchor .words, [data-act='origin']")].map(
+				(e) => e.textContent,
+			),
+		).toEqual(["from v2", "▲", "Changed since v2", "Show v2"]);
+		const loaded = new Promise<void>((r) =>
+			h.frame.addEventListener("load", () => r(), { once: true }),
+		);
+		const popover = () => tray(h).querySelector("[data-key='thread:c18'] .popover");
+		action(h, "origin", "c18")?.click();
+		await until(() => popover()?.querySelector("img") !== null);
+		expect(popover()?.querySelector("img")?.getAttribute("alt")).toBe("Crop of comment 1 in v2");
+		h.win.focus();
+		await userEvent.keyboard("{Escape}");
+		await until(() => popover() === null);
+		expect(pressed(h)).toBe("true");
+		action(h, "origin", "c18")?.click();
+		await until(() => popover()?.querySelector("[data-act='open']") !== null);
+		popover()?.querySelector<HTMLButtonElement>("[data-act='open']")?.click();
+		await loaded;
+		expect(h.win.location.pathname + h.win.location.search).toBe("/v/2?thread=c18&comment=1");
+	});
+
+	it("the page measures the anchors of its pins: the host posts the reports to the anchored route and reads the list again, and posts nothing on a state in progress", async () => {
+		const rows: [string, Record<string, number>, number][] = [
+			["a saved version", { version: 3 }, 1],
+			["a state in progress", { version: 0 }, 0],
+		];
+		for (const [name, version, posts] of rows) {
+			const { key } = comments();
+			await seed(key, [
+				comment("c12", { match: { version: version.version, status: "pending", check: "source" } }),
+			]);
+			const h = await open(
+				{ html: plainPage },
+				{ comments: { url: `${origin}/__comments/${key}`, ...version } },
+			);
+			await modeOn(h, () => cards(h).length === 1);
+			await until(
+				async () => (await calls(key)).filter((c) => c.route === "/anchored").length >= posts,
+				5000,
+			);
+			const sent = (await calls(key)).filter((c) => c.route === "/anchored");
+			expect(sent.length, name).toBe(posts);
+			if (posts === 0) continue;
+			// The page found the button by its data-oid: the row becomes a layout.
+			const body = sent[0]?.body as {
+				version: number;
+				reports: { comment_id: string; status: string; anchor: { element: { path: string } } }[];
+			};
+			expect(body.version).toBe(3);
+			expect(body.reports.map((r) => [r.comment_id, r.status, r.anchor.element.path])).toEqual([
+				["c12", "same", "button"],
+			]);
+		}
+	});
+
 	it("a frame of the stream reads the list again: a thread that another tab added shows with no reload", async () => {
 		const { key, comments: route } = comments();
 		const h = await open({ html: plainPage }, { comments: route });
@@ -379,7 +556,7 @@ describe("comment mode of the host page", () => {
 		});
 		expect(got.some((g) => g.host === "comments.changed")).toBe(true);
 		expect(got.filter((g) => g.host === "comment.pins").at(-1)?.data).toEqual({
-			pins: [{ id: "c12", n: 3, state: "pending", anchor: { element: cta } }],
+			pins: [{ id: "c12", n: 3, num: 1, state: "pending", anchor: { element: cta } }],
 		});
 	});
 

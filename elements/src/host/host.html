@@ -131,6 +131,20 @@
 #tray .crop:focus-visible { outline: 2px solid var(--t-primary, LinkText); outline-offset: 2px; }
 #tray .crop img { display: block; max-width: 100%; max-height: 94px; }
 #tray .cropnote { margin: 4px 0 0; font-size: 11px; color: var(--t-muted, color-mix(in srgb, CanvasText 62%, Canvas)); }
+/* The place of a thread is a button: it shows the pin, or opens the version of the thread. A thread of another version has a tag with its version. */
+#tray .head .where { font: inherit; color: inherit; background: none; border: 0; border-radius: 3px; padding: 0; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+#tray .head .where:focus-visible { outline: 2px solid var(--t-primary, LinkText); outline-offset: 2px; }
+#tray .origin { flex: none; padding: 0 7px; border-radius: 999px; background: var(--t-muted, color-mix(in srgb, CanvasText 9%, Canvas)); font-size: 11px; color: var(--t-muted-foreground, color-mix(in srgb, CanvasText 62%, Canvas)); }
+#tray .state.button { cursor: pointer; color: var(--t-primary, LinkText); border-color: currentColor; }
+/* The anchor of a thread in this version: a mark and words. A changed thread has Show v<n>. */
+#tray .anchor { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 4px; font-size: 11px; color: var(--t-muted-foreground, color-mix(in srgb, CanvasText 62%, Canvas)); }
+#tray .anchor .mark { flex: none; width: 14px; font-weight: 700; text-align: center; color: var(--t-foreground, CanvasText); }
+#tray .anchor .button { padding: 0 6px; color: var(--t-primary, LinkText); border-color: currentColor; }
+/* The popover of the origin of a thread floats over the list of the tray. */
+#tray .thread { position: relative; }
+#tray .popover { position: absolute; right: 8px; top: 28px; z-index: 1; display: grid; gap: 6px; width: 180px; padding: 8px; box-sizing: border-box; background: var(--t-panel, Canvas); border: 1px solid var(--t-border-strong, color-mix(in srgb, CanvasText 25%, transparent)); border-radius: 8px; box-shadow: 0 10px 28px rgb(0 0 0 / .28); }
+#tray .popover .crop { max-width: 100%; margin-top: 0; }
+#tray .popover .button.open { justify-self: start; color: var(--t-primary, LinkText); border-color: currentColor; }
 /* A batch on the Open tab: its name and its count, then the symbol and the words of its delivery on one row. The symbol is for the eye only. */
 #tray .batch { display: flex; flex-direction: column; gap: 2px; padding-left: 8px; border-left: 2px solid var(--t-border-strong, color-mix(in srgb, CanvasText 25%, transparent)); }
 #tray .batch .delivery { color: var(--t-muted, color-mix(in srgb, CanvasText 62%, Canvas)); }

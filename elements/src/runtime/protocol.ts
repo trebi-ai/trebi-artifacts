@@ -455,6 +455,12 @@ export interface CommentNewArgs {
 	snapshot?: DOMSnapshot;
 }
 
+/** The body of the POST of the reports of a page to the comments route of the host: the version of the page, and the reports. */
+export interface CommentsAnchoredArgs {
+	version: number;
+	reports: AnchorReport[];
+}
+
 /** The body of the POST that changes the text of a pending comment. */
 export interface CommentEditArgs {
 	text: string;

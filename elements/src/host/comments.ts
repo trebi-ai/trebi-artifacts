@@ -4,6 +4,7 @@ import type {
 	CommentNewArgs,
 	CommentRecord,
 	CommentState,
+	CommentsAnchoredArgs,
 	CommentsListResult,
 	Pin,
 } from "../runtime/protocol";
@@ -21,12 +22,19 @@ export interface CommentsConfig {
 /** A tab of the tray. */
 export type Tab = "pending" | "open" | "resolved";
 
-/** A thread: its root comment, its replies in the order of the list, the words of the place of its root, and its tab. */
+/** What a click on a card of a thread does: it scrolls to the pin, or it opens the version of the thread. */
+export type ClickTarget = { scroll: string } | { open: number; comment: string };
+
+/** A thread: its root comment, its replies in the order of the list, the words of the place of its root, its tab, and what the tray shows for the page of version `view`: the tag of its state, the tag of its version ("from v3"), its anchor in that version, and what a click does. */
 export interface Thread {
 	root: CommentRecord;
 	replies: CommentRecord[];
 	label: string;
 	tab: Tab;
+	tag: string;
+	from: string;
+	status: AnchorView;
+	target: ClickTarget;
 }
 
 /** The tab of a state: a pending comment is Pending, a resolved one is Resolved, and each other one (open, sent, addressed) is Open. */
@@ -64,16 +72,28 @@ export function deliveryLine(b: Batch): DeliveryLine | null {
 	return { symbol, text: d.label };
 }
 
-/** Groups the comments into threads: each root with its replies, in the order of the list. A reply whose root is not in the list is out. */
-export function threads(list: CommentRecord[]): Thread[] {
+/** Groups the comments into threads of the page of version `view` (0 is a state in progress): each root with its replies, the newest thread first. A reply whose root is not in the list is out. */
+export function threads(list: CommentRecord[], view: number): Thread[] {
 	return list
 		.filter((c) => !c.parent_id)
-		.map((root) => ({
-			root,
-			replies: list.filter((c) => c.parent_id === root.id),
-			label: anchorLabel(root.anchor),
-			tab: tabOf(root.state),
-		}));
+		.sort((a, b) => b.created_at.localeCompare(a.created_at))
+		.map((root) => {
+			const t: Thread = {
+				root,
+				replies: list.filter((c) => c.parent_id === root.id),
+				label: anchorLabel(root.anchor),
+				tab: tabOf(root.state),
+				tag: "",
+				from: "",
+				status: { mark: "none", text: "" },
+				target: { scroll: root.id },
+			};
+			t.tag = addressedText(t, view);
+			t.from = root.version === view ? "" : originTag(t);
+			t.status = statusText(t, view);
+			t.target = clickTarget(t, view);
+			return t;
+		});
 }
 
 /** The count of the threads of each tab. */
@@ -83,15 +103,61 @@ export function tabCounts(t: Thread[]): Record<Tab, number> {
 	return counts;
 }
 
-/** One pin for each thread: the id, the version and the state of its root, its anchor, and its number, which is the number of its card in the tray. */
+/** True for a comment of a version after the page that shows. A state in progress (version 0) is after each version. */
+const later = (root: CommentRecord, view: number): boolean => view > 0 && root.version > view;
+
+/** One pin for each thread that can show on the page: the id, the version and the state of its root, its anchor, its stored row in that version, and its number, which is the number of its card in the tray. A thread of a later version, and a thread whose anchor is missing, has no pin. */
 export function pins(t: Thread[]): Pin[] {
-	return t.map(({ root }, i) => ({
-		id: root.id,
-		n: root.version,
-		num: i + 1,
-		state: root.state,
-		anchor: root.anchor,
-	}));
+	const out: Pin[] = [];
+	t.forEach(({ root, target }, i) => {
+		if (root.match?.status === "missing" || "open" in target) return;
+		out.push({
+			id: root.id,
+			n: root.version,
+			num: i + 1,
+			state: root.state,
+			anchor: root.anchor,
+			...(root.match ? { match: root.match } : {}),
+		});
+	});
+	return out;
+}
+
+/** The mark and the words of the anchor of a thread in the version that the page shows. A mark and words go together, so the color is not the only signal. */
+export interface AnchorView {
+	mark: "none" | "changed" | "missing" | "checking" | "later";
+	text: string;
+}
+
+/** The anchor of a thread in the page of version `view`: "" when it is at the same place, "Changed since v3", "Not in v5", "Checking" while a page must still find it, and "From v6" for a thread of a later version. */
+export function statusText(t: Thread, view: number): AnchorView {
+	if (later(t.root, view)) return { mark: "later", text: `From v${t.root.version}` };
+	switch (t.root.match?.status) {
+		case "changed":
+			return { mark: "changed", text: `Changed since v${t.root.version}` };
+		case "missing":
+			return { mark: "missing", text: `Not in v${view}` };
+		case "pending":
+			return { mark: "checking", text: "Checking" };
+	}
+	return { mark: "none", text: "" };
+}
+
+/** The tag of the version of a thread: "from v3". */
+export const originTag = (t: Thread): string => `from v${t.root.version}`;
+
+/** The tag of an addressed thread: "Addressed in v5", with " · Go to v5" when the page shows an older version. */
+export function addressedText(t: Thread, view: number): string {
+	const n = t.root.addressed;
+	if (t.root.state !== "addressed" || !n) return t.root.state;
+	return `Addressed in v${n}${view > 0 && view < n ? ` · Go to v${n}` : ""}`;
+}
+
+/** What a click on a thread does. A thread that the page can show scrolls to its pin. A thread whose anchor is missing, or of a later version, opens the version of its origin at the thread. */
+export function clickTarget(t: Thread, view: number): ClickTarget {
+	if (t.root.match?.status === "missing" || later(t.root, view))
+		return { open: t.root.version, comment: t.root.id };
+	return { scroll: t.root.id };
 }
 
 /** The absolute URL of the comments route of the config, with its child route when there is one. */
@@ -117,20 +183,20 @@ async function post<T>(cfg: CommentsConfig, child: string, body?: unknown): Prom
 
 const child = (id: string, name: string): string => `/${encodeURIComponent(id)}/${name}`;
 
-/** Reads the comments of the open version, and the batches that have open comments. A version of 0 reads each one. */
+/** Reads the threads of each version of the artifact, newest first, with the match of each anchor in the open version. The route decides what a state in progress (version 0) shows. */
 export async function list(cfg: CommentsConfig): Promise<Required<CommentsListResult>> {
-	const res = await fetch(route(cfg));
+	const url = new URL(route(cfg));
+	url.searchParams.set("all_versions", "1");
+	if (cfg.version > 0) url.searchParams.set("in", String(cfg.version));
+	const res = await fetch(url);
 	if (!res.ok) throw await failure(res, "comments route");
 	const body = (await res.json().catch(() => null)) as Partial<CommentsListResult> | null;
 	// A list that is not an array is empty.
 	const rows = (x: unknown) => (Array.isArray(x) ? x : []);
-	const page = {
+	return {
 		comments: rows(body?.comments) as CommentRecord[],
 		batches: rows(body?.batches) as Batch[],
 	};
-	const open = <T extends { version: number }>(all: T[]): T[] =>
-		cfg.version > 0 ? all.filter((x) => x.version === cfg.version) : all;
-	return { comments: open(page.comments), batches: open(page.batches) };
 }
 
 /** Adds a comment on the open version, or a reply with `parent_id`. */
@@ -150,6 +216,12 @@ export const remove = (cfg: CommentsConfig, id: string): Promise<unknown> =>
 /** Resolves a thread. */
 export const resolve = (cfg: CommentsConfig, id: string): Promise<CommentRecord> =>
 	post(cfg, child(id, "resolve"));
+
+/** Sends the reports of the anchors of the pins to the route. The answer has the count of the rows that changed. */
+export const anchored = (
+	cfg: CommentsConfig,
+	args: CommentsAnchoredArgs,
+): Promise<{ changed: number }> => post(cfg, "/anchored", args);
 
 /** Sends the pending comments of the open version as one batch, with a note. */
 export const submit = (cfg: CommentsConfig, note: string): Promise<Batch> =>

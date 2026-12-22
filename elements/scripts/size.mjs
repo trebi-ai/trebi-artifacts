@@ -17,8 +17,9 @@ const budgets = {
 	// pages of a Design canvas. The Design notes and the page switcher are a lazy chunk, and so
 	// is the comment mode: the viewer keeps only its hooks.
 	"canvas.js": 13.25 * 1024,
-	// The public host page. It imports the protocol and speaks to the frame.
-	"host.js": 12 * 1024,
+	// The public host page. It imports the protocol and speaks to the frame. The tray shows the
+	// threads of each version: a thread query, the reports of the anchors and the click rule.
+	"host.js": 12.5 * 1024,
 	// Each board page of a canvas loads it: the keys and links, and the sync of the live patch
 	// with the viewer (the baseline of the next diff and page.live, in the shared chunk sync-).
 	"board.js": 1536,
