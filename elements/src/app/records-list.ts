@@ -35,7 +35,7 @@ export abstract class RecordsList extends RecordsElement {
 
 	constructor(style: string) {
 		super(STYLE + style);
-		this.content.addEventListener("click", (e) => this.#click(e));
+		this.content.addEventListener("click", (e) => this.opened(e, this.#rows));
 	}
 
 	override attributeChangedCallback(): void {
@@ -121,7 +121,7 @@ export abstract class RecordsList extends RecordsElement {
 			...this.item(row, text),
 			key: row.id,
 			title: (titleField && text(titleField)) || row.title,
-			href: this.getAttribute("href")?.replaceAll("{id}", encodeURIComponent(row.id)),
+			href: this.link(row.id),
 		};
 	}
 
@@ -167,35 +167,5 @@ export abstract class RecordsList extends RecordsElement {
 			this.#error = err instanceof Error ? err.message : String(err);
 			this.#paint();
 		}
-	}
-
-	/** A link or a button that opens one item. */
-	protected control(part: "row" | "card", item: Item): HTMLElement {
-		const el = document.createElement(item.href ? "a" : "button");
-		if (item.href) el.setAttribute("href", item.href);
-		else el.setAttribute("type", "button");
-		el.setAttribute("part", part);
-		el.dataset.row = item.key;
-		return el;
-	}
-
-	protected span(name: string, text: string): HTMLElement {
-		const el = document.createElement("span");
-		el.setAttribute("part", name);
-		el.textContent = text;
-		return el;
-	}
-
-	#click(e: Event): void {
-		const el = (e.target as Element).closest<HTMLElement>("[data-row]");
-		if (!el) return;
-		const id = el.dataset.row as string;
-		const open = new CustomEvent("open", {
-			detail: { id, row: this.#rows.get(id) },
-			bubbles: true,
-			composed: true,
-			cancelable: true,
-		});
-		if (!this.dispatchEvent(open)) e.preventDefault();
 	}
 }

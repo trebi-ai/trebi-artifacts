@@ -99,7 +99,7 @@ export class TList extends RecordsList {
 		const ul = document.createElement("ul");
 		ul.setAttribute("role", "list");
 		for (const item of items) {
-			const row = this.control("row", item);
+			const row = this.control("row", item.key, item.href);
 			const main = document.createElement("span");
 			main.className = "main";
 			main.append(this.span("title", item.title));
