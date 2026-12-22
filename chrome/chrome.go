@@ -231,7 +231,9 @@ func (b *Browser) start(ctx context.Context) (*instance, error) {
 		return nil, err
 	}
 	cmd := exec.CommandContext(ctx, b.path, "--headless=new", "--remote-debugging-pipe",
-		"--no-first-run", "--no-default-browser-check", "--user-data-dir="+dir, "about:blank")
+		"--no-first-run", "--no-default-browser-check",
+		// A new profile can wait on the system keychain, and no page loads.
+		"--use-mock-keychain", "--user-data-dir="+dir, "about:blank")
 	cmd.ExtraFiles = []*os.File{cr, sw}
 	in := &instance{}
 	cmd.Stderr = &in.stderr
