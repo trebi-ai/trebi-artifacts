@@ -1,0 +1,63 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://catalog.trebi.ai/schema/t-table.schema.json",
+	"title": "t-table",
+	"description": "The attributes of t-table: a table of a dataset, a query, the records of a type, or a route of an app. Set one of data, records, or src. The events are select {row}, and open {row, key} when the table has a key.",
+	"type": "object",
+	"additionalProperties": true,
+	"anyOf": [{ "required": ["data"] }, { "required": ["records"] }, { "required": ["src"] }],
+	"properties": {
+		"data": { "description": "The name of a dataset or a query.", "type": "string" },
+		"records": { "description": "The name of a record type of the app.", "type": "string" },
+		"where": {
+			"description": "A JSON object of conditions on the records.",
+			"type": ["string", "object"]
+		},
+		"src": {
+			"description": "A relative URL of an app route. The table calls GET <src>?offset=&limit=&sort=&q= and expects {rows, total?, columns?}. A column is {name, type}.",
+			"type": "string"
+		},
+		"columns": {
+			"description": "A comma list of column names, or a JSON list of column objects. A value that starts with [ is JSON.",
+			"anyOf": [
+				{ "type": "string" },
+				{
+					"type": "array",
+					"items": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": ["field"],
+						"properties": {
+							"field": { "type": "string" },
+							"label": { "type": "string" },
+							"format": {
+								"type": "string",
+								"pattern": "^(text|number(:.+)?|money:[A-Z]{3}|pct|date|datetime|bool)$"
+							},
+							"priority": {
+								"description": "1: always. 2: hides when the table is below 900 px wide. 3: hides below 1100 px.",
+								"enum": [1, 2, 3]
+							},
+							"align": { "enum": ["start", "center", "end"] }
+						}
+					}
+				}
+			]
+		},
+		"page-size": {
+			"description": "The rows of one page. Default 100. Records and src allow at most 500.",
+			"type": ["integer", "string"]
+		},
+		"search": { "description": "Shows the search box.", "type": ["boolean", "string"] },
+		"term": { "description": "The search text from outside the table.", "type": "string" },
+		"sort": { "description": "A column name. A leading - sorts down.", "type": "string" },
+		"key": {
+			"description": "The column that names a row. Default id with records. It turns on keyboard open and data-row.",
+			"type": "string"
+		},
+		"layout": {
+			"description": "auto shows cards when the table is below 600 px wide. Default table.",
+			"enum": ["table", "cards", "auto"]
+		}
+	}
+}
