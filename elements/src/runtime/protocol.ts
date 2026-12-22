@@ -1,6 +1,11 @@
+import type { Point, Rect, Size } from "../canvas/camera";
+
 // The wire format of trebi-artifact/1. The fixtures in contract/ own it.
 
 export const PROTOCOL = "trebi-artifact/1";
+
+/** The most bytes of the HTML of a snapshot of a page. */
+export const MAX_SNAPSHOT_BYTES = 2 * 1024 * 1024;
 
 export const CAPABILITY_NAMES = [
 	"data",
@@ -118,12 +123,16 @@ export interface HostEventData {
 	"scroll.restore": { x: number; y: number; anchor?: ScrollAnchor };
 	/** Shows a change of the page: `target` is the opaque id of a `page.patched` change. `board` is a board of a canvas: the canvas viewer centers it. */
 	"live.jump": { target?: string; board?: string };
-	/** Comment mode is on or off. On, the page takes the element or the text that the person picks. */
+	/** Comment mode is on or off. On, the page takes the element, the text, the pixel or the region that the person picks. */
 	"comment.mode": { on: boolean };
 	/** One pin for each thread of the version on screen. `n` is the number of that version. */
 	"comment.pins": { pins: Pin[] };
-	/** The canvas viewer to a board: the pointer is at this point of the board, in its pixels. `pick` asks for an anchor. */
-	"comment.probe": { x: number; y: number; pick?: boolean };
+	/** The canvas viewer to a board: the pointer is at this point of the board, in its pixels. `pick` asks for an anchor. `zoom` is the zoom of the canvas; the board keeps its screen size. */
+	"comment.probe": { x: number; y: number; pick?: boolean; zoom?: number };
+	/** The canvas viewer to a board: a person drew this box on the board. The board answers `comment.under`. */
+	"comment.region": { box: Rect };
+	/** The host page, or the canvas viewer in Play, asks a frame for a copy of its DOM. The frame answers `comment.snapshotted`. */
+	"comment.snapshot": undefined;
 }
 export type HostEventName = keyof HostEventData;
 
@@ -153,14 +162,18 @@ export interface PageEventData {
 	"page.patched": { changes: Change[]; board?: string };
 	/** The page cannot patch: the host, or the canvas viewer for a board, makes a new frame and returns to `anchor`. */
 	"page.remount": { anchor?: ScrollAnchor };
-	/** The element or the text that the person picked for a comment. A board in Play sends it to the canvas viewer. */
-	"comment.pick": { anchor: Anchor };
+	/** The element, the text, the pixel, the region or the board that the person picked for a comment. A board in Play sends it to the canvas viewer. `live` is true when the page has a script of its own or a `t-*` element, so its state can differ from its file. The canvas viewer in Play adds the `snapshot` that the frame answered. */
+	"comment.pick": { anchor: Anchor; live?: boolean; snapshot?: DOMSnapshot };
 	/** A key that the person pressed in the frame: `c` or `Escape`. */
 	"comment.key": { key: "c" | "Escape" };
 	/** A board answers `comment.probe`: the box of the element at the point, and its anchor when the viewer asked for a pick. */
 	"comment.hit": { box?: Box; anchor?: Anchor };
 	/** A board answers `comment.pins`: the box of each element of a pin, by comment id. */
 	"comment.boxes": { boxes: Record<string, Box> };
+	/** A board answers `comment.region`: the top elements that are fully in the box, and the pixels of the picture under it. */
+	"comment.under": { under: ElementAnchor[]; image?: ImageBox };
+	/** A frame answers `comment.snapshot`: the HTML of its DOM, or `skipped` when it is over `MAX_SNAPSHOT_BYTES`. */
+	"comment.snapshotted": { html?: string; skipped?: "too_large" };
 }
 
 /** The element that keeps the place of the reader across a change. `path` is a child-index path from `body`. */
@@ -312,7 +325,26 @@ export interface ElementAnchor {
 	box?: Box;
 }
 
-/** A place in a doc, a page, or a board. `block` alone is the whole block. `quote` is text; `prefix` and `suffix` tell equal quotes apart. `board` is a board of a canvas. `element` is an element of a page. A text anchor of a page can also have the element of the block that holds the quote. */
+/** A pixel of a picture. `path` is the picture in the bundle, and `src` the URL of one that is not. `natural` is the size that the browser gives the picture. `x` and `y` are pixels in that size; `fx` and `fy` are the same pixel as a fraction from 0 to 1. */
+export interface ImagePoint {
+	path?: string;
+	src?: string;
+	natural: Size;
+	x: number;
+	y: number;
+	fx: number;
+	fy: number;
+}
+
+/** A region on a picture: `box` is in natural pixels. */
+export interface ImageBox {
+	path?: string;
+	src?: string;
+	natural: Size;
+	box: Rect;
+}
+
+/** A place in a doc, a page, or a board. `block` alone is the whole block. `quote` is text; `prefix` and `suffix` tell equal quotes apart. `board` is a board of a canvas. `element` is an element of a page. A text anchor of a page can also have the element of the block that holds the quote. `point` is a pixel of a picture, with the `element` of the picture. `region` is a box in the pixels of the page or of the board, with `image` on a picture and `under`, the top elements that are fully in it. `canvas` is a position on the empty surface of a canvas, and `near` is its nearest board. `viewport` is the size of the page frame. */
 export interface Anchor {
 	block?: string;
 	quote?: string;
@@ -320,6 +352,28 @@ export interface Anchor {
 	suffix?: string;
 	board?: string;
 	element?: ElementAnchor;
+	point?: ImagePoint;
+	region?: Rect;
+	image?: ImageBox;
+	under?: ElementAnchor[];
+	canvas?: Point;
+	near?: string;
+	viewport?: Size;
+}
+
+/** A copy of the DOM of a page, or of a board, as it was on the screen at a comment. `board` is the path of that board. `viewport` is the size of the page frame. */
+export interface DOMSnapshot {
+	html: string;
+	board?: string;
+	viewport: Size;
+}
+
+/** The crop of a comment: a small picture of its place. `reason` says why there is none. */
+export interface CommentCrop {
+	state: "queued" | "ready" | "none";
+	reason?: string;
+	w?: number;
+	h?: number;
 }
 
 export type CommentState = "pending" | "open" | "sent" | "addressed" | "resolved";
@@ -339,6 +393,8 @@ export interface CommentRecord {
 	/** The version that the answer of the agent names. */
 	addressed?: number;
 	orphaned?: boolean;
+	/** The crop of the comment. A reply has none. */
+	crop?: CommentCrop;
 	conversation_id?: string;
 	revision: number;
 	created_at: string;
@@ -356,12 +412,13 @@ export interface Batch {
 	created_at: string;
 }
 
-/** The body of the POST that adds a comment, or a reply with `parent_id`, to the comments route. */
+/** The body of the POST that adds a comment, or a reply with `parent_id`, to the comments route. `snapshot` is a copy of the DOM of the page, for the crop of the comment. A reply has none. */
 export interface CommentNewArgs {
 	version: number;
 	anchor: Anchor;
 	text: string;
 	parent_id?: string;
+	snapshot?: DOMSnapshot;
 }
 
 /** The body of the POST that changes the text of a pending comment. */
