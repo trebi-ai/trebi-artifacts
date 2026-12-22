@@ -14,8 +14,9 @@ const budgets = {
 	// The doc viewer imports the elements, so its figure holds them too.
 	"doc.js": 60 * 1024,
 	// The canvas viewer imports no elements. It holds Play, the live patch of the boards and the
-	// pages of a Design canvas. The Design notes and the page switcher are a lazy chunk.
-	"canvas.js": 13 * 1024,
+	// pages of a Design canvas. The Design notes and the page switcher are a lazy chunk, and so
+	// is the comment mode: the viewer keeps only its hooks.
+	"canvas.js": 13.25 * 1024,
 	// The public host page. It imports the protocol and speaks to the frame.
 	"host.js": 12 * 1024,
 	// Each board page of a canvas loads it: the keys and links, and the sync of the live patch
@@ -60,6 +61,12 @@ const dataChunks = {
 	"chunks/print-": 8 * 1024,
 	// The picker of the linked agent session. Only a click on the session chip loads it.
 	"chunks/session-": 3 * 1024,
+	// The tray of the review. Only comment mode loads it.
+	"chunks/tray-": 8 * 1024,
+	// The picker of comment mode of a page and of a board. Only a comment event loads it.
+	"chunks/pick-": 4 * 1024,
+	// The comment mode of the canvas viewer: the pins and the probes. Only a comment event loads it.
+	"chunks/pins-": 3 * 1024,
 };
 
 // The files that DuckDB loads from assets/. The limits are gzip sizes in bytes.

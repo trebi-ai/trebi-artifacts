@@ -30,18 +30,29 @@ import {
 	zoomAt,
 } from "./camera";
 import { diffBoards } from "./diff";
+import type { Pins } from "./pins";
 import { place } from "./place";
 
-/** The part of the runtime that the viewer uses. The host steers Play and shows a change. */
+/** The part of the runtime that the viewer uses. The host steers Play, shows a change, and sends the comment mode with the pins of its threads. */
 export interface CanvasHost {
-	emit<N extends "canvas.open" | "canvas.close" | "canvas.link" | "page.patched">(
-		name: N,
-		data: PageEventData[N],
-	): void;
-	on<N extends "canvas.play" | "canvas.stop" | "files.changed" | "live.jump">(
-		name: N,
-		fn: (data: HostEventData[N]) => void,
-	): () => void;
+	emit<
+		N extends
+			| "canvas.open"
+			| "canvas.close"
+			| "canvas.link"
+			| "page.patched"
+			| "comment.pick"
+			| "comment.key",
+	>(name: N, data: PageEventData[N]): void;
+	on<
+		N extends
+			| "canvas.play"
+			| "canvas.stop"
+			| "files.changed"
+			| "live.jump"
+			| "comment.mode"
+			| "comment.pins",
+	>(name: N, fn: (data: HostEventData[N]) => void): () => void;
 }
 
 export interface CanvasOptions {
@@ -228,6 +239,8 @@ export class CanvasViewer {
 	#fitted = true;
 	#frameTimer: ReturnType<typeof setTimeout> | null = null;
 	#drag: { id: number; x: number; y: number; moved: boolean } | null = null;
+	#comment = false;
+	#chunk: Promise<Pins> | null = null;
 
 	constructor(host: HTMLElement, opts: CanvasOptions = {}) {
 		this.#host = host;
@@ -304,6 +317,11 @@ export class CanvasViewer {
 				bridge.on("live.jump", (d) => {
 					if (typeof d?.board === "string") this.#jump(d.board);
 				}),
+				bridge.on("comment.mode", (d) => {
+					this.#comment = !!d?.on;
+					void this.#loadPins().then((p) => p.mode(this.#comment));
+				}),
+				bridge.on("comment.pins", (d) => void this.#loadPins().then((p) => p.set(d?.pins))),
 			);
 		}
 		doc.defaultView?.addEventListener("message", this.#onBoardMessage);
@@ -817,6 +835,13 @@ export class CanvasViewer {
 		if (pending) this.#playAt(pending.board, true, false);
 	}
 
+	#loadPins(): Promise<Pins> {
+		this.#chunk ??= import("./pins").then(
+			(m) => new m.Pins(this.#host, this.#bridge as CanvasHost),
+		);
+		return this.#chunk;
+	}
+
 	#hostPlay(board: string | undefined): void {
 		if (this.state === "loading") this.#pendingPlay = { board };
 		else this.#playAt(board, true, false);
@@ -959,7 +984,9 @@ export class CanvasViewer {
 		const p = this.#play;
 		const inPlay = !!p && e.source === p.frame.contentWindow;
 		if (inPlay) {
-			if (m.name === "canvas.close") this.stop();
+			// In comment mode, Escape ends the mode first, and Play stays.
+			if (m.name === "canvas.close")
+				this.#comment ? this.#bridge?.emit("comment.key", { key: "Escape" }) : this.stop();
 			else if (m.name === "canvas.step" && (data?.by === 1 || data?.by === -1)) this.step(data.by);
 		}
 		const at = this.#frameAt(e.source);
@@ -969,6 +996,13 @@ export class CanvasViewer {
 		}
 		if (!at) return;
 		const { b, frame } = at;
+		// A board in Play sends the keys of comment mode to the host through the viewer.
+		if (m.name === "comment.key") {
+			this.#bridge?.emit("comment.key", data as { key: "c" | "Escape" });
+			return;
+		}
+		if (`${m.name}`.startsWith("comment."))
+			return void this.#chunk?.then((p) => p.board(m.name as string, m.data, b.path));
 		if (m.name === "page.live") {
 			this.#live.add(frame);
 			// A change came while this frame loaded: it reads the file as it is now.
@@ -1306,6 +1340,8 @@ export class CanvasViewer {
 		else if (e.key === "ArrowRight") this.panBy(-step, 0);
 		else if (e.key === "ArrowUp") this.panBy(0, step);
 		else if (e.key === "ArrowDown") this.panBy(0, -step);
+		else if (e.key === "c" && !e.ctrlKey && !e.metaKey && !e.altKey)
+			this.#bridge?.emit("comment.key", { key: "c" });
 		else done = false;
 		if (done) e.preventDefault();
 	}
