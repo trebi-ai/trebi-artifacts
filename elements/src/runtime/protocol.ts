@@ -16,6 +16,7 @@ export const CAPABILITY_NAMES = [
 	"assets",
 	"comments",
 	"user",
+	"chat",
 ] as const;
 export type CapabilityName = (typeof CAPABILITY_NAMES)[number];
 
@@ -39,6 +40,8 @@ export const ERROR_CODES = [
 	"not_picked",
 	"in_use",
 	"needs_approval",
+	"page_closed",
+	"page_timeout",
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -550,7 +553,15 @@ export type CallRequest =
 	| { capability: "assets"; method: "list" }
 	| { capability: "comments"; method: "list"; args: CommentsListArgs }
 	| { capability: "comments"; method: "add"; args: CommentsAddArgs }
-	| { capability: "user"; method: "get" };
+	| { capability: "user"; method: "get" }
+	| { capability: "chat"; method: "chat.options" | "chat.threads" }
+	| { capability: "chat"; method: "chat.open"; args: ChatOpen }
+	| { capability: "chat"; method: "chat.send"; args: ChatSendArgs }
+	| { capability: "chat"; method: "chat.interrupt" | "chat.close"; args: { thread: string } }
+	| { capability: "chat"; method: "chat.answer"; args: ChatAnswerArgs }
+	| { capability: "chat"; method: "chat.history"; args: ChatHistoryArgs }
+	| { capability: "chat"; method: "chat.attach"; args: ChatAttachArgs }
+	| { capability: "chat"; method: "chat.page_result"; args: ChatPageResultArgs };
 
 // Encode
 
@@ -687,4 +698,184 @@ export interface LiveFrame {
 	id?: string;
 	action?: "added" | "changed" | "removed";
 	revision?: number;
+}
+
+// The chat of an app. See "App chat" in contract/CONTRACT.md.
+
+/** The path of the stream of a thread, below the address of the app. */
+export const CHAT_STREAM_PATH = "_trebi/chat";
+/** The SSE event of each frame of the stream. */
+export const CHAT_FRAME_EVENT = "chat";
+
+export interface ChatOption {
+	harness: string;
+	label: string;
+	status: "ready" | "not_installed" | "login_required" | "not_configured" | "unsupported";
+	models: string[];
+	efforts: string[];
+}
+
+export interface ChatChoice {
+	harness: string;
+	model?: string;
+	effort?: string;
+}
+
+export interface ChatOptions {
+	options: ChatOption[];
+	default?: ChatChoice;
+	/** An agent sets the choice. */
+	fixed?: boolean;
+	tools: "none" | "read" | "change";
+}
+
+export interface ChatOpen {
+	thread?: string;
+	harness?: string;
+	model?: string;
+	effort?: string;
+	title?: string;
+}
+
+export interface ChatThread {
+	thread: string;
+	title: string;
+	harness: string;
+	model?: string;
+	effort?: string;
+	status: string;
+	updated_at: string;
+}
+
+export interface ChatSendArgs {
+	thread: string;
+	text: string;
+	data?: unknown;
+	idempotency_key?: string;
+}
+
+export interface ChatSendResult {
+	turn: number;
+	delivery: "prompted" | "steered" | "held" | "";
+}
+
+export interface ChatAnswerArgs {
+	thread: string;
+	permission_id: string;
+	decision: "allow_once" | "deny";
+}
+
+export type JsonSchema = Record<string, unknown>;
+
+export interface PageActionDef {
+	name: string;
+	title: string;
+	description?: string;
+	input?: JsonSchema;
+}
+
+export interface ChatAttachArgs {
+	thread: string;
+	actions: PageActionDef[];
+	view?: string;
+}
+
+export interface ChatAttachResult {
+	attach_id: string;
+}
+
+export interface PageCall {
+	call_id: string;
+	attach_id: string;
+	name: string;
+	input?: unknown;
+}
+
+export interface ChatPageResultArgs {
+	thread: string;
+	call_id: string;
+	ok: boolean;
+	output?: unknown;
+	error?: string;
+	undo?: boolean;
+}
+
+export interface ChatHistoryArgs {
+	thread: string;
+	after?: number;
+	limit?: number;
+}
+
+export interface ChatHistoryResult {
+	frames: ChatFrame[];
+	next: number;
+}
+
+export interface ChatFrame {
+	/** 0 for a frame that is live only. */
+	seq: number;
+	type:
+		| "user"
+		| "assistant"
+		| "tool"
+		| "permission"
+		| "answer"
+		| "usage"
+		| "result"
+		| "error"
+		| "status"
+		| "page_action";
+	turn?: number;
+	at?: string;
+	text?: string;
+	delta?: boolean;
+	tool?: ChatTool;
+	permission?: ChatPermission;
+	answer?: ChatAnswer;
+	usage?: ChatUsage;
+	result?: ChatResult;
+	error?: ChatErrorInfo;
+	status?: string;
+	page_call?: PageCall;
+}
+
+export interface ChatTool {
+	id: string;
+	name: string;
+	label?: string;
+	status: string;
+	kind?: "record" | "api" | "tool" | "page";
+	effect?: "read" | "write" | "destructive" | "view";
+	input?: unknown;
+	output?: string;
+}
+
+export interface ChatPermission {
+	id: string;
+	tool: string;
+	label?: string;
+	question: string;
+	options: string[];
+}
+
+export interface ChatAnswer {
+	permission_id: string;
+	decision: "allow_once" | "deny";
+	by: string;
+}
+
+export interface ChatUsage {
+	input: number;
+	output: number;
+	model?: string;
+}
+
+export interface ChatResult {
+	subtype: string;
+	is_error: boolean;
+}
+
+export interface ChatErrorInfo {
+	code: string;
+	message: string;
 }
