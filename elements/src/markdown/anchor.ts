@@ -17,7 +17,7 @@ export class TextIndex {
 	readonly text: string;
 	readonly #runs: Run[] = [];
 
-	constructor(root: ParentNode) {
+	constructor(private readonly root: ParentNode) {
 		const walker = document.createTreeWalker(root as Node, NodeFilter.SHOW_TEXT, {
 			acceptNode: (n) =>
 				n.parentElement?.closest("[data-block]")
@@ -57,8 +57,21 @@ export class TextIndex {
 		return best;
 	}
 
-	/** Wraps the range in `mark` elements, one for each text node. It returns them. */
-	mark(range: [number, number], id: string): HTMLElement[] {
+	/** The offset of a point of a range in the text. A point in a text node is exact. A point in an element is the start of the first text node at or after it. */
+	offsetAt(node: Node, offset: number): number {
+		const run = this.#runs.find((r) => r.node === node);
+		if (run) return run.start + offset;
+		const r = document.createRange();
+		r.setStart(this.root as Node, 0);
+		for (const run of this.#runs) {
+			r.setEnd(run.node, 0);
+			if (r.comparePoint(node, offset) <= 0) return run.start;
+		}
+		return this.text.length;
+	}
+
+	/** Wraps the range in `mark` elements, one for each text node, with the state of the comment. It returns them. */
+	mark(range: [number, number], id: string, state: string): HTMLElement[] {
 		const [from, to] = range;
 		const marks: HTMLElement[] = [];
 		// Go backwards, so that a split does not move the runs that are still to do.
@@ -73,11 +86,51 @@ export class TextIndex {
 			const m = document.createElement("mark");
 			m.setAttribute("part", "anchor");
 			m.setAttribute("data-comment", id);
+			m.dataset.state = state;
 			r.surroundContents(m);
 			marks.unshift(m);
 		}
 		return marks;
 	}
+}
+
+/**
+ * The text anchor of a selection of a rendered document: the quote, the 32 characters before and
+ * after it in the text of the document, and the block when the range is in one. `text` is the
+ * text of the selection. A range that points outside the root, as WebKit does for a selection in
+ * a shadow root, gives the first place of that text. Null when the selection has no text.
+ */
+export function quoteAnchor(root: ParentNode, range: Range, text: string): Anchor | null {
+	const index = new TextIndex(root);
+	const quote = text.replace(/\s+/g, " ").trim();
+	if (!quote) return null;
+	// The offsets of the quote in the text: those of the range when it is in the root, else its first place.
+	const node = root as Node;
+	const inside = node.contains(range.startContainer) && node.contains(range.endContainer);
+	const at = inside
+		? ([
+				index.offsetAt(range.startContainer, range.startOffset),
+				index.offsetAt(range.endContainer, range.endOffset),
+			] as [number, number])
+		: index.find({ quote });
+	const raw = at && at[1] > at[0] ? index.text.slice(at[0], at[1]) : "";
+	if (!raw.trim()) return { quote };
+	const start = (at as [number, number])[0] + raw.length - raw.trimStart().length;
+	const end = start + raw.trim().length;
+	const first = (
+		range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer
+	) as Element | null;
+	const block = inside ? first?.closest("[data-block]")?.getAttribute("data-block") : undefined;
+	return {
+		quote: raw.trim(),
+		// The text around the quote stays in its block: the index sets a line break between blocks.
+		prefix: index.text
+			.slice(Math.max(0, start - 32), start)
+			.split("\n")
+			.pop(),
+		suffix: index.text.slice(end, end + 32).split("\n")[0],
+		...(block ? { block } : {}),
+	};
 }
 
 /** Puts the open comments on a rendered document. A resolved or orphaned comment shows nothing. */
@@ -99,7 +152,7 @@ export class Highlights {
 			if (!c.anchor.quote) continue;
 			const index = new TextIndex(this.root);
 			const range = index.find(c.anchor);
-			if (range) index.mark(range, c.id);
+			if (range) index.mark(range, c.id, c.state);
 		}
 	}
 

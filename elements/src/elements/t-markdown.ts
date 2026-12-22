@@ -26,6 +26,7 @@ table { width: max-content; min-width: 100%; border-collapse: collapse; font-siz
 th, td { border: 1px solid var(--t-border); padding: 4px 8px; text-align: left; vertical-align: top; }
 th { background: var(--t-muted); font-weight: 500; }
 mark[part="anchor"] { background: color-mix(in oklch, var(--t-wait) 25%, transparent); color: inherit; border-radius: 3px; cursor: pointer; }
+mark[part="anchor"][data-state="pending"] { text-decoration: underline dashed; text-underline-offset: 3px; }
 t-chart[data-block], t-kpi[data-block], t-bars[data-block], t-ask[data-block] { border: 1px solid var(--t-border); border-radius: 10px; padding: 12px 14px; }
 [data-block] { scroll-margin-top: 16px; }
 [part="kpi-row"] { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
