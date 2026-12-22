@@ -123,10 +123,16 @@ func TestBuildPortable(t *testing.T) {
 		if p.Static || p.Report.Tier != TierB || strings.Join(p.Runtime, ",") != "elements@1" {
 			t.Fatalf("portable = %+v", p)
 		}
-		for _, f := range []string{"index.html", "canvas.json", "b.html", "t/elements@1/canvas.js", "t/elements@1/trebi.js", "t/elements@1/board.js", "t/elements@1/chunks/protocol-CjGOsxoK.js"} {
+		for _, f := range []string{"index.html", "canvas.json", "b.html", "t/elements@1/canvas.js", "t/elements@1/trebi.js", "t/elements@1/board.js"} {
 			if !slices.Contains(p.Files, f) {
 				t.Fatalf("files %v lack %s", p.Files, f)
 			}
+		}
+		// The name of the protocol chunk holds the hash of its build.
+		if !slices.ContainsFunc(p.Files, func(f string) bool {
+			return strings.HasPrefix(f, "t/elements@1/chunks/protocol-")
+		}) {
+			t.Fatalf("files %v lack the protocol chunk", p.Files)
 		}
 		if body := readOut(t, out, "index.html"); !strings.Contains(body, `src="./t/elements@1/trebi.js"`) || !strings.Contains(body, `src="./t/elements@1/canvas.js"`) {
 			t.Fatalf("index.html = %q", body)
