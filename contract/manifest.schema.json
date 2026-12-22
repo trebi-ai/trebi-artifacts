@@ -93,8 +93,9 @@
       "description": "The runtime of the code of the app.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["uv"],
+      "oneOf": [{"required": ["uv"]}, {"required": ["deno"]}],
       "properties": {
+        "deno": {"description": "Trebi runs its pinned Deno.", "type": "object", "additionalProperties": false},
         "uv": {
           "description": "The Python that uv installs for the app.",
           "type": "object",
