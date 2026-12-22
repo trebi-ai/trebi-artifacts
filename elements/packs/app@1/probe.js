@@ -55,7 +55,7 @@ function g() {
 async function w() {
   const { default: e } = await import("./chunks/axe-wlALyP3a.js").then((t) => t.a), { violations: o } = await e.run(document, { resultTypes: ["violations"] });
   return o.flatMap(
-    (t) => t.impact === "serious" || t.impact === "critical" ? t.nodes.map((n) => ({
+    (t) => t.impact === "moderate" || t.impact === "serious" || t.impact === "critical" ? t.nodes.map((n) => ({
       kind: "axe",
       impact: t.impact,
       rule: t.id,

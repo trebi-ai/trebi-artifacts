@@ -1,7 +1,7 @@
 {
 	"lib": "app",
 	"major": "1",
-	"version": "1.34.0",
+	"version": "1.35.0",
 	"files": {
 		"catalog.json": {
 			"sha256": "e7f524c12975cd69198c71ce27d4d81c916c2b9e7e8fc1357357896a1dac2887",
@@ -42,8 +42,8 @@
 			"immutable": false
 		},
 		"probe.js": {
-			"sha256": "154eb39eb2faa6e22952e9906f78867a71ab68d837215add818ea369740bb36d",
-			"size": 3203,
+			"sha256": "e03d31f755c0523d678d2782bae781bc90902a100d3872b7168a1faacbc1d8b4",
+			"size": 3230,
 			"immutable": false
 		},
 		"schema/t-action.schema.json": {
