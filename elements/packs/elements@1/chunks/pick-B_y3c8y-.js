@@ -1,4 +1,4 @@
-import { p } from "./sync-D1qdORgd.js";
+import { p } from "./sync-gx6bAFeo.js";
 function z(t, e, n, o) {
   const r = Math.min(t.w / e.w, t.h / e.h), s = {
     fill: 0,
@@ -210,7 +210,7 @@ function xt(t, e) {
   else if (t === "comment.region") {
     const o = n.box, r = o && { x: o.x - scrollX, y: o.y - scrollY, w: o.w, h: o.h }, s = r && dt(r.x, r.y), i = s && r ? J(s, r) : null;
     p("comment.under", { under: o ? K(o) : [], ...i ? { image: i } : {} });
-  } else t === "comment.snapshot" && (A(null), import("./snapshot-DVyIHXLz.js").then((o) => p("comment.snapshotted", o.domSnapshot(document))));
+  } else t === "comment.snapshot" && (A(null), import("./snapshot-Crbp8bs_.js").then((o) => p("comment.snapshotted", o.domSnapshot(document))));
 }
 function L(t) {
   if (!t || t === document.documentElement || t === document.body) return null;

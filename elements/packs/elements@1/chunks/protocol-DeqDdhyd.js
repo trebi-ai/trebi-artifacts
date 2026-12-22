@@ -1,28 +1,28 @@
-const r = "trebi-artifact/1", o = 2097152;
-function c(e) {
-  return { v: r, type: "hello", runtime: e };
+const t = "trebi-artifact/1", c = 20, o = 2048, i = 2097152;
+function s(e) {
+  return { v: t, type: "hello", runtime: e };
 }
-function i(e, t) {
+function u(e, r) {
   const a = {
-    v: r,
+    v: t,
     type: "request",
-    id: t,
+    id: r,
     capability: e.capability,
     method: e.method
   };
   return "args" in e && (a.args = e.args), a;
 }
-function u(e) {
-  return { v: r, type: "cancel", id: e };
+function l(e) {
+  return { v: t, type: "cancel", id: e };
 }
-function l(e, t) {
-  return { v: r, type: "event", name: e, data: t };
+function f(e, r) {
+  return { v: t, type: "event", name: e, data: r };
 }
 function n(e) {
   return typeof e == "object" && e !== null && !Array.isArray(e);
 }
-function f(e) {
-  if (!n(e) || e.v !== r) return null;
+function y(e) {
+  if (!n(e) || e.v !== t) return null;
   switch (e.type) {
     case "ready":
       return n(e.artifact) && Array.isArray(e.capabilities) ? e : null;
@@ -36,12 +36,17 @@ function f(e) {
       return null;
   }
 }
+const p = "_trebi/chat", d = "chat";
 export {
-  o as M,
-  r as P,
-  i as a,
-  l as b,
-  u as c,
-  f as d,
-  c as e
+  p as C,
+  c as M,
+  t as P,
+  u as a,
+  f as b,
+  l as c,
+  y as d,
+  s as e,
+  d as f,
+  o as g,
+  i as h
 };

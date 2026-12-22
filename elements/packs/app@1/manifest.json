@@ -1,7 +1,7 @@
 {
 	"lib": "app",
 	"major": "1",
-	"version": "1.31.0",
+	"version": "1.32.0",
 	"files": {
 		"icons.json": {
 			"sha256": "74caea54d1b1db60902324e585541e3bb4ca1979581309e7ae5433e929cf5914",

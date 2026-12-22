@@ -1,4 +1,4 @@
-import { M as m } from "./protocol-DTzXjIEl.js";
+import { h as m } from "./protocol-DeqDdhyd.js";
 const h = (c) => [...c.querySelectorAll("input, textarea, select")];
 function f(c, a, n) {
   const l = [...a.querySelectorAll("*")], i = h(a);

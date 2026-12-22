@@ -1,4 +1,4 @@
-import { p as N } from "./sync-D1qdORgd.js";
+import { p as N } from "./sync-gx6bAFeo.js";
 const k = /\.css$/i, $ = /\.(png|jpe?g|gif|webp|avif|svg|ico|bmp)$/i, H = /\.html?$/i, I = /fixed|sticky/, F = /\/(live|board)\.js(\?|$)/i, W = {
   IMG: "Image",
   P: "Paragraph",
