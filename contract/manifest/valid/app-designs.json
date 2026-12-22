@@ -2,7 +2,7 @@
  "description":"Furniture designs in 3D, with sizes, cut lists and parts",
  "entry":"web/index.html",
  "runtime":{"uv":{"python":"3.12"}},
- "tools":[{"name":"designs","script":"designs","description":"Make, check and build a design"}],
+ "tools":[{"name":"designs","script":"designs","description":"Make, check and build a design","effect":"write","input":{"type":"object","properties":{"name":{"type":"string"}}}}],
  "service":null,
  "data":{"database":"app.db","serve":["designs/"]},
  "access":"private_network","skill":"skill/",

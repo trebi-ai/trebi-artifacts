@@ -117,7 +117,9 @@
         "properties": {
           "name": {"description": "The name of the tool: a to z, 0 to 9, and hyphens.", "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"},
           "script": {"description": "The entry of [project.scripts] that runs the tool.", "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"},
-          "description": {"description": "What the tool does, in at most 200 characters.", "type": "string", "minLength": 1, "maxLength": 200}
+          "description": {"description": "What the tool does, in at most 200 characters.", "type": "string", "minLength": 1, "maxLength": 200},
+          "input": {"description": "The JSON Schema of the arguments of the tool.", "type": "object"},
+          "effect": {"description": "What the tool does to data. The default is write.", "enum": ["read", "write", "destructive"]}
         }
       }
     },
