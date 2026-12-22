@@ -17,6 +17,7 @@ import {
 	anchorLabel,
 	type CommentsConfig,
 	threads as commentThreads,
+	deliveryLine,
 	edit as editComment,
 	list as listComments,
 	pins as pinsOf,
@@ -36,7 +37,7 @@ import {
 } from "./sessionChip";
 import type { PopoverState, Share, ShareConfig } from "./share";
 import { applyState, type HostState, type StateView } from "./state";
-import type { Composer } from "./tray";
+import type { Composer, TrayState } from "./tray";
 import type { Picker, PickerConfig, Timeline } from "./versions";
 
 /** The config that the server puts at the marker of host.html. */
@@ -1009,6 +1010,7 @@ async function snapshotNow(): Promise<number> {
 // a saved version. tray.ts is a lazy chunk with the DOM of the tray. While the tray is open, the
 // stream of the comments route reads the list again.
 let commentList: CommentRecord[] = [];
+let commentBatches: TrayState["batches"] = [];
 let tab: Tab = "pending";
 let composer: Composer | null = null;
 let focusId: string | null = null;
@@ -1030,6 +1032,7 @@ async function renderTray(): Promise<void> {
 		composer,
 		focus: focusId,
 		crop: cfg.comments?.crop,
+		batches: commentBatches,
 	});
 	focusId = null;
 }
@@ -1038,7 +1041,13 @@ async function renderTray(): Promise<void> {
 async function refreshComments(): Promise<void> {
 	if (!cfg.comments) return;
 	try {
-		commentList = await listComments(cfg.comments);
+		const page = await listComments(cfg.comments);
+		commentList = page.comments;
+		commentBatches = page.batches.map((b) => ({
+			id: b.id,
+			count: b.comments.length,
+			delivery: deliveryLine(b),
+		}));
 	} catch (err) {
 		showBanner(messageOf(err));
 		return;

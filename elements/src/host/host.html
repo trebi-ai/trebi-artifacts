@@ -131,6 +131,9 @@
 #tray .crop:focus-visible { outline: 2px solid var(--t-primary, LinkText); outline-offset: 2px; }
 #tray .crop img { display: block; max-width: 100%; max-height: 94px; }
 #tray .cropnote { margin: 4px 0 0; font-size: 11px; color: var(--t-muted, color-mix(in srgb, CanvasText 62%, Canvas)); }
+/* A batch on the Open tab: its name and its count, then the symbol and the words of its delivery on one row. The symbol is for the eye only. */
+#tray .batch { display: flex; flex-direction: column; gap: 2px; padding-left: 8px; border-left: 2px solid var(--t-border-strong, color-mix(in srgb, CanvasText 25%, transparent)); }
+#tray .batch .delivery { color: var(--t-muted, color-mix(in srgb, CanvasText 62%, Canvas)); }
 /* The hint of comment mode, over the bottom of the stage. It takes no pointer. */
 #comment-hint { position: absolute; left: 50%; bottom: 16px; z-index: 2; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); padding: 4px 14px; border-radius: 999px; background: var(--t-foreground, CanvasText); color: var(--t-background, Canvas); font-size: 12px; text-align: center; pointer-events: none; }
 #comment-hint[hidden] { display: none; }

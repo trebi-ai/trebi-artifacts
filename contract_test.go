@@ -105,8 +105,9 @@ func TestContractFixtures(t *testing.T) {
 			v = &ConfirmCall{}
 		case base == "bridge-confirm-denied.json":
 			v = &ConfirmDenied{}
-		// The comments decode into their type: the states, the batch, the anchors and the crops.
-		case base == "response.comments.list.json", base == "response.comments.list.crop.json":
+		// The comments decode into their type: the states, the batch, the anchors, the crops and the delivery.
+		case base == "response.comments.list.json", base == "response.comments.list.crop.json",
+			base == "response.comments.list.batches.json":
 			v = &struct {
 				V      string             `json:"v"`
 				Type   string             `json:"type"`

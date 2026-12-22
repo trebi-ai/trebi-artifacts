@@ -551,6 +551,8 @@ type (
 	}
 	CommentsListResult struct {
 		Comments []Comment `json:"comments"`
+		// Batches are the batches of the artifact that have open comments.
+		Batches []Batch `json:"batches,omitempty"`
 	}
 	CommentsAddArgs struct {
 		Anchor   Anchor `json:"anchor"`
@@ -640,15 +642,43 @@ type Comment struct {
 }
 
 // Batch is one submit of the pending comments of a version. Comments lists
-// the ids of the comments. Note is the text that goes with them.
+// the ids of the comments. Note is the text that goes with them. Delivery
+// says how the batch goes to the agent.
 type Batch struct {
-	ID         string    `json:"id"`
-	ArtifactID string    `json:"artifact_id"`
-	Version    int       `json:"version"`
-	Note       string    `json:"note"`
-	Comments   []string  `json:"comments"`
-	Author     string    `json:"author"`
-	CreatedAt  time.Time `json:"created_at"`
+	ID         string         `json:"id"`
+	ArtifactID string         `json:"artifact_id"`
+	Version    int            `json:"version"`
+	Note       string         `json:"note"`
+	Comments   []string       `json:"comments"`
+	Author     string         `json:"author"`
+	CreatedAt  time.Time      `json:"created_at"`
+	Delivery   *BatchDelivery `json:"delivery,omitempty"`
+}
+
+// BatchDelivery is how a batch goes to the agent. State is queued (the batch
+// waits), sending (a path has the batch) or delivered. Label says the state
+// in words. At is when the state was set.
+type BatchDelivery struct {
+	State DeliveryState `json:"state"`
+	Label string        `json:"label"`
+	At    *time.Time    `json:"at,omitempty"`
+}
+
+// DeliveryState is where the delivery of a batch stands.
+type DeliveryState string
+
+const (
+	// DeliveryQueued: the batch waits for a path to the agent.
+	DeliveryQueued DeliveryState = "queued"
+	// DeliverySending: a path has the batch.
+	DeliverySending DeliveryState = "sending"
+	// DeliveryDone: the agent got the batch.
+	DeliveryDone DeliveryState = "delivered"
+)
+
+// Valid reports whether d is a state that the protocol knows.
+func (d DeliveryState) Valid() bool {
+	return d == DeliveryQueued || d == DeliverySending || d == DeliveryDone
 }
 
 // CommentNewArgs is the body of the POST that adds a comment to the comments

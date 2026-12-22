@@ -9,7 +9,7 @@ import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { buildSync } from "esbuild";
 import type { AgentSession, SessionLink } from "../../src/host/sessionChip";
-import type { CommentRecord } from "../../src/runtime/protocol";
+import type { Batch, CommentRecord } from "../../src/runtime/protocol";
 
 const root = path.resolve(import.meta.dirname, "../..");
 
@@ -204,6 +204,8 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 	// pending comment with the next id. POST /seed sets the list. POST /stream sends a comments
 	// frame to each open stream of the key.
 	const comments = new Map<string, CommentRecord[]>();
+	// The batches with open comments of the comments route of a test, with their delivery.
+	const batches = new Map<string, Batch[]>();
 	const commentLog: { key: string; method: string; route: string; body: unknown }[] = [];
 	const commentStreams = new Map<string, ServerResponse[]>();
 	let commentSerial = 0;
@@ -414,7 +416,8 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 		});
 	};
 
-	// The comments route of a test, as the daemon serves it. GET lists. POST adds a pending comment.
+	// The comments route of a test, as the daemon serves it. GET lists the comments and the batches
+	// with open comments. POST adds a pending comment.
 	// POST <id>/edit, /delete and /resolve change one. POST /submit sends the pending comments as
 	// one batch. GET /stream is the stream of the tray, and POST /stream sends a frame to it.
 	const commentsRoute = (req: IncomingMessage, res: ServerResponse, key: string, route: string) => {
@@ -454,7 +457,8 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 			const body = JSON.parse(text || "{}") as Record<string, unknown>;
 			commentLog.push({ key, method: req.method ?? "", route, body: text ? body : undefined });
 			const now = new Date().toISOString();
-			if (route === "" && req.method === "GET") return json(200, { comments: list() });
+			if (route === "" && req.method === "GET")
+				return json(200, { comments: list(), batches: batches.get(key) });
 			if (route === "/stream") {
 				for (const out of commentStreams.get(key) ?? [])
 					out.write(`event: comments\ndata: ${JSON.stringify(body)}\n\n`);
@@ -462,6 +466,7 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 			}
 			if (route === "/seed") {
 				comments.set(key, (body.comments as CommentRecord[]) ?? []);
+				batches.set(key, (body.batches as Batch[] | undefined) ?? []);
 				return json(200, { comments: list() });
 			}
 			const one = /^\/([^/]+)\/(edit|delete|resolve)$/.exec(route);

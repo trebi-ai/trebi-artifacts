@@ -3,7 +3,7 @@
 // no value of the host page, nor of comments.ts, which is part of the host page.
 
 import type { Anchor, CommentRecord, DOMSnapshot } from "../runtime/protocol";
-import type { Tab, Thread } from "./comments";
+import type { DeliveryLine, Tab, Thread } from "./comments";
 import { el } from "./el";
 
 /** A comment that the person writes: a new one on a place, a reply to a thread, or the change of a pending comment. */
@@ -30,6 +30,8 @@ export interface TrayState {
 	focus: string | null;
 	/** The URL of the crop of a comment, with `{comment}` in its place. Absent means no thumbnails. */
 	crop?: string;
+	/** The batches with open comments: the id, the count of the comments, and the delivery line. Null when the daemon gives no delivery. The Open tab shows one line for each. */
+	batches: { id: string; count: number; delivery: DeliveryLine | null }[];
 }
 
 const TABS: [Tab, string][] = [
@@ -81,6 +83,23 @@ function crop(doc: Document, root: CommentRecord, n: number, route?: string): HT
 	if (c.w && c.h) img.style.aspectRatio = `${c.w} / ${c.h}`;
 	b.append(img);
 	return b;
+}
+
+/** A line of a batch on the Open tab: "Batch b7 · 3 comments", then the symbol and the words of its delivery. The symbol is for the eye only. */
+function batch(doc: Document, b: TrayState["batches"][number]): HTMLElement {
+	const line = el(doc, "div", "batch");
+	line.dataset.key = `batch:${b.id}`;
+	line.append(
+		el(doc, "span", "where", `Batch ${b.id} · ${b.count} comment${b.count === 1 ? "" : "s"}`),
+	);
+	if (b.delivery) {
+		const sym = el(doc, "span", "sym", b.delivery.symbol);
+		sym.setAttribute("aria-hidden", "true");
+		const row = el(doc, "span", "delivery");
+		row.append(sym, ` ${b.delivery.text}`);
+		line.append(row);
+	}
+	return line;
 }
 
 /** A card of a thread: its number (the number of its pin), its place, a tag with its state, its text, its crop, its replies, and its actions. */
@@ -169,9 +188,9 @@ function footer(doc: Document, s: TrayState): HTMLElement | null {
 }
 
 /**
- * Renders the tray: the heading "Review", the tabs with their counts, the threads of the tab, the
- * composer when one is open, and the submit. A new composer takes the focus. The focus stays on
- * the control that had it, else it goes to the tab that is on.
+ * Renders the tray: the heading "Review", the tabs with their counts, the lines of the batches and
+ * the threads of the tab, the composer when one is open, and the submit. A new composer takes the
+ * focus. The focus stays on the control that had it, else it goes to the tab that is on.
  */
 export function render(root: HTMLElement, s: TrayState): void {
 	const doc = root.ownerDocument;
@@ -217,8 +236,11 @@ export function render(root: HTMLElement, s: TrayState): void {
 	list.setAttribute("role", "tabpanel");
 	list.setAttribute("aria-label", `${TABS.find(([name]) => name === s.tab)?.[1]} comments`);
 	const shown = s.threads.map((t, i) => ({ t, n: i + 1 })).filter(({ t }) => t.tab === s.tab);
+	// The Open tab shows the batches with open comments above the threads.
+	const lines = s.tab === "open" ? s.batches.map((b) => batch(doc, b)) : [];
 	list.append(
-		...(shown.length
+		...lines,
+		...(shown.length || lines.length
 			? shown.map(({ t, n }) => card(doc, t, n, s.crop))
 			: [el(doc, "p", "empty", EMPTY[s.tab])]),
 	);

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	add,
 	anchorLabel,
+	deliveryLine,
 	edit,
 	list,
 	pins,
@@ -11,7 +12,7 @@ import {
 	tabCounts,
 	threads,
 } from "../../src/host/comments";
-import type { Anchor, CommentRecord, CommentState, Pin } from "../../src/runtime/protocol";
+import type { Anchor, Batch, CommentRecord, CommentState, Pin } from "../../src/runtime/protocol";
 
 // The threads of the review and the calls of the comments route. The tray itself is in the
 // browser tests, because it needs a DOM.
@@ -32,6 +33,18 @@ const comment = (id: string, extra: Partial<CommentRecord> = {}): CommentRecord 
 	created_at: at,
 	updated_at: at,
 	...extra,
+});
+
+/** A batch of the list of a test, with its delivery when it has one. */
+const batch = (id: string, version: number, delivery?: Batch["delivery"]): Batch => ({
+	id,
+	artifact_id: "art_1",
+	version,
+	note: "",
+	comments: ["c1"],
+	author: "you",
+	created_at: at,
+	delivery,
 });
 
 /** The state of a comment of the review, with a name for the test. */
@@ -127,6 +140,17 @@ describe("threads of the review", () => {
 		]);
 		expect(pins(t)).toEqual(want);
 	});
+
+	it("gives a clock, an arrow and a check with the label of the delivery, and null with no delivery", () => {
+		const cases: [Batch["delivery"], string][] = [
+			[{ state: "queued", label: "Waiting: no linked session" }, "◷"],
+			[{ state: "sending", label: "Sending to the waiting session" }, "→"],
+			[{ state: "delivered", label: "Sent to the session", at }, "✓"],
+		];
+		for (const [delivery, symbol] of cases)
+			expect(deliveryLine(batch("b7", 3, delivery))).toEqual({ symbol, text: delivery?.label });
+		expect(deliveryLine(batch("b7", 3))).toBeNull();
+	});
 });
 
 describe("the calls of the comments route", () => {
@@ -173,15 +197,24 @@ describe("the calls of the comments route", () => {
 		expect(calls.slice(3, 5).map((c) => c.init)).toEqual([{ method: "POST" }, { method: "POST" }]);
 	});
 
-	it("lists only the comments of the open version, and all of them when the version is 0", async () => {
+	it("lists only the comments and the batches of the open version, and all of them when the version is 0", async () => {
 		const all = {
 			comments: [comment("c1"), comment("c2", { version: 2 }), comment("c3", { version: 4 })],
+			batches: [
+				batch("b7", 3, { state: "queued", label: "Waiting: no linked session" }),
+				batch("b8", 2),
+			],
 		};
+		const ids = (page: { id: string }[]) => page.map((x) => x.id);
 		stub(all);
-		expect((await list(cfg)).map((c) => c.id)).toEqual(["c1"]);
-		expect((await list({ ...cfg, version: 0 })).map((c) => c.id)).toEqual(["c1", "c2", "c3"]);
+		const open = await list(cfg);
+		expect(ids(open.comments)).toEqual(["c1"]);
+		expect(ids(open.batches)).toEqual(["b7"]);
+		const every = await list({ ...cfg, version: 0 });
+		expect(ids(every.comments)).toEqual(["c1", "c2", "c3"]);
+		expect(ids(every.batches)).toEqual(["b7", "b8"]);
 		stub({ comments: "none" });
-		expect(await list(cfg)).toEqual([]);
+		expect(await list(cfg)).toEqual({ comments: [], batches: [] });
 	});
 
 	it("gives the message of an error envelope, else a line with the status", async () => {

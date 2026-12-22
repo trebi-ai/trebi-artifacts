@@ -401,7 +401,16 @@ export interface CommentRecord {
 	updated_at: string;
 }
 
-/** One submit of the pending comments of a version. `comments` lists their ids. */
+/** How a batch goes to the agent. `state` is `queued` (the batch waits), `sending` (a path has it), or `delivered`. `label` says the state in words. `at` is when the state was set, in RFC 3339. */
+export interface BatchDelivery {
+	state: DeliveryState;
+	label: string;
+	at?: string;
+}
+
+export type DeliveryState = "queued" | "sending" | "delivered";
+
+/** One submit of the pending comments of a version. `comments` lists their ids. `delivery` says how the batch goes to the agent. */
 export interface Batch {
 	id: string;
 	artifact_id: string;
@@ -410,6 +419,7 @@ export interface Batch {
 	comments: string[];
 	author: string;
 	created_at: string;
+	delivery?: BatchDelivery;
 }
 
 /** The body of the POST that adds a comment, or a reply with `parent_id`, to the comments route. `snapshot` is a copy of the DOM of the page, for the crop of the comment. A reply has none. */
@@ -451,6 +461,11 @@ export interface Pin {
 export interface CommentsListArgs {
 	version?: number;
 	state?: CommentState;
+}
+/** The result of `comments.list`, and the list of the comments route of the host page. `batches` are the batches that have open comments, oldest first. */
+export interface CommentsListResult {
+	comments: CommentRecord[];
+	batches?: Batch[];
 }
 export interface CommentsAddArgs {
 	anchor: Anchor;

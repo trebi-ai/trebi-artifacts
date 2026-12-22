@@ -80,11 +80,11 @@ function comments(): { key: string; comments: { url: string; version: number; cr
 	return { key, comments: { url, version: 3, crop: `${url}/{comment}/crop.png` } };
 }
 
-/** Sets the list of the route of a key. */
-async function seed(key: string, list: unknown[]): Promise<void> {
+/** Sets the list of the route of a key, and its batches with open comments. */
+async function seed(key: string, list: unknown[], batches?: unknown[]): Promise<void> {
 	const res = await fetch(`${origin}/__comments/${key}/seed`, {
 		method: "POST",
-		body: JSON.stringify({ comments: list }),
+		body: JSON.stringify({ comments: list, batches }),
 	});
 	expect(res.status).toBe(200);
 }
@@ -176,6 +176,14 @@ const action = (h: Opened, name: string, id?: string) =>
 const field = (h: Opened, key: string) =>
 	tray(h).querySelector<HTMLTextAreaElement>(`[data-key="${key}"]`);
 const emptyText = (h: Opened) => tray(h).querySelector(".empty")?.textContent;
+/** The lines of the batches of the tray: the key, the name, the mark of the symbol (the symbol is for the eye only), and the words of the delivery with the symbol. */
+const lines = (h: Opened) =>
+	[...tray(h).querySelectorAll<HTMLElement>(".batch")].map((b) => [
+		b.dataset.key,
+		b.querySelector(".where")?.textContent,
+		b.querySelector(".sym")?.getAttribute("aria-hidden"),
+		b.querySelector(".delivery")?.textContent,
+	]);
 
 /** Types a text in a field of the tray. */
 function type(h: Opened, key: string, text: string): void {
@@ -524,6 +532,60 @@ describe("comment mode of the host page", () => {
 		await userEvent.keyboard("{Escape}");
 		await until(() => !dialog.open);
 		expect(pressed(h)).toBe("true");
+	});
+
+	it("the Open tab shows one line for each batch with open comments: its name, the count of its comments, and the symbol and the words of its delivery. The other tabs show no line", async () => {
+		const { key, comments: route } = comments();
+		const inBatch = (id: string, b: string) => comment(id, { state: "open", batch: b });
+		const sent = { artifact_id: "art_1", version: 3, note: "", author: "you", created_at: at };
+		await seed(
+			key,
+			[inBatch("c13", "b6"), inBatch("c15", "b7"), inBatch("c16", "b7"), inBatch("c17", "b8")],
+			[
+				{
+					...sent,
+					id: "b6",
+					comments: ["c13"],
+					delivery: { state: "delivered", label: "Sent to the session", at },
+				},
+				{
+					...sent,
+					id: "b7",
+					comments: ["c15", "c16"],
+					delivery: { state: "queued", label: "Waiting: no linked session" },
+				},
+				{ ...sent, id: "b8", comments: ["c17"] },
+			],
+		);
+		await page.viewport(1200, 760);
+		try {
+			const h = await open({ html: plainPage }, { comments: route, title: "Onboarding flow" });
+			await modeOn(h, () => tabLabels(h).join() === "Pending,Open 4,Resolved");
+			expect(lines(h)).toEqual([]);
+			tab(h, "open")?.click();
+			await until(() => lines(h).length === 3);
+			expect(lines(h)).toEqual([
+				["batch:b6", "Batch b6 · 1 comment", "true", "✓ Sent to the session"],
+				["batch:b7", "Batch b7 · 2 comments", "true", "◷ Waiting: no linked session"],
+				["batch:b8", "Batch b8 · 1 comment", undefined, undefined],
+			]);
+			// The cards of the threads come after the lines.
+			expect(cards(h).map(([id]) => id)).toEqual([
+				"thread:c13",
+				"thread:c15",
+				"thread:c16",
+				"thread:c17",
+			]);
+			await wait(600);
+			await page.screenshot({
+				element: h.frame,
+				path: `__screenshots__/host-comments-batches-${server.config.browser.name}.png`,
+			});
+			tab(h, "pending")?.click();
+			await until(() => lines(h).length === 0);
+		} finally {
+			await page.viewport(414, 896);
+		}
 	});
 
 	it("the hint of comment mode says how to point, and the pick of a page with scripts sends a copy of its DOM with the comment", async () => {

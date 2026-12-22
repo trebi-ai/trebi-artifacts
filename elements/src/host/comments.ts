@@ -4,6 +4,7 @@ import type {
 	CommentNewArgs,
 	CommentRecord,
 	CommentState,
+	CommentsListResult,
 	Pin,
 } from "../runtime/protocol";
 import { failure } from "./export";
@@ -47,6 +48,20 @@ export function anchorLabel(a: Anchor): string {
 	if (a.board && !a.block) return `Board · ${a.board}`;
 	if (a.block) return `Block · ${a.block}`;
 	return "Comment";
+}
+
+/** The symbol and the words of the delivery of a batch. The symbol is for the eye only; the words say the state. */
+export interface DeliveryLine {
+	symbol: string;
+	text: string;
+}
+
+/** The delivery line of a batch: a clock while it waits, an arrow while a path has it, and a check when the agent got it. The text is the label of the delivery. Null when the batch has no delivery. */
+export function deliveryLine(b: Batch): DeliveryLine | null {
+	const d = b.delivery;
+	if (!d) return null;
+	const symbol = d.state === "delivered" ? "✓" : d.state === "sending" ? "→" : "◷";
+	return { symbol, text: d.label };
 }
 
 /** Groups the comments into threads: each root with its replies, in the order of the list. A reply whose root is not in the list is out. */
@@ -101,13 +116,20 @@ async function post<T>(cfg: CommentsConfig, child: string, body?: unknown): Prom
 
 const child = (id: string, name: string): string => `/${encodeURIComponent(id)}/${name}`;
 
-/** Reads the comments of the open version. A version of 0 reads each comment of the answer. */
-export async function list(cfg: CommentsConfig): Promise<CommentRecord[]> {
+/** Reads the comments of the open version, and the batches that have open comments. A version of 0 reads each one. */
+export async function list(cfg: CommentsConfig): Promise<Required<CommentsListResult>> {
 	const res = await fetch(route(cfg));
 	if (!res.ok) throw await failure(res, "comments route");
-	const body = (await res.json().catch(() => null)) as { comments?: unknown } | null;
-	const all = Array.isArray(body?.comments) ? (body.comments as CommentRecord[]) : [];
-	return cfg.version > 0 ? all.filter((c) => c.version === cfg.version) : all;
+	const body = (await res.json().catch(() => null)) as Partial<CommentsListResult> | null;
+	// A list that is not an array is empty.
+	const rows = (x: unknown) => (Array.isArray(x) ? x : []);
+	const page = {
+		comments: rows(body?.comments) as CommentRecord[],
+		batches: rows(body?.batches) as Batch[],
+	};
+	const open = <T extends { version: number }>(all: T[]): T[] =>
+		cfg.version > 0 ? all.filter((x) => x.version === cfg.version) : all;
+	return { comments: open(page.comments), batches: open(page.batches) };
 }
 
 /** Adds a comment on the open version, or a reply with `parent_id`. */
