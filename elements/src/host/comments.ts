@@ -1,0 +1,123 @@
+import type {
+	Anchor,
+	Batch,
+	CommentNewArgs,
+	CommentRecord,
+	CommentState,
+	Pin,
+} from "../runtime/protocol";
+import { failure } from "./export";
+
+/** The comments route in the config of the host page. */
+export interface CommentsConfig {
+	url: string;
+	/** The number of the open page. 0 is a state in progress. */
+	version: number;
+}
+
+/** A tab of the tray. */
+export type Tab = "pending" | "open" | "resolved";
+
+/** A thread: its root comment, its replies in the order of the list, the words of the place of its root, and its tab. */
+export interface Thread {
+	root: CommentRecord;
+	replies: CommentRecord[];
+	label: string;
+	tab: Tab;
+}
+
+/** The tab of a state: a pending comment is Pending, a resolved one is Resolved, and each other one (open, sent, addressed) is Open. */
+export function tabOf(state: CommentState): Tab {
+	return state === "pending" ? "pending" : state === "resolved" ? "resolved" : "open";
+}
+
+/** The words of the place of an anchor: "Element · button “Get started”", "Text · “Welcome to Acme”", "Block · revenue". */
+export function anchorLabel(a: Anchor): string {
+	if (a.quote) return `Text · “${a.quote}”`;
+	if (a.element) return `Element · ${a.element.tag}${a.element.text ? ` “${a.element.text}”` : ""}`;
+	if (a.block) return `Block · ${a.block}`;
+	return "Comment";
+}
+
+/** Groups the comments into threads: each root with its replies, in the order of the list. A reply whose root is not in the list is out. */
+export function threads(list: CommentRecord[]): Thread[] {
+	return list
+		.filter((c) => !c.parent_id)
+		.map((root) => ({
+			root,
+			replies: list.filter((c) => c.parent_id === root.id),
+			label: anchorLabel(root.anchor),
+			tab: tabOf(root.state),
+		}));
+}
+
+/** The count of the threads of each tab. */
+export function tabCounts(t: Thread[]): Record<Tab, number> {
+	const counts: Record<Tab, number> = { pending: 0, open: 0, resolved: 0 };
+	for (const { tab } of t) counts[tab]++;
+	return counts;
+}
+
+/** One pin for each thread: the id, the version and the state of its root, and its anchor. */
+export function pins(t: Thread[]): Pin[] {
+	return t.map(({ root }) => ({
+		id: root.id,
+		n: root.version,
+		state: root.state,
+		anchor: root.anchor,
+	}));
+}
+
+/** The absolute URL of the comments route of the config, with its child route when there is one. */
+function route(cfg: CommentsConfig, child = ""): string {
+	return new URL(cfg.url, location.href).href + child;
+}
+
+/** Posts to the route. With no body, the call has none. An error envelope of the host gives an Error with its message. */
+async function post<T>(cfg: CommentsConfig, child: string, body?: unknown): Promise<T> {
+	const res = await fetch(
+		route(cfg, child),
+		body === undefined
+			? { method: "POST" }
+			: {
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify(body),
+				},
+	);
+	if (!res.ok) throw await failure(res, "comments route");
+	return (await res.json().catch(() => null)) as T;
+}
+
+const child = (id: string, name: string): string => `/${encodeURIComponent(id)}/${name}`;
+
+/** Reads the comments of the open version. A version of 0 reads each comment of the answer. */
+export async function list(cfg: CommentsConfig): Promise<CommentRecord[]> {
+	const res = await fetch(route(cfg));
+	if (!res.ok) throw await failure(res, "comments route");
+	const body = (await res.json().catch(() => null)) as { comments?: unknown } | null;
+	const all = Array.isArray(body?.comments) ? (body.comments as CommentRecord[]) : [];
+	return cfg.version > 0 ? all.filter((c) => c.version === cfg.version) : all;
+}
+
+/** Adds a comment on the open version, or a reply with `parent_id`. */
+export const add = (
+	cfg: CommentsConfig,
+	args: Omit<CommentNewArgs, "version">,
+): Promise<CommentRecord> => post(cfg, "", { version: cfg.version, ...args });
+
+/** Changes the text of a pending comment. */
+export const edit = (cfg: CommentsConfig, id: string, text: string): Promise<CommentRecord> =>
+	post(cfg, child(id, "edit"), { text });
+
+/** Deletes a pending comment. */
+export const remove = (cfg: CommentsConfig, id: string): Promise<unknown> =>
+	post(cfg, child(id, "delete"));
+
+/** Resolves a thread. */
+export const resolve = (cfg: CommentsConfig, id: string): Promise<CommentRecord> =>
+	post(cfg, child(id, "resolve"));
+
+/** Sends the pending comments of the open version as one batch, with a note. */
+export const submit = (cfg: CommentsConfig, note: string): Promise<Batch> =>
+	post(cfg, "/submit", { version: cfg.version, note });

@@ -1,0 +1,491 @@
+import { page, server, userEvent } from "@vitest/browser/context";
+import { afterEach, describe, expect, inject, it } from "vitest";
+import canvasHtml from "../../src/canvas/canvas.html?raw";
+import docHtml from "../../src/doc/doc.html?raw";
+import { eventsOf, openHost, stream, writePage } from "../helpers/live";
+import { until, wait } from "../helpers/page";
+import { pushTimeline } from "../helpers/reload";
+
+// Comment mode of the public host page: the Comment button, the C key, the tray with its tabs and
+// its actions, the stream of the comments route, and the start on a page that follows the newest
+// state. The stand-in daemon serves the comments route of each test under its own key. The
+// artifact page posts each event of the host to top, and answers the commands of the test.
+
+const origin = inject("packServer");
+const here = location.origin;
+const frames: HTMLIFrameElement[] = [];
+
+afterEach(() => {
+	for (const f of frames.splice(0)) f.remove();
+});
+
+/** The script of an artifact page of the test: it posts each event of the host to top, posts a pick, and presses a key. */
+const PROBE = `<script>
+addEventListener("message", (ev) => {
+	const d = ev.data;
+	if (d?.v === "trebi-artifact/1" && d.type === "event") top.postMessage({ host: d.name, data: d.data }, "*");
+	if (d?.cmd === "pick") parent.postMessage({ v: "trebi-artifact/1", type: "event", name: "comment.pick", data: { anchor: d.anchor } }, "*");
+	if (d?.cmd === "key") {
+		const el = d.vp ? document.querySelector("#canvas").shadowRoot.querySelector(".vp") : document.body;
+		el.dispatchEvent(new KeyboardEvent("keydown", { key: d.key, bubbles: true, cancelable: true, composed: true }));
+	}
+});
+</script>`;
+
+/** A plain page with the picker script, a button to comment, and the probe. */
+const plainPage = `<!doctype html><html><head><script type="module" src="/_t/elements@1/live.js"></script>${PROBE}</head><body style="font: 15px system-ui; padding: 24px"><h1 data-oid="title">Onboarding flow</h1><p>Revenue grows 12% in Q4.</p><button data-oid="cta-start" style="padding: 8px 16px">Get started</button></body></html>`;
+/** A doc and a canvas, each with the probe before the end of the body. */
+const docPage = {
+	html: docHtml.replace("</body>", `${PROBE}</body>`),
+	files: { "doc.md": "# Plan\n\nRenewals carry the growth.\n" },
+};
+const canvasPage = {
+	html: canvasHtml.replace("</body>", `${PROBE}</body>`),
+	files: {
+		"canvas.json": JSON.stringify({
+			v: 3,
+			boards: { "a.html": { x: 0, y: 0, w: 200, h: 100 } },
+			order: ["a.html"],
+		}),
+		"a.html": "<!doctype html><body>a</body>",
+	},
+};
+
+interface Opened {
+	win: Window;
+	doc: Document;
+	frame: HTMLIFrameElement;
+	page: () => HTMLIFrameElement;
+	reload: string;
+}
+
+/** Opens the host page of a config around a page of the artifact. */
+async function open(
+	p: { html: string; files?: Record<string, string> },
+	config: Record<string, unknown>,
+	search = "",
+): Promise<Opened> {
+	const pageId = `hc${Math.random().toString(36).slice(2, 8)}`;
+	await writePage(pageId, { "index.html": p.html, ...(p.files ?? {}) });
+	const id = `r${Math.random().toString(36).slice(2, 8)}`;
+	const h = await openHost(pageId, stream(id), { config, search });
+	frames.push(h.frame);
+	return { ...h, reload: id };
+}
+
+/** A comments route of a test on a new key, and the key. */
+function comments(): { key: string; comments: { url: string; version: number } } {
+	const key = `k${Math.random().toString(36).slice(2, 8)}`;
+	return { key, comments: { url: `${origin}/__comments/${key}`, version: 3 } };
+}
+
+/** Sets the list of the route of a key. */
+async function seed(key: string, list: unknown[]): Promise<void> {
+	const res = await fetch(`${origin}/__comments/${key}/seed`, {
+		method: "POST",
+		body: JSON.stringify({ comments: list }),
+	});
+	expect(res.status).toBe(200);
+}
+
+/** The POSTs that the route of a key got, in order. */
+async function calls(key: string): Promise<{ method: string; route: string; body: unknown }[]> {
+	const all = (await (await fetch(`${origin}/__comment/log?key=${key}`)).json()) as {
+		key: string;
+		method: string;
+		route: string;
+		body: unknown;
+	}[];
+	return all
+		.filter((c) => c.method === "POST")
+		.map(({ method, route, body }) => ({ method, route, body }));
+}
+
+/** Sends a frame of the stream to the open trays of a key. */
+async function streamFrame(key: string): Promise<void> {
+	const res = await fetch(`${origin}/__comments/${key}/stream`, { method: "POST", body: "{}" });
+	expect(res.status).toBe(200);
+}
+
+/** The list of the route of a key. */
+async function listOf(key: string): Promise<{ id: string }[]> {
+	const body = (await (await fetch(`${origin}/__comments/${key}`)).json()) as {
+		comments: { id: string }[];
+	};
+	return body.comments;
+}
+
+const at = "2026-12-21T10:00:00Z";
+const cta = { oid: "cta-start", tag: "button", text: "Get started" };
+/** A comment of the list of a test. */
+const comment = (id: string, extra: Record<string, unknown>): Record<string, unknown> => ({
+	id,
+	artifact_id: "art_1",
+	version: 3,
+	anchor: { element: cta },
+	text: "This button is too close to the form.",
+	author_kind: "user",
+	author: "you",
+	state: "pending",
+	revision: 1,
+	created_at: at,
+	updated_at: at,
+	...extra,
+});
+/** A pending thread, an addressed thread with the answer of an agent, and an open thread on a quote. */
+const list = [
+	comment("c12", {}),
+	comment("c13", {
+		state: "addressed",
+		addressed: 4,
+		batch: "b1",
+		anchor: { element: { oid: "title", tag: "h1", text: "Onboarding flow" } },
+		text: "Use the product name, not Acme.",
+	}),
+	comment("c14", {
+		parent_id: "c13",
+		author_kind: "agent",
+		author: "assistant",
+		state: "open",
+		text: "The source is in version 4.",
+	}),
+	comment("c15", {
+		state: "open",
+		anchor: { quote: "grows 12%" },
+		text: "Which quarter is the base?",
+	}),
+];
+
+const btn = (h: Opened) => h.doc.getElementById("comment") as HTMLButtonElement;
+const tray = (h: Opened) => h.doc.getElementById("tray") as HTMLElement;
+const pressed = (h: Opened) => btn(h).getAttribute("aria-pressed");
+const pageWin = (h: Opened) => h.page().contentWindow as Window;
+const tabLabels = (h: Opened) =>
+	[...tray(h).querySelectorAll(".tabs .button")].map((b) => b.textContent);
+/** The id and the tag of each card of the tab that shows. */
+const cards = (h: Opened) =>
+	[...tray(h).querySelectorAll<HTMLElement>(".thread:not(.composer)")].map((c) => [
+		c.dataset.key,
+		c.querySelector(".state")?.textContent,
+	]);
+const tab = (h: Opened, name: string) =>
+	tray(h).querySelector<HTMLButtonElement>(`[data-tab="${name}"]`);
+const action = (h: Opened, name: string, id?: string) =>
+	tray(h).querySelector<HTMLButtonElement>(`[data-act="${name}"]${id ? `[data-id="${id}"]` : ""}`);
+const field = (h: Opened, key: string) =>
+	tray(h).querySelector<HTMLTextAreaElement>(`[data-key="${key}"]`);
+const emptyText = (h: Opened) => tray(h).querySelector(".empty")?.textContent;
+
+/** Types a text in a field of the tray. */
+function type(h: Opened, key: string, text: string): void {
+	const f = field(h, key) as HTMLTextAreaElement;
+	f.value = text;
+	f.dispatchEvent(new Event("input"));
+}
+
+/** Waits until the frame of the page drew and the host page is out of its loading state. */
+async function settled(h: Opened): Promise<void> {
+	await until(() => h.doc.getElementById("shell")?.getAttribute("aria-busy") === "false", 10_000);
+	await wait(100);
+}
+
+/** Starts comment mode with the button, and waits until the tray shows a state. */
+async function modeOn(h: Opened, shown: () => boolean): Promise<void> {
+	btn(h).click();
+	await until(() => pressed(h) === "true" && shown(), 10_000);
+}
+
+const picked = {
+	element: { oid: "cta-start", tag: "button", text: "Get started", path: "body/button" },
+};
+
+describe("comment mode of the host page", () => {
+	it("the Comment button shows with a comments route, the frame URL has the comment flag, C starts comment mode, and Escape ends it", async () => {
+		const { comments: route } = comments();
+		const h = await open({ html: plainPage }, { comments: route });
+		expect(btn(h).hidden).toBe(false);
+		expect(btn(h).title).toBe("Comment (C)");
+		expect(h.page().getAttribute("src")).toContain("comment=1");
+		expect(pressed(h)).toBe("false");
+		await settled(h);
+		const got = await eventsOf(async () => {
+			h.win.focus();
+			await userEvent.keyboard("c");
+			await until(() => pressed(h) === "true");
+			expect(tray(h).hidden).toBe(false);
+			await wait(150);
+		});
+		expect(got.filter((g) => g.host === "comment.mode")).toEqual([
+			{ host: "comment.mode", data: { on: true } },
+		]);
+		await userEvent.keyboard("{Escape}");
+		expect(pressed(h)).toBe("false");
+		expect(tray(h).hidden).toBe(true);
+		// With no comments route, the page has no button.
+		const none = await open({ html: plainPage }, {});
+		expect(btn(none).hidden).toBe(true);
+	});
+
+	it("C inside a doc frame and inside a canvas frame reaches the host, and Escape there ends the mode", async () => {
+		const { comments: route } = comments();
+		for (const [type, p, vp] of [
+			["doc", docPage, false],
+			["canvas", canvasPage, true],
+		] as const) {
+			const h = await open(p, { comments: route, type });
+			await settled(h);
+			pageWin(h).postMessage({ cmd: "key", key: "c", vp }, "*");
+			await until(() => pressed(h) === "true", 10_000);
+			await wait(150);
+			pageWin(h).postMessage({ cmd: "key", key: "Escape", vp }, "*");
+			await until(() => pressed(h) === "false", 10_000);
+			expect(tray(h).hidden).toBe(true);
+		}
+	});
+
+	it("a pick opens the composer with the focus, Save posts the comment to the route, and the frame gets its pin", async () => {
+		const { key, comments: route } = comments();
+		const h = await open({ html: plainPage }, { comments: route });
+		await modeOn(h, () => emptyText(h) === "No pending comments");
+		pageWin(h).postMessage({ cmd: "pick", anchor: picked }, "*");
+		await until(() => field(h, "composer") !== null);
+		expect(h.doc.activeElement).toBe(field(h, "composer"));
+		expect(tray(h).querySelector(".composer .head")?.textContent).toBe(
+			"Element · button “Get started”",
+		);
+		expect(action(h, "save")?.disabled).toBe(true);
+		const got = await eventsOf(async () => {
+			type(h, "composer", "Too close to the form.");
+			expect(action(h, "save")?.disabled).toBe(false);
+			action(h, "save")?.click();
+			await until(() => cards(h).length === 1);
+		});
+		expect((await calls(key)).slice(-1)).toEqual([
+			{
+				method: "POST",
+				route: "",
+				body: { version: 3, anchor: picked, text: "Too close to the form." },
+			},
+		]);
+		expect(cards(h)).toEqual([[`thread:${(await listOf(key))[0]?.id}`, "pending"]]);
+		expect(field(h, "composer")).toBeNull();
+		expect(got.filter((g) => g.host === "comment.pins").at(-1)?.data).toEqual({
+			pins: [{ id: (await listOf(key))[0]?.id, n: 3, state: "pending", anchor: picked }],
+		});
+	});
+
+	it("the tabs show the counts. Reply answers a thread, Resolve resolves it, Edit and Delete change a pending comment, and Submit sends the pending comments", async () => {
+		const { key, comments: route } = comments();
+		await seed(key, list);
+		const h = await open({ html: plainPage }, { comments: route });
+		await modeOn(h, () => tabLabels(h).join() === "Pending 1,Open 2,Resolved");
+		expect(cards(h)).toEqual([["thread:c12", "pending"]]);
+		expect(tray(h).querySelector('[data-key="thread:c12"] .where')?.textContent).toBe(
+			"Element · button “Get started”",
+		);
+		// The Open tab: the addressed thread with the answer of the agent, and the open thread.
+		tab(h, "open")?.click();
+		await until(() => cards(h).length === 2);
+		expect(cards(h)).toEqual([
+			["thread:c13", "Addressed in v4"],
+			["thread:c15", "open"],
+		]);
+		expect(tray(h).querySelector('[data-key="thread:c13"] .num')?.textContent).toBe("✓");
+		expect(tray(h).querySelector('[data-key="thread:c13"] .who')?.textContent).toBe("agent · v4");
+		expect(tray(h).querySelector('[data-key="thread:c13"] .reply .text')?.textContent).toBe(
+			"The source is in version 4.",
+		);
+		expect(tray(h).querySelector('[data-key="thread:c15"] .where')?.textContent).toBe(
+			"Text · “grows 12%”",
+		);
+		// Resolve.
+		action(h, "resolve", "c15")?.click();
+		await until(() => tabLabels(h).join() === "Pending 1,Open 1,Resolved 1");
+		expect((await calls(key)).at(-1)).toEqual({
+			method: "POST",
+			route: "/c15/resolve",
+			body: undefined,
+		});
+		// Reply: the composer names the thread, and the reply goes under it.
+		action(h, "reply", "c13")?.click();
+		await until(() => field(h, "composer") !== null);
+		expect(tray(h).querySelector(".composer .head")?.textContent).toBe("Reply to comment 2");
+		type(h, "composer", "Thanks.");
+		action(h, "save")?.click();
+		await until(() => tray(h).querySelectorAll('[data-key="thread:c13"] .reply').length === 2);
+		expect((await calls(key)).at(-1)?.body).toEqual({
+			version: 3,
+			anchor: { element: { oid: "title", tag: "h1", text: "Onboarding flow" } },
+			text: "Thanks.",
+			parent_id: "c13",
+		});
+		// Edit and Delete on the pending comment.
+		tab(h, "pending")?.click();
+		await until(() => cards(h).length === 1 && cards(h)[0]?.[0] === "thread:c12");
+		action(h, "edit", "c12")?.click();
+		await until(() => field(h, "composer")?.value === "This button is too close to the form.");
+		type(h, "composer", "Move it down.");
+		action(h, "save")?.click();
+		await until(
+			() => tray(h).querySelector('[data-key="thread:c12"] .text')?.textContent === "Move it down.",
+		);
+		expect((await calls(key)).at(-1)).toEqual({
+			method: "POST",
+			route: "/c12/edit",
+			body: { text: "Move it down." },
+		});
+		action(h, "delete", "c12")?.click();
+		await until(() => emptyText(h) === "No pending comments");
+		expect((await calls(key)).at(-1)).toEqual({
+			method: "POST",
+			route: "/c12/delete",
+			body: undefined,
+		});
+		// A new comment, then Submit with a note.
+		pageWin(h).postMessage({ cmd: "pick", anchor: picked }, "*");
+		await until(() => field(h, "composer") !== null);
+		type(h, "composer", "One more.");
+		action(h, "save")?.click();
+		// The reply waits for its submit too: two comments are pending.
+		await until(() => action(h, "submit")?.textContent === "Submit 2 comments");
+		type(h, "note", "For the next pass.");
+		action(h, "submit")?.click();
+		await until(() => emptyText(h) === "No pending comments");
+		expect((await calls(key)).at(-1)).toEqual({
+			method: "POST",
+			route: "/submit",
+			body: { version: 3, note: "For the next pass." },
+		});
+		expect(tabLabels(h).join()).toBe("Pending,Open 2,Resolved 1");
+	});
+
+	it("a frame of the stream reads the list again: a thread that another tab added shows with no reload", async () => {
+		const { key, comments: route } = comments();
+		const h = await open({ html: plainPage }, { comments: route });
+		await modeOn(h, () => emptyText(h) === "No pending comments");
+		await seed(key, [comment("c12", {})]);
+		const got = await eventsOf(async () => {
+			await streamFrame(key);
+			await until(() => cards(h).length === 1);
+		});
+		expect(got.some((g) => g.host === "comments.changed")).toBe(true);
+		expect(got.filter((g) => g.host === "comment.pins").at(-1)?.data).toEqual({
+			pins: [{ id: "c12", n: 3, state: "pending", anchor: { element: cta } }],
+		});
+	});
+
+	it("on a page that follows the newest state, comment mode goes to the page of a version with comment=1, after a snapshot when the state is in progress. A fixed page starts the mode at once", async () => {
+		const { comments: route } = comments();
+		const versions = [
+			{ n: 5, at, by: "browser", label: "snapshot" },
+			{ n: 4, at: "2026-12-21T09:00:00Z", by: "you" },
+		];
+		const routes = { version_url: "/v/{n}", latest_url: "/latest", snapshot: `${here}/__snapshot` };
+		const log = async () => (await (await fetch(`${here}/__snapshot/log`)).json()) as string[];
+		const cases: [string, Record<string, unknown>, number][] = [
+			["in progress", { state: "live", timeline: { versions, changed: 2 }, follow: true }, 1],
+			["not in progress", { state: "saved", timeline: { versions, changed: 0 }, follow: true }, 0],
+			[
+				"a snapshot that fails",
+				{
+					state: "live",
+					timeline: { versions, changed: 2 },
+					follow: true,
+					snapshot: `${here}/__snapshot/fail`,
+				},
+				1,
+			],
+		];
+		for (const [name, config, snapshots] of cases) {
+			const h = await open({ html: plainPage }, { comments: route, ...routes, ...config });
+			const before = (await log()).length;
+			const loaded = new Promise<void>((r) =>
+				h.frame.addEventListener("load", () => r(), { once: true }),
+			);
+			btn(h).click();
+			await loaded;
+			expect(h.win.location.pathname + h.win.location.search, name).toBe("/v/5?comment=1");
+			expect((await log()).length - before, name).toBe(snapshots);
+		}
+		const fixed = await open(
+			{ html: plainPage },
+			{ comments: route, ...routes, timeline: { versions, changed: 2 } },
+		);
+		await modeOn(fixed, () => !fixed.doc.getElementById("tray")?.hidden);
+		expect(fixed.win.location.pathname).toMatch(/^\/h\//);
+	});
+
+	it("a page at ?comment=1 starts in comment mode, the flag goes out of the address, and a timeline event changes nothing", async () => {
+		const { key, comments: route } = comments();
+		await seed(key, [comment("c12", {})]);
+		const versions = [{ n: 5, at, by: "you" }];
+		const got = await eventsOf(async () => {
+			const h = await open(
+				{ html: plainPage },
+				{
+					comments: route,
+					n: 5,
+					timeline: { versions, changed: 2 },
+					version_url: "/v/{n}",
+					latest_url: "/latest",
+				},
+				"?comment=1",
+			);
+			await until(() => cards(h).length === 1, 10_000);
+			expect(pressed(h)).toBe("true");
+			expect(h.win.location.search).toBe("");
+			await pushTimeline(h.reload, { versions, changed: 3 });
+			await until(
+				() => h.doc.getElementById("since-text")?.textContent === "3 changes since v5",
+				10_000,
+			);
+			expect(pressed(h)).toBe("true");
+			expect(h.doc.getElementById("tray")?.hidden).toBe(false);
+		});
+		expect(got.filter((g) => g.host === "comment.mode")).toEqual([
+			{ host: "comment.mode", data: { on: true } },
+		]);
+	});
+
+	it("Escape closes the composer first, the arrows move between the tabs, and C in a field of the tray does nothing", async () => {
+		const { comments: route } = comments();
+		const h = await open({ html: plainPage }, { comments: route });
+		await modeOn(h, () => !tray(h).hidden);
+		pageWin(h).postMessage({ cmd: "pick", anchor: picked }, "*");
+		await until(() => field(h, "composer") !== null);
+		h.win.focus();
+		await userEvent.keyboard("c");
+		expect(pressed(h)).toBe("true");
+		expect(field(h, "composer")).not.toBeNull();
+		await userEvent.keyboard("{Escape}");
+		await until(() => field(h, "composer") === null);
+		expect(pressed(h)).toBe("true");
+		await userEvent.keyboard("{Escape}");
+		expect(pressed(h)).toBe("false");
+		// The tabs: the arrows select the next tab and keep the focus on the tabs.
+		await modeOn(h, () => tab(h, "pending") !== null);
+		tab(h, "pending")?.focus();
+		await userEvent.keyboard("{ArrowRight}");
+		await until(() => tab(h, "open")?.getAttribute("aria-selected") === "true");
+		expect(h.doc.activeElement).toBe(tab(h, "open"));
+		await userEvent.keyboard("{ArrowLeft}");
+		await until(() => tab(h, "pending")?.getAttribute("aria-selected") === "true");
+	});
+
+	it("the tray with its three tabs, and a page with its pins in comment mode", async () => {
+		const { key, comments: route } = comments();
+		await seed(key, list);
+		await page.viewport(1200, 760);
+		try {
+			const h = await open({ html: plainPage }, { comments: route, title: "Onboarding flow" });
+			await modeOn(h, () => tabLabels(h).join() === "Pending 1,Open 2,Resolved");
+			await wait(600);
+			await page.screenshot({
+				element: h.frame,
+				path: `__screenshots__/host-comments-${server.config.browser.name}.png`,
+			});
+		} finally {
+			await page.viewport(414, 896);
+		}
+	});
+});

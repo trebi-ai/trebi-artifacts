@@ -1,13 +1,30 @@
 import {
+	type Anchor,
 	type Change,
+	type CommentRecord,
 	type ErrorFrame,
 	type EventFrame,
+	type Pin,
 	PROTOCOL,
 	type ReadyFrame,
 	type RequestFrame,
 	type ResponseFrame,
 	type ScrollAnchor,
 } from "../runtime/protocol";
+import {
+	add as addComment,
+	anchorLabel,
+	type CommentsConfig,
+	threads as commentThreads,
+	edit as editComment,
+	list as listComments,
+	pins as pinsOf,
+	remove as removeComment,
+	resolve as resolveThread,
+	submit as submitComments,
+	type Tab,
+	tabCounts,
+} from "./comments";
 import { type ExportConfig, menuRows, type Row, runExport, safeName } from "./export";
 import {
 	type AgentSession,
@@ -18,6 +35,7 @@ import {
 } from "./sessionChip";
 import type { PopoverState, Share, ShareConfig } from "./share";
 import { applyState, type HostState, type StateView } from "./state";
+import type { Composer } from "./tray";
 import type { Picker, PickerConfig, Timeline } from "./versions";
 
 /** The config that the server puts at the marker of host.html. */
@@ -39,6 +57,7 @@ interface HostConfig {
 	export?: ExportConfig;
 	share?: ShareConfig;
 	session?: SessionConfig;
+	comments?: CommentsConfig;
 	switch?: string;
 	timeline?: Timeline;
 	follow?: boolean;
@@ -74,6 +93,13 @@ const updatedText = document.getElementById("updated-text") as HTMLSpanElement;
 const updatedShow = document.getElementById("updated-show") as HTMLButtonElement;
 const updatedClose = document.getElementById("updated-close") as HTMLButtonElement;
 let frame = document.getElementById("page") as HTMLIFrameElement;
+const commentBtn = document.getElementById("comment") as HTMLButtonElement;
+const tray = document.getElementById("tray") as HTMLElement;
+if (cfg.comments) commentBtn.hidden = false;
+
+/** Comment mode: the frame takes picks and the tray shows the review. On, each new frame gets the mode and the pins after its load. */
+let commentOn = false;
+let commentPins: Pin[] = [];
 
 const canvas = cfg.type === "canvas";
 if (canvas) play.hidden = false;
@@ -143,12 +169,13 @@ function plainHash(hash: string): string | undefined {
 /** A page with a timeline that does not follow the newest state: a fixed view of one version. */
 const fixed = !!cfg.timeline && !cfg.follow;
 
-/** The src of the page frame: the content link plus the theme and the hash of the host page. A fixed page gets no live script. */
+/** The src of the page frame: the content link plus the theme and the hash of the host page. A fixed page gets no live script. The comment flag makes the content link add the picker script. */
 function pageSrc(): string {
 	const u = new URL(cfg.page, location.href);
 	const dark = matchMedia("(prefers-color-scheme: dark)").matches;
 	u.searchParams.set("theme", dark ? "dark" : "light");
 	if (cfg.reload && !fixed) u.searchParams.set("live", "1");
+	if (cfg.comments) u.searchParams.set("comment", "1");
 	const hash = plainHash(location.hash);
 	if (hash !== undefined) u.hash = hash;
 	return u.href;
@@ -245,15 +272,21 @@ function frameLoading(): void {
 
 let staleFrame: HTMLIFrameElement | null = null;
 
+/** What a new frame gets after its load: the scroll to restore, then the comment mode and the pins when the mode is on. */
+function frameReady(anchor?: ScrollAnchor): void {
+	loadSignal("load");
+	if (lastScroll || anchor) post(restoreEvent(anchor));
+	if (!commentOn) return;
+	post(event("comment.mode", { on: true }));
+	if (commentPins.length > 0) post(event("comment.pins", { pins: commentPins }));
+}
+
 /** Makes a new frame, so a reload adds no entry to the history. */
 function mountFrame(anchor?: ScrollAnchor): void {
 	staleFrame?.remove();
 	staleFrame = null;
 	const fresh = frame.cloneNode(false) as HTMLIFrameElement;
-	fresh.addEventListener("load", () => {
-		loadSignal("load");
-		if (lastScroll || anchor) post(restoreEvent(anchor));
-	});
+	fresh.addEventListener("load", () => frameReady(anchor));
 	fresh.src = pageSrc();
 	frame.replaceWith(fresh);
 	frame = fresh;
@@ -266,8 +299,7 @@ function swapFrame(anchor?: ScrollAnchor): void {
 	staleFrame?.remove();
 	const fresh = frame.cloneNode(false) as HTMLIFrameElement;
 	fresh.addEventListener("load", () => {
-		loadSignal("load");
-		if (lastScroll || anchor) post(restoreEvent(anchor));
+		frameReady(anchor);
 		staleFrame?.remove();
 		staleFrame = null;
 	});
@@ -624,6 +656,28 @@ function onPageEvent(f: EventFrame): void {
 			swapFrame(isRecord(d.anchor) ? (d.anchor as unknown as ScrollAnchor) : undefined);
 			return;
 		}
+		case "comment.pick": {
+			// The frame takes a click or a selection as a place for a comment.
+			const a = isRecord(f.data) && isRecord(f.data.anchor) ? (f.data.anchor as Anchor) : undefined;
+			if (a && commentOn) openComposer({ label: anchorLabel(a), anchor: a });
+			return;
+		}
+		case "comment.key": {
+			const key = isRecord(f.data) ? f.data.key : undefined;
+			if (cfg.comments && (key === "c" || key === "Escape")) commentKey(key);
+			return;
+		}
+		case "comment.focus": {
+			// A pin or a mark names a thread: its tab opens and its card comes into view.
+			const id = isRecord(f.data) && typeof f.data.comment === "string" ? f.data.comment : "";
+			const t = threadsOf().find((x) => x.root.id === id);
+			if (t && commentOn) {
+				tab = t.tab;
+				focusId = id;
+				void renderTray();
+			}
+			return;
+		}
 	}
 }
 
@@ -686,7 +740,14 @@ play.addEventListener("click", () => {
 	if (readyNow) post(event("canvas.play", {}));
 });
 document.addEventListener("keydown", (ev) => {
-	if (ev.key !== "Escape" || ev.defaultPrevented || confirmEl.open || boardOfAddress() === null)
+	// In comment mode, Escape ends the mode first: the key handler of the comments does it, and Play stays.
+	if (
+		ev.key !== "Escape" ||
+		ev.defaultPrevented ||
+		confirmEl.open ||
+		commentOn ||
+		boardOfAddress() === null
+	)
 		return;
 	openBoard = undefined;
 	post(event("canvas.stop"));
@@ -889,8 +950,201 @@ async function snapshotNow(): Promise<number> {
 	return (await m.postSnapshot(cfg.snapshot)).version;
 }
 
-// The comment layer of a later version and the tests call these two functions.
+// Comment mode and the tests call these two functions.
 (window as unknown as { trebiHost: unknown }).trebiHost = { freezeAt, snapshotNow };
+
+// Comment mode. The frame takes picks (comment.pick) and the tray at the right shows the review.
+// A page that follows the newest state in progress saves it as a version first: comments are for
+// a saved version. tray.ts is a lazy chunk with the DOM of the tray. While the tray is open, the
+// stream of the comments route reads the list again.
+let commentList: CommentRecord[] = [];
+let tab: Tab = "pending";
+let composer: Composer | null = null;
+let focusId: string | null = null;
+let commentStream: EventSource | null = null;
+let trayLoading: Promise<typeof import("./tray")> | null = null;
+
+const threadsOf = () => commentThreads(commentList);
+
+async function renderTray(): Promise<void> {
+	trayLoading ??= import("./tray");
+	const m = await trayLoading;
+	if (!commentOn) return;
+	const t = threadsOf();
+	m.render(tray, {
+		tab,
+		counts: tabCounts(t),
+		threads: t,
+		pending: commentList.filter((c) => c.state === "pending").length,
+		composer,
+		focus: focusId,
+	});
+	focusId = null;
+}
+
+/** Reads the list, then tells the frame: a doc draws its marks again, and a page draws its pins. */
+async function refreshComments(): Promise<void> {
+	if (!cfg.comments) return;
+	try {
+		commentList = await listComments(cfg.comments);
+	} catch (err) {
+		showBanner(messageOf(err));
+		return;
+	}
+	commentPins = pinsOf(threadsOf());
+	post(event("comments.changed"));
+	post(event("comment.pins", { pins: commentPins }));
+	await renderTray();
+}
+
+function openTray(): void {
+	const url = cfg.comments?.url;
+	if (!url) return;
+	tray.hidden = false;
+	// Each frame of the stream reads the list again: the answer of an agent shows with no reload.
+	commentStream = new EventSource(`${url}/stream`);
+	commentStream.addEventListener("comments", () => void refreshComments());
+	void refreshComments();
+}
+
+/** Comment mode on or off. On, the frame takes picks and the tray opens with the stream of the comments route. */
+function setComment(on: boolean): void {
+	if (on === commentOn || (on && !cfg.comments)) return;
+	commentOn = on;
+	commentBtn.setAttribute("aria-pressed", String(on));
+	post(event("comment.mode", { on }));
+	if (on) {
+		openTray();
+		return;
+	}
+	commentStream?.close();
+	commentStream = null;
+	composer = null;
+	tray.hidden = true;
+	tray.replaceChildren();
+}
+
+function openComposer(c: Composer): void {
+	composer = c;
+	void renderTray();
+}
+
+/** A key of the page or of the frame: `c` changes the mode. Escape closes the composer, else it ends the mode. */
+function commentKey(key: "c" | "Escape"): void {
+	if (key === "Escape" && composer) {
+		composer = null;
+		void renderTray();
+		return;
+	}
+	setComment(!commentOn);
+}
+
+/**
+ * Comment mode starts on a fixed view. A page that follows the newest state goes to the page of
+ * a version with comment=1 in its address, which starts the mode there: the newest version, or
+ * the version that the snapshot makes when the newest state is in progress.
+ */
+async function startComments(): Promise<void> {
+	const m = await loadVersions();
+	const t = timeline ?? m.readTimeline(cfg.timeline);
+	if (!cfg.follow || !t || !cfg.version_url) {
+		setComment(true);
+		return;
+	}
+	let n = m.newest(t);
+	if (m.inProgress(t)) {
+		commentBtn.setAttribute("aria-busy", "true");
+		try {
+			n = await snapshotNow();
+		} catch (err) {
+			// With no version to go to, the error of the host says why.
+			if (n === 0) {
+				showBanner(messageOf(err));
+				return;
+			}
+		} finally {
+			commentBtn.removeAttribute("aria-busy");
+		}
+	}
+	const u = new URL(location.href);
+	u.searchParams.set("comment", "1");
+	history.replaceState(null, "", u.pathname + u.search + u.hash);
+	freezeAt(n);
+}
+
+/** The controls of the tray: the tabs, the composer, and the actions of a thread. An error shows in the banner with the text of the host. */
+tray.addEventListener("click", async (ev) => {
+	const b = (ev.target as HTMLElement).closest<HTMLButtonElement>("[data-tab], [data-act]");
+	const comments = cfg.comments;
+	if (!b || !comments) return;
+	if (b.dataset.tab) {
+		tab = b.dataset.tab as Tab;
+		focusId = null;
+		void renderTray();
+		return;
+	}
+	const act = b.dataset.act ?? "";
+	const id = b.dataset.id ?? "";
+	const all = threadsOf();
+	const t = all.find((x) => x.root.id === id);
+	if (act === "cancel") composer = null;
+	else if (act === "edit" && t)
+		composer = { label: "Edit comment", anchor: t.root.anchor, edit: id, text: t.root.text };
+	else if (act === "reply" && t)
+		composer = {
+			label: `Reply to comment ${all.indexOf(t) + 1}`,
+			anchor: t.root.anchor,
+			parent: id,
+		};
+	else {
+		const text =
+			tray
+				.querySelector<HTMLTextAreaElement>(
+					`[data-key="${act === "submit" ? "note" : "composer"}"]`,
+				)
+				?.value.trim() ?? "";
+		b.disabled = true;
+		try {
+			if (act === "save" && composer?.edit) await editComment(comments, composer.edit, text);
+			else if (act === "save" && composer)
+				await addComment(comments, { anchor: composer.anchor, text, parent_id: composer.parent });
+			else if (act === "delete") await removeComment(comments, id);
+			else if (act === "resolve") await resolveThread(comments, id);
+			else if (act === "submit") await submitComments(comments, text);
+			if (act === "save") composer = null;
+			await refreshComments();
+		} catch (err) {
+			showBanner(messageOf(err));
+		}
+	}
+	void renderTray();
+});
+
+document.addEventListener("keydown", (ev) => {
+	if (ev.defaultPrevented || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey || confirmEl.open)
+		return;
+	const field = (ev.target as HTMLElement | null)?.closest(
+		"input, textarea, select, [contenteditable]",
+	);
+	if (ev.key === "Escape" && commentOn) commentKey("Escape");
+	else if (!field && (ev.key === "c" || ev.key === "C") && cfg.comments) commentKey("c");
+});
+
+commentBtn.addEventListener("click", () => {
+	if (commentOn) setComment(false);
+	else void startComments();
+});
+
+// The address can ask for comment mode at load: a freeze puts comment=1 in it. The flag goes out
+// of the address, so that a reload or a link that keeps the query does not start the mode again.
+if (cfg.comments && new URL(location.href).searchParams.get("comment") === "1") {
+	const u = new URL(location.href);
+	u.searchParams.delete("comment");
+	history.replaceState(null, "", u.pathname + u.search + u.hash);
+	commentOn = true;
+	commentBtn.setAttribute("aria-pressed", "true");
+	openTray();
+}
 
 // A click elsewhere closes an open menu or picker. A button toggles its own menu with its click.
 document.addEventListener("pointerdown", (ev) => {

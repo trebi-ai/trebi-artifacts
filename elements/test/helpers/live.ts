@@ -150,16 +150,42 @@ export interface Host {
 	page: () => HTMLIFrameElement;
 }
 
+/** Reads the events of the host that the page of a host page gets, while `run` goes. The page posts each one to top as {host, data}. */
+export async function eventsOf(
+	run: () => Promise<void>,
+): Promise<{ host: string; data: unknown }[]> {
+	const got: { host: string; data: unknown }[] = [];
+	const onHost = (e: MessageEvent) => {
+		if (e.data?.host) got.push(e.data as { host: string; data: unknown });
+	};
+	top.addEventListener("message", onHost);
+	try {
+		await run();
+	} finally {
+		top.removeEventListener("message", onHost);
+	}
+	return got;
+}
+
 /** The change stream of a host page of a test. */
 export function stream(id: string): string {
 	return reloadURL(id);
+}
+
+/** What a host page of a test adds to its config. `config` holds the other fields, for example the comments route or the timeline. */
+export interface HostExtra {
+	ready?: unknown;
+	type?: string;
+	config?: Record<string, unknown>;
+	/** The query of the address of the host page, for example "?comment=1". */
+	search?: string;
 }
 
 /** POSTs the config of a host page and gives its id. */
 export async function makeHost(
 	pageId: string,
 	reload: string,
-	extra: { ready?: unknown; type?: string } = {},
+	extra: HostExtra = {},
 ): Promise<string> {
 	const res = await fetch(`${location.origin}/__hosts`, {
 		method: "POST",
@@ -173,17 +199,18 @@ export async function makeHost(
 			frames: false,
 			popups: false,
 			...(extra.ready ? { ready: extra.ready } : {}),
+			...extra.config,
 		}),
 	});
 	expect(res.status).toBe(200);
 	return res.text();
 }
 
-/** Opens the public host page of a config in a new frame, and waits for its load. */
+/** Opens the public host page of a config in a new frame, and waits for its load. The caller removes the frame. */
 export async function openHost(
 	pageId: string,
 	reload: string,
-	extra: { ready?: unknown; type?: string } = {},
+	extra: HostExtra = {},
 ): Promise<Host> {
 	const id = await makeHost(pageId, reload, extra);
 	const frame = document.createElement("iframe");
@@ -191,7 +218,7 @@ export async function openHost(
 	const loaded = new Promise<void>((resolve) =>
 		frame.addEventListener("load", () => resolve(), { once: true }),
 	);
-	frame.src = `${location.origin}/h/${id}/`;
+	frame.src = `${location.origin}/h/${id}/${extra.search ?? ""}`;
 	document.body.append(frame);
 	await loaded;
 	const doc = frame.contentDocument as Document;

@@ -1,6 +1,6 @@
 import { page, server, userEvent } from "@vitest/browser/context";
 import { afterEach, describe, expect, inject, it } from "vitest";
-import { stream } from "../helpers/live";
+import { eventsOf, stream } from "../helpers/live";
 import { until } from "../helpers/page";
 import { pushFiles, pushTimeline } from "../helpers/reload";
 
@@ -11,7 +11,6 @@ import { pushFiles, pushTimeline } from "../helpers/reload";
 
 const origin = inject("packServer");
 const here = location.origin;
-const top = window.top ?? window;
 const frames: HTMLIFrameElement[] = [];
 
 afterEach(() => {
@@ -153,21 +152,6 @@ async function send(event: () => Promise<void>, shown: () => boolean): Promise<v
 		}
 		if (Date.now() > end) throw new Error("the event did not reach the host page");
 	}
-}
-
-/** Reads the events that the page of the host gets, while `run` goes. */
-async function eventsOf(run: () => Promise<void>): Promise<{ host: string; data: unknown }[]> {
-	const got: { host: string; data: unknown }[] = [];
-	const onHost = (e: MessageEvent) => {
-		if (e.data?.host) got.push(e.data as { host: string; data: unknown });
-	};
-	top.addEventListener("message", onHost);
-	try {
-		await run();
-	} finally {
-		top.removeEventListener("message", onHost);
-	}
-	return got;
 }
 
 /** Sends one files event to the page and gives the events that the page got in the 500 ms after it. */

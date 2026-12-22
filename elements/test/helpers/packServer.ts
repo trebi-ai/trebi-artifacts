@@ -9,6 +9,7 @@ import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { buildSync } from "esbuild";
 import type { AgentSession, SessionLink } from "../../src/host/sessionChip";
+import type { CommentRecord } from "../../src/runtime/protocol";
 
 const root = path.resolve(import.meta.dirname, "../..");
 
@@ -190,6 +191,13 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 	// holds the calls that the session route got.
 	const links = new Map<string, SessionLink>();
 	const sessionLog: { key: string; method: string; route: string; session: string | null }[] = [];
+	// The comments of a test, by key, and the calls that the comments route got. A POST adds a
+	// pending comment with the next id. POST /seed sets the list. POST /stream sends a comments
+	// frame to each open stream of the key.
+	const comments = new Map<string, CommentRecord[]>();
+	const commentLog: { key: string; method: string; route: string; body: unknown }[] = [];
+	const commentStreams = new Map<string, ServerResponse[]>();
+	let commentSerial = 0;
 
 	const send = (
 		res: ServerResponse,
@@ -397,6 +405,105 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 		});
 	};
 
+	// The comments route of a test, as the daemon serves it. GET lists. POST adds a pending comment.
+	// POST <id>/edit, /delete and /resolve change one. POST /submit sends the pending comments as
+	// one batch. GET /stream is the stream of the tray, and POST /stream sends a frame to it.
+	const commentsRoute = (req: IncomingMessage, res: ServerResponse, key: string, route: string) => {
+		const json = (status: number, value: unknown) =>
+			send(res, status, JSON.stringify(value), { "Content-Type": "application/json" });
+		const list = () => comments.get(key) ?? [];
+		if (route === "/stream" && req.method === "GET") {
+			res.writeHead(200, {
+				"Content-Type": "text/event-stream",
+				"Cache-Control": "no-store",
+				Connection: "keep-alive",
+				"Access-Control-Allow-Origin": "*",
+			});
+			res.write(": connected\n\n");
+			commentStreams.set(key, [...(commentStreams.get(key) ?? []), res]);
+			req.on("close", () =>
+				commentStreams.set(
+					key,
+					(commentStreams.get(key) ?? []).filter((r) => r !== res),
+				),
+			);
+			return;
+		}
+		const chunks: Buffer[] = [];
+		req.on("data", (c: Buffer) => chunks.push(c));
+		req.on("end", () => {
+			const text = Buffer.concat(chunks).toString("utf8");
+			const body = JSON.parse(text || "{}") as Record<string, unknown>;
+			commentLog.push({ key, method: req.method ?? "", route, body: text ? body : undefined });
+			const now = new Date().toISOString();
+			if (route === "" && req.method === "GET") return json(200, { comments: list() });
+			if (route === "/stream") {
+				for (const out of commentStreams.get(key) ?? [])
+					out.write(`event: comments\ndata: ${JSON.stringify(body)}\n\n`);
+				return json(200, {});
+			}
+			if (route === "/seed") {
+				comments.set(key, (body.comments as CommentRecord[]) ?? []);
+				return json(200, { comments: list() });
+			}
+			const one = /^\/([^/]+)\/(edit|delete|resolve)$/.exec(route);
+			if (one) {
+				const c = list().find((x) => x.id === one[1]);
+				if (!c) return json(404, { error: { code: "not_found", message: "No such comment." } });
+				if (one[2] === "edit") {
+					if (c.state !== "pending")
+						return json(409, {
+							error: { code: "conflict", message: "The comment is not pending." },
+						});
+					c.text = String(body.text);
+				} else if (one[2] === "delete")
+					comments.set(
+						key,
+						list().filter((x) => x.id !== c.id && x.parent_id !== c.id),
+					);
+				else c.state = "resolved";
+				return json(200, c);
+			}
+			if (route === "/submit") {
+				const batch = `b${++commentSerial}`;
+				for (const c of list())
+					if (c.state === "pending") {
+						c.state = "open";
+						c.batch = batch;
+					}
+				return json(200, {
+					id: batch,
+					artifact_id: "art_1",
+					version: body.version,
+					note: body.note,
+					comments: list()
+						.filter((c) => c.batch === batch)
+						.map((c) => c.id),
+					author: "you",
+					created_at: now,
+				});
+			}
+			const parent = typeof body.parent_id === "string" ? body.parent_id : undefined;
+			const root = parent ? list().find((x) => x.id === parent) : undefined;
+			const made: CommentRecord = {
+				id: `c${++commentSerial}`,
+				artifact_id: "art_1",
+				version: Number(body.version),
+				...(parent ? { parent_id: parent } : {}),
+				anchor: (root?.anchor ?? body.anchor) as CommentRecord["anchor"],
+				text: String(body.text),
+				author_kind: "user",
+				author: "you",
+				state: "pending",
+				revision: 1,
+				created_at: now,
+				updated_at: now,
+			};
+			comments.set(key, [...list(), made]);
+			json(200, made);
+		});
+	};
+
 	const server: Server = createServer((req, res) => {
 		const url = new URL(req.url ?? "/", "http://x");
 		if (req.method === "OPTIONS") {
@@ -448,6 +555,15 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 			return send(res, 200, JSON.stringify(shareLog), { "Content-Type": "application/json" });
 		if (url.pathname === "/__session/log")
 			return send(res, 200, JSON.stringify(sessionLog), { "Content-Type": "application/json" });
+		if (url.pathname === "/__comment/log")
+			return send(
+				res,
+				200,
+				JSON.stringify(commentLog.filter((c) => c.key === url.searchParams.get("key"))),
+				{ "Content-Type": "application/json" },
+			);
+		const cm = /^\/__comments\/([^/]+)(\/.*)?$/.exec(url.pathname);
+		if (cm) return commentsRoute(req, res, cm[1] as string, cm[2] ?? "");
 		// The session route of a test: GET gives the link, GET /sessions lists the sessions, and POST
 		// {session} sets the link. An empty session clears it.
 		const ses = /^\/__session\/([^/]+)(\/sessions)?$/.exec(url.pathname);
