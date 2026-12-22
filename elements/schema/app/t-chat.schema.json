@@ -1,0 +1,24 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://catalog.trebi.ai/schema/app/t-chat.schema.json",
+	"title": "t-chat",
+	"description": "The chat of an app. It needs capabilities.chat. Put it in t-app, outside the view sections, so that it stays when the view changes. --t-chat-height sets the height (default 600px; 100% to fill a view). Properties: data (any JSON value, sent with each message), busy (read only). Methods: send(text), stop(), newThread(). Events: chat-open {thread}, chat-turn {thread, turn, result}, chat-error {code, message}. Slots: empty (no message yet), header (before the pickers). The attribute title names a new thread.",
+	"type": "object",
+	"additionalProperties": true,
+	"properties": {
+		"thread": {
+			"description": "The id of a thread. Empty: the first message opens a new thread.",
+			"type": "string"
+		},
+		"title": { "description": "The title of a new thread.", "type": "string" },
+		"placeholder": { "description": "Default \"Ask a question\".", "type": "string" },
+		"list": { "description": "Shows the list of threads.", "type": ["boolean", "string"] },
+		"harness": { "description": "The first choice of the AI.", "type": "string" },
+		"model": { "description": "The first choice of the model.", "type": "string" },
+		"effort": { "description": "The first choice of the effort.", "type": "string" },
+		"pickers": {
+			"description": "auto shows a picker when there is more than one choice. Default auto.",
+			"enum": ["auto", "none"]
+		}
+	}
+}

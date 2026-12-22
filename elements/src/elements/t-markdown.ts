@@ -296,9 +296,11 @@ export class TMarkdown extends TElement {
 	/**
 	 * Reads the text again and draws again only the blocks that changed. The other blocks keep
 	 * their nodes and their state, and the view stays at the same block. It gives the changes
-	 * for the host, or null when the text is the same.
+	 * for the host, or null when the text is the same. `markdown` replaces the text first,
+	 * with no new full draw.
 	 */
-	async patch(): Promise<Change[] | null> {
+	async patch(markdown?: string): Promise<Change[] | null> {
+		if (markdown !== undefined) this.#markdown = markdown;
 		const text = await this.#text({ fresh: true });
 		if (text === this.#source) return null;
 		const { MarkdownRenderer } = await import("../markdown/markdown");

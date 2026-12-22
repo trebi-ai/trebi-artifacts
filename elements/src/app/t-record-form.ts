@@ -34,6 +34,8 @@ output { color: var(--t-muted-foreground); }
 [part="hint"] { font-size: 12px; color: var(--t-muted-foreground); }
 [part="error"], .error { font-size: 12px; color: var(--t-fail); }
 [aria-invalid="true"] { border-color: var(--t-fail); }
+[part="ai"] { font-size: 12px; font-weight: 600; color: var(--t-primary); }
+[data-ai] :is(input:not([type="checkbox"]), select, textarea) { border-color: var(--t-primary); background: var(--t-accent-soft); }
 .alert { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--t-fail); }
 [part="actions"] { display: flex; justify-content: flex-end; gap: 8px; }
 [type="submit"] { background: var(--t-primary); border-color: var(--t-primary); color: var(--t-primary-foreground); font-weight: 600; }
@@ -193,6 +195,8 @@ export class TRecordForm extends RecordsElement {
 			const box = document.createElement("div");
 			box.setAttribute("part", "field");
 			box.dataset.field = field.name;
+			const filled = this.hasAttribute("ai") && field.name in given;
+			box.toggleAttribute("data-ai", filled);
 			const input = document.createElement("div");
 			input.setAttribute("part", "input");
 			input.append(c.node);
@@ -211,6 +215,13 @@ export class TRecordForm extends RecordsElement {
 				c.input.setAttribute("aria-labelledby", name.id);
 			}
 			box.append(input);
+			if (filled) {
+				const mark = document.createElement("span");
+				mark.setAttribute("part", "ai");
+				mark.textContent = " · AI";
+				// A checkbox has no label of its own here.
+				(box.querySelector(":scope > label") ?? box).append(mark);
+			}
 			const described = [c.input.getAttribute("aria-describedby")];
 			if (hint) {
 				const h = document.createElement("span");

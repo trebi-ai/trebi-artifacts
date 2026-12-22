@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
+import { transformSync } from "esbuild";
 
 const root = path.resolve(import.meta.dirname, "..");
 const dist = path.join(root, "dist");
@@ -210,7 +211,7 @@ if (!existsSync(path.join(ssrDist, "chart.js"))) {
 
 // The pack app@1. It imports elements@1 by URL, so its figure has its own code only.
 const appDist = path.join(root, "dist-app");
-const appBudgets = { "index.js": 24 * 1024 };
+const appBudgets = { "index.js": 30 * 1024 };
 for (const [entry, limit] of Object.entries(appBudgets)) {
 	if (!existsSync(path.join(appDist, entry))) {
 		console.log(`FAIL dist-app/${entry} is missing. Run pnpm build first.`);
@@ -225,5 +226,14 @@ for (const [entry, limit] of Object.entries(appBudgets)) {
 		files.length,
 	);
 }
+
+// The chat is the largest part of the kit, so its own code has a budget of minified bytes.
+const chat = readFileSync(path.join(root, "src/app/t-chat.ts"), "utf8");
+const chatBytes = transformSync(chat, { loader: "ts", minify: true }).code.length;
+const chatOk = chatBytes <= 14 * 1024;
+failed ||= !chatOk;
+console.log(
+	`${chatOk ? "ok  " : "FAIL"} app@1 t-chat: ${(chatBytes / 1024).toFixed(2)} KB min of 14 KB`,
+);
 
 process.exit(failed ? 1 : 0);

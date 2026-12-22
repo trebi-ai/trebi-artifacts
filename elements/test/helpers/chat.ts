@@ -24,8 +24,11 @@ export class FakeSource {
 	}
 }
 
-/** A chat client on the fake source. `sent` holds each request of the bridge. */
-export function fakeChat() {
+/**
+ * A chat client on the fake source. `sent` holds each request of the bridge, and `replies`
+ * gives the result of a method.
+ */
+export function fakeChat(replies: Record<string, (args: never) => unknown> = {}) {
 	FakeSource.all = [];
 	vi.stubGlobal("EventSource", FakeSource);
 	const sent: CallRequest[] = [];
@@ -33,6 +36,8 @@ export function fakeChat() {
 	const bridge = {
 		request: async (req: CallRequest) => {
 			sent.push(req);
+			const reply = replies[req.method];
+			if (reply) return reply((req as { args?: unknown }).args as never);
 			return req.method === "chat.attach" ? { attach_id: `att_${++attaches}` } : {};
 		},
 	} as unknown as Bridge;

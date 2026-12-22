@@ -246,6 +246,10 @@ interface Attachment {
 	stop(): void;
 }
 
+// crypto.randomUUID needs https, and an app can be on plain http.
+const randomKey = () =>
+	Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16)).join("-");
+
 export class BridgeChat implements ChatCap {
 	readonly #attached = new Map<string, Attachment>();
 
@@ -266,7 +270,7 @@ export class BridgeChat implements ChatCap {
 		return this.bridge.request<ChatSendResult>({
 			capability: "chat",
 			method: "chat.send",
-			args: { thread, text, data: o.data, idempotency_key: o.key ?? crypto.randomUUID() },
+			args: { thread, text, data: o.data, idempotency_key: o.key ?? randomKey() },
 		});
 	}
 
