@@ -1,0 +1,15 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "request",
+  "id": "c3",
+  "capability": "chat",
+  "method": "chat.send",
+  "args": {
+    "thread": "cth_01JABCDEFGHJKMNPQRSTVWXYZ0",
+    "text": "When is the next oil change due?",
+    "data": {
+      "car": "01J"
+    },
+    "idempotency_key": "6f1c2b9e-8d0a-4c47-9f55-2a1f7d0b3c11"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "response",
+  "id": "c2",
+  "result": {
+    "thread": "cth_01JABCDEFGHJKMNPQRSTVWXYZ0",
+    "title": "Oil change",
+    "harness": "claude",
+    "model": "claude-haiku-5-5",
+    "effort": "low",
+    "status": "idle",
+    "updated_at": "2026-12-22T10:00:00Z"
+  }
+}

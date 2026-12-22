@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Bridge, BridgeError, type BridgeWindow } from "../../src/runtime/bridge";
+import { BridgeChat } from "../../src/runtime/capabilities";
 import { PROTOCOL, type ReadyFrame } from "../../src/runtime/protocol";
 import { install, TrebiRuntime } from "../../src/runtime/trebi";
 
@@ -512,5 +513,39 @@ describe("page.ready", () => {
 		expect(sentManual()).toHaveLength(0);
 		trebi.ready();
 		expect(sentManual()).toHaveLength(1);
+	});
+});
+
+describe("BridgeChat", () => {
+	const setup = () => {
+		const win = new FakeWindow();
+		const bridge = new Bridge(win);
+		win.deliver(ready(["chat"]));
+		return { win, chat: new BridgeChat(bridge, "/apps/cars/") };
+	};
+
+	it("sends a message with a key", async () => {
+		const { win, chat } = setup();
+		const p = chat.send("cth_1", "Hello");
+		await vi.advanceTimersByTimeAsync(0);
+		const [req] = win.parent.ofType("request");
+		expect(req).toMatchObject({
+			capability: "chat",
+			method: "chat.send",
+			args: { thread: "cth_1", text: "Hello", idempotency_key: expect.stringMatching(/.{36}/) },
+		});
+		win.deliver(response(req?.id as string, { turn: 1, delivery: "prompted" }));
+		await expect(p).resolves.toEqual({ turn: 1, delivery: "prompted" });
+	});
+
+	it("maps the options", async () => {
+		const { win, chat } = setup();
+		const p = chat.options();
+		await vi.advanceTimersByTimeAsync(0);
+		const [req] = win.parent.ofType("request");
+		expect(req).toMatchObject({ capability: "chat", method: "chat.options" });
+		const result = { options: [], tools: "read" };
+		win.deliver(response(req?.id as string, result));
+		await expect(p).resolves.toEqual(result);
 	});
 });

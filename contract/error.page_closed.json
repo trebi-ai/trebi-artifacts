@@ -1,0 +1,9 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "error",
+  "id": "c10",
+  "error": {
+    "code": "page_closed",
+    "message": "No page with the chat is open."
+  }
+}

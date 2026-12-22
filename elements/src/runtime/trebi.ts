@@ -2,6 +2,7 @@ import { appBase, Bridge, BridgeError } from "./bridge";
 import {
 	BridgeAsk,
 	BridgeAssets,
+	BridgeChat,
 	BridgeComments,
 	BridgeConnectors,
 	BridgeData,
@@ -24,7 +25,19 @@ import {
 import type { LiveHandle, LiveOptions, RecordsClient } from "./records";
 import { applyTheme, installDefaults, type ThemeRoot } from "./theme";
 
-export type { LiveFrame, RecordItem, RecordPage, RecordTypes } from "./protocol";
+export { actions, type PageActionSpec } from "./actions";
+export type {
+	ChatFrame,
+	ChatOptions,
+	ChatThread,
+	JsonSchema,
+	LiveFrame,
+	PageActionDef,
+	PageCall,
+	RecordItem,
+	RecordPage,
+	RecordTypes,
+} from "./protocol";
 export type {
 	AggregateQuery,
 	LiveHandle,
@@ -179,6 +192,8 @@ export class TrebiRuntime implements Trebi {
 				return new BridgeComments(b);
 			case "user":
 				return new BridgeUser(b);
+			case "chat":
+				return new BridgeChat(b);
 		}
 		throw new BridgeError("not_declared", `unknown capability ${name}`);
 	}

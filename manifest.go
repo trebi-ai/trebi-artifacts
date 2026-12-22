@@ -77,7 +77,7 @@ var appKeys = []string{"kind", "title", "description", "design", "runtime", "too
 // appCapabilityKeys are the capabilities that an app description can declare.
 //
 //nolint:gochecknoglobals // static table, never mutated
-var appCapabilityKeys = []string{"connectors", "ask", "db"}
+var appCapabilityKeys = []string{"connectors", "ask", "db", "chat"}
 
 // pageKeys are the keys of a page manifest that an app description refuses.
 // The value is the message of the field error.
@@ -99,7 +99,7 @@ var iconRE = regexp.MustCompile(`\.(png|svg|ico|webp)$`)
 // capabilityKeys is the set of keys that a manifest can use under capabilities.
 //
 //nolint:gochecknoglobals // static table, never mutated
-var capabilityKeys = []string{"data", "connectors", "db", "ask", "downloads", "assets", "comments", "user", "window", "files", "room", "speech"}
+var capabilityKeys = []string{"data", "connectors", "db", "ask", "downloads", "assets", "comments", "user", "window", "files", "room", "speech", "chat"}
 
 // ParseManifest reads and checks a trebi.json. A missing type means app. An
 // app description (schema trebi-app/1) sets Type to app and keeps its app
@@ -185,7 +185,8 @@ func ParseManifest(data []byte) (*Manifest, []FieldError) {
 		}
 	}
 	for key := range m.Capabilities {
-		if !slices.Contains(capabilityKeys, key) {
+		// Only an app has a chat.
+		if !slices.Contains(capabilityKeys, key) || (!app && key == string(CapChat)) {
 			errs = append(errs, FieldError{Field: "manifest.capabilities." + key, Message: "unknown capability"})
 			continue
 		}
@@ -195,6 +196,7 @@ func ParseManifest(data []byte) (*Manifest, []FieldError) {
 	}
 	if app {
 		errs = append(errs, m.appAsk()...)
+		errs = append(errs, m.appChat()...)
 	}
 	_, opErrs := m.ops()
 	errs = append(errs, opErrs...)
@@ -235,6 +237,19 @@ func (m *Manifest) appAsk() []FieldError {
 		return nil
 	}
 	m.Capabilities[string(CapAsk)] = json.RawMessage(`{}`)
+	return nil
+}
+
+// appChat checks that the chat capability is an object. Trebi checks its fields.
+func (m *Manifest) appChat() []FieldError {
+	raw, ok := m.Capabilities[string(CapChat)]
+	if !ok {
+		return nil
+	}
+	var obj map[string]json.RawMessage
+	if json.Unmarshal(raw, &obj) != nil || obj == nil {
+		return []FieldError{{Field: "manifest.capabilities.chat", Message: "must be an object"}}
+	}
 	return nil
 }
 

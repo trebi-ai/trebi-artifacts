@@ -213,6 +213,25 @@ func TestParseManifestAppRecords(t *testing.T) {
 	}
 }
 
+func TestParseManifestAppChat(t *testing.T) {
+	t.Parallel()
+	head := `{"schema":"trebi-app/1","kind":"app","title":"Notes","entry":"index.html","capabilities":{"chat":`
+	m, errs := ParseManifest([]byte(head + `{"tools":"read"}}}`))
+	if len(errs) > 0 || string(m.Capabilities["chat"]) != `{"tools":"read"}` {
+		t.Fatalf("a chat block: %v", errs)
+	}
+	for body, msg := range map[string]string{
+		head + `true}}`: "must be an object",
+		head + `null}}`: "must be an object",
+		`{"entry":"index.html","capabilities":{"chat":{}}}`: "unknown capability",
+	} {
+		_, errs := ParseManifest([]byte(body))
+		if len(errs) != 1 || errs[0].Field != "manifest.capabilities.chat" || errs[0].Message != msg {
+			t.Errorf("%s: %v, want %q", body, errs, msg)
+		}
+	}
+}
+
 func TestParseManifestAppDesign(t *testing.T) {
 	t.Parallel()
 	m, errs := ParseManifest([]byte(`{"schema":"trebi-app/1","kind":"app","title":"Notes","entry":"index.html","design":{"color":"teal"}}`))

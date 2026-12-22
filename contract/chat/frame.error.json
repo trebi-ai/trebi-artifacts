@@ -1,0 +1,9 @@
+{
+  "seq": 7,
+  "type": "error",
+  "turn": 1,
+  "error": {
+    "code": "unavailable",
+    "message": "The AI program stopped."
+  }
+}

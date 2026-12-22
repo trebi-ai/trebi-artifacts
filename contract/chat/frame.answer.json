@@ -1,0 +1,10 @@
+{
+  "seq": 4,
+  "type": "answer",
+  "turn": 1,
+  "answer": {
+    "permission_id": "perm_1",
+    "decision": "allow_once",
+    "by": "owner"
+  }
+}

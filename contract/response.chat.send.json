@@ -1,0 +1,9 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "response",
+  "id": "c3",
+  "result": {
+    "turn": 1,
+    "delivery": "prompted"
+  }
+}

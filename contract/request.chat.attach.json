@@ -1,0 +1,26 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "request",
+  "id": "c9",
+  "capability": "chat",
+  "method": "chat.attach",
+  "args": {
+    "thread": "cth_01JABCDEFGHJKMNPQRSTVWXYZ0",
+    "actions": [
+      {
+        "name": "open_view",
+        "title": "Open a view",
+        "description": "Shows one view of the app.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "view": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    ],
+    "view": "car/01J"
+  }
+}

@@ -117,7 +117,7 @@ A `request` names a `capability` and a `method`. `args` is the object of the tab
 
 ## App descriptions
 
-An app description is a `trebi.json` with `"schema": "trebi-app/1"` and `"kind": "app"`. It has `title` (1 to 80 characters), `description`, and `entry`, and it can have `icon`, `capabilities` (`connectors`, `ask`, and `db` only, where `ask` is `true` or `false`), and the app blocks `runtime`, `tools`, `service`, `data`, `access`, `skill`, `secrets`, `records` (an object of record types; see "App records"), and `design` (the look of the app). It has no `type`, `elements`, `datasets`, `params`, or `report`. The page host core accepts the envelope only: it sets the kind of the bundle to `app` and keeps each app block as it is. Only `trebi` reads the app blocks and checks their rules. A page, a doc, or a canvas that uses an app key, and a manifest with another schema, get 422 `invalid`. The fixtures are `manifest/valid/app-*.json`, `manifest/invalid/app-*.json`, and the bundle of `check/app-bundle/`.
+An app description is a `trebi.json` with `"schema": "trebi-app/1"` and `"kind": "app"`. It has `title` (1 to 80 characters), `description`, and `entry`, and it can have `icon`, `capabilities` (`connectors`, `ask`, `db`, and `chat` only, where `ask` is `true` or `false` and `chat` is an object; see "App chat"), and the app blocks `runtime`, `tools`, `service`, `data`, `access`, `skill`, `secrets`, `records` (an object of record types; see "App records"), and `design` (the look of the app). It has no `type`, `elements`, `datasets`, `params`, or `report`. The page host core accepts the envelope only: it sets the kind of the bundle to `app` and keeps each app block as it is. Only `trebi` reads the app blocks and checks their rules. A page, a doc, or a canvas that uses an app key, and a manifest with another schema, get 422 `invalid`. The fixtures are `manifest/valid/app-*.json`, `manifest/invalid/app-*.json`, and the bundle of `check/app-bundle/`.
 
 `design` is an object with four optional fields, for example `{"color": "teal", "icon": "wallet", "short_name": "Money", "theme": "auto"}`. Only `trebi` checks the fields. `color` is a palette name or `#rrggbb` (default `indigo`). `icon` is a glyph name of the icon set or `file:<path>` of an SVG file of the bundle (default `layout-grid`). `short_name` is the name under the Home Screen icon, 1 to 12 characters (default: the title, or its first word, cut at 12). `theme` is `auto`, `light`, or `dark` (default `auto`). The look that shows also uses the setting of a person, which wins field by field. `app-design/accents.json` has the palette: the light and dark colors of each name, and the surfaces that they sit on. `app-design/icons.json` has the icon set: the nodes of each glyph on a 24×24 grid, with stroke 2 and round caps and joins (from Lucide; see `app-design/LICENSE-lucide.txt`). The top-level `icon` is only the tab of the host page. An app address does not read it.
 
@@ -161,11 +161,58 @@ Trebi serves a page of an app at the address of the app, `/apps/<name>/`. The pa
 - The runtime uses this route when `location.pathname` starts with `/apps/<name>/`. Each other page keeps `postMessage`.
 - The answers are the ones of "Host to daemon": 202 for a held call, and the error envelope for a failure. The runtime makes the frames `error.held` and `error` from them.
 - `viewer.kind` is `network` for a person of the private network of the machine, and `viewer.id` is `tailnet:<login>` (`ready.network`). On the machine itself the viewer is `owner`. `user.get` gives the name of the person and the role `viewer` (`response.user.get.network`), or `owner` with the role `owner` on the machine.
-- A page of an app description has `user` with no declaration, as a page of a doc has it. `trebi-app/1` admits only `connectors`, `ask` and `db`, so `data`, `assets` and `comments` give `not_declared`.
+- A page of an app description has `user` with no declaration, as a page of a doc has it. `trebi-app/1` admits only `connectors`, `ask`, `db` and `chat`, so `data`, `assets` and `comments` give `not_declared`.
 - A `network` viewer is a guest, as a share reader: no `ask` and no `comments`. A connector write gives `not_picked`, and a connector read passes. `db` reads and writes pass in both scopes. The scope `viewer` keeps the records of each viewer apart.
 - A page of an app with `records` has `db` with no declaration. A collection is a record type, a key is a record id, and a `doc` is the `fields` object of the record (`response.db.get.records`). `revision` and `updated_at` are those of the record. `db.put` replaces all fields: an absent field gets no value. `db.list` goes in id order, and `after` is an id. A failed check is `invalid` with the fields `doc.<field>`. The 16 MiB and 10,000-document limits do not apply.\n- The page has no host that shows the confirm dialog. A write that needs the approval of the person gets the error frame `confirm_required`. Its `details` is the `Confirm`. The owner sets the operation to allow on the page of the connection.
 - The page gets no host event: no `theme`, `params` or `access.changed`. The theme follows `prefers-color-scheme`. The events of the page reach nobody.
 - The runtime answers `downloads.save` with a download link. A file over 64 MiB gives `too_large`. Nobody can ask the person, so the fourth save in one minute gives `rate_limited`.
+
+## App chat
+
+An app with `capabilities.chat` can chat with an AI. The page calls the methods of the capability `chat` through the bridge of the app (see "App pages"). Each `method` has the prefix `chat.`, for example `{"capability": "chat", "method": "chat.send"}`. Only the apps address has a chat. The page host core checks only that `capabilities.chat` is an object. `trebi` checks its fields.
+
+| Method | Args | Result | Errors |
+|---|---|---|---|
+| `chat.options` | none | `{options: [{harness, label, status, models, efforts}], default?, fixed?, tools}` | |
+| `chat.open` | `{thread?, harness?, model?, effort?, title?}` | the thread `{thread, title, harness, model?, effort?, status, updated_at}` | `not_allowed`, `unavailable`, `invalid` |
+| `chat.send` | `{thread, text, data?, idempotency_key?}` | `{turn, delivery}` | `not_allowed`, `rate_limited`, `unavailable`, `invalid`, `too_large` |
+| `chat.interrupt` | `{thread}` | `{}` | `not_allowed` |
+| `chat.answer` | `{thread, permission_id, decision}` | `{}` | `not_allowed`, `invalid` |
+| `chat.threads` | none | `{threads: [thread]}` | |
+| `chat.history` | `{thread, after?, limit?}` | `{frames: [frame], next}` | `not_allowed`, `invalid` |
+| `chat.close` | `{thread}` | `{}` | `not_allowed` |
+| `chat.attach` | `{thread, actions, view?}` | `{attach_id}` | `not_allowed`, `invalid`, `too_large` |
+| `chat.page_result` | `{thread, call_id, ok, output?, error?, undo?}` | `{}` | `not_allowed`, `invalid`, `too_large` |
+
+- Each method can also give `not_declared` (no chat in the manifest) and `pending_access` (the approval of the chat waits).
+- `status` of an option is `ready`, `not_installed`, `login_required`, `not_configured` or `unsupported`. `fixed` is true when an agent sets the choice. `tools` is `none`, `read` or `change`.
+- `text` of `chat.send` is 1 byte to 16 KiB, and `data` is at most 64 KiB. `delivery` is `prompted`, `steered` or `held`, or `""` for a repeated `idempotency_key`.
+- `decision` of `chat.answer` is `allow_once` or `deny`.
+- `limit` of `chat.history` is 1 to 500 (default 200). `after` is a `seq`.
+
+The stream of a thread is `GET /apps/<name>/_trebi/chat?thread=<id>&after=<seq>`. It gives server-sent events with `event: chat`, each with one frame as its data, and a `: ping` comment each 15 s. The fixtures of the frames are in `chat/`.
+
+- A frame is `{seq, type, turn?, at?, …}`. `type` is `user` (`text`), `assistant` (`text`, `delta?`), `tool` (`tool {id, name, label?, status, kind?, effect?, input?, output?}`), `permission` (`permission {id, tool, label?, question, options}`), `answer` (`answer {permission_id, decision, by}`), `usage` (`usage {input, output, model?}`), `result` (`result {subtype, is_error}`), `error` (`error {code, message}`), `status` (`status`) or `page_action` (`page_call {call_id, attach_id, name, input?}`).
+- `kind` of a tool is `record`, `api`, `tool` or `page`. `effect` is `read`, `write`, `destructive` or `view`. `label` is the plain title of the operation.
+- A frame with the `seq` 0 is live only: a delta or a `page_action`. `chat.history` never has it.
+- To reconnect, follow again from the last `seq` that is not 0.
+
+Viewers:
+
+- The owner can use all methods.
+- A `network` viewer needs `network` in the chat block, else `not_allowed`. The viewer sees only their own threads, and `tools` is `read` at most. `chat.answer` gives `not_allowed`, and the viewer gets no `permission` frame.
+- Only the owner gets `input` and `output` of a tool.
+- A thread of another viewer and a choice outside the options give `not_allowed`.
+- The send rate, the daily cap and a full pool give `rate_limited`. No ready harness gives `unavailable`.
+- A share reader and an export have no chat. The route refuses a run token.
+
+Page actions:
+
+- A page action changes only what the open page shows. It never saves data.
+- `chat.attach` gives the actions of the page and its `view`, for example `cars` or `car/01J…`. An action is `{name, title, description?, input?}`. `name` matches `^[a-z][a-z0-9_]{0,31}$`, `input` is a JSON Schema of at most 8 KiB, and a page has at most 32 actions.
+- The last attach of a thread wins. A page runs only a `page_action` frame with its own `attach_id`.
+- The page answers with `chat.page_result` within 10 s, else the call fails with `page_timeout`. With no attached page, the call fails with `page_closed`.
+- `output` is at most 16 KiB. `undo` says that the page can undo the action.
 
 ## App records
 
@@ -326,6 +373,8 @@ Each code has a fixture `error.<code>.json`.
 | `conflict` | 412 | `if_revision` does not match. `details.revision` is the stored revision |
 | `in_use` | 409 | A link of another record blocks a remove. `details`: `{type, field, count}` |
 | `needs_approval` | 403 | A change of the record tables of an app waits for a person |
+| `page_closed` | 409 | No page is attached to the chat thread |
+| `page_timeout` | 504 | The attached page did not answer a page action in 10 s |
 | `revoked` | 410 | The share of the content link was revoked |
 | `not_picked` | 403 | The owner did not pick this write for a guest viewer: each write of a public share, a write that the share does not list, and a connector write of a network viewer of an app page |
 

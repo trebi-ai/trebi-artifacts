@@ -1,0 +1,12 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "request",
+  "id": "c5",
+  "capability": "chat",
+  "method": "chat.answer",
+  "args": {
+    "thread": "cth_01JABCDEFGHJKMNPQRSTVWXYZ0",
+    "permission_id": "perm_1",
+    "decision": "allow_once"
+  }
+}

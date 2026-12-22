@@ -1,0 +1,10 @@
+{
+  "seq": 5,
+  "type": "usage",
+  "turn": 1,
+  "usage": {
+    "input": 1200,
+    "output": 80,
+    "model": "claude-haiku-5-5"
+  }
+}

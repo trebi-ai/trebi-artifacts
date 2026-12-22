@@ -1,0 +1,16 @@
+{
+  "schema": "trebi-app/1",
+  "kind": "app",
+  "title": "Cars",
+  "entry": "index.html",
+  "capabilities": {
+    "chat": {
+      "options": [{"harness": "claude", "models": ["claude-haiku-5-5"], "efforts": ["low", "medium"]}],
+      "default": {"harness": "claude", "model": "claude-haiku-5-5", "effort": "low"},
+      "instructions": "skill/CHAT.md",
+      "tools": "read",
+      "network": false,
+      "daily_tokens": 200000
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "response",
+  "id": "c1",
+  "result": {
+    "options": [
+      {
+        "harness": "claude",
+        "label": "Claude",
+        "status": "ready",
+        "models": [
+          "claude-haiku-5-5"
+        ],
+        "efforts": [
+          "low",
+          "medium"
+        ]
+      }
+    ],
+    "default": {
+      "harness": "claude",
+      "model": "claude-haiku-5-5",
+      "effort": "low"
+    },
+    "tools": "read"
+  }
+}
