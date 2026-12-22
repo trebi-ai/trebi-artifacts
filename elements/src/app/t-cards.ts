@@ -1,4 +1,5 @@
 import type { RecordRow } from "@trebi/elements";
+import { fileSrc } from "./format";
 import { type Item, RecordsList } from "./records-list";
 
 const STYLE = `
@@ -89,7 +90,7 @@ export class TCards extends RecordsList {
 		img.setAttribute("part", "image");
 		img.loading = "lazy";
 		img.alt = item.title;
-		img.src = item.image;
+		img.src = fileSrc(item.image);
 		img.addEventListener("error", () => img.replaceWith(letters));
 		return img;
 	}

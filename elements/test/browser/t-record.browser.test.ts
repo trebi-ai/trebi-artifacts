@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import "../../src/app/index";
-import { cleanup, mount, once, ready } from "../helpers/page";
+import { cleanup, mount, once } from "../helpers/page";
 import { RecordsServer, record } from "../helpers/recordsServer";
 
 let server: RecordsServer;
@@ -18,6 +18,7 @@ beforeEach(() => {
 			labels: ["a", "b"],
 			every: "FREQ=WEEKLY",
 			paper: "files/a/bill.pdf",
+			photo: "files/thing/pump.jpg",
 		}),
 	]);
 });
@@ -30,7 +31,11 @@ describe("t-record", () => {
 	it("formats each field type; an unknown id sends missing", async () => {
 		const host = mount('<t-record records="thing" record-id="rec_1"></t-record>');
 		const el = host.querySelector("t-record") as HTMLElement;
-		await ready(el);
+		// The image has no file here, so read it before its error.
+		await once(el, "load");
+		expect(el.shadowRoot?.querySelector("img")?.getAttribute("src")).toBe(
+			"_trebi/files/files/thing/pump.jpg",
+		);
 		const values = [...(el.shadowRoot?.querySelectorAll("[part=value]") ?? [])].map((v) =>
 			v.textContent?.replace(/\u00a0/g, " "),
 		);

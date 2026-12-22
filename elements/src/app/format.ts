@@ -1,3 +1,4 @@
+import { appBase } from "../runtime/bridge";
 import type { RecordFieldInfo } from "../runtime/protocol";
 
 const EMPTY = "—";
@@ -62,6 +63,9 @@ export function fieldText(v: unknown, f: RecordFieldInfo, locale?: string): stri
 			return String(v);
 	}
 }
+
+/** The address of the value of an image or file field. */
+export const fileSrc = (path: string): string => `${appBase() ?? ""}_trebi/files/${path}`;
 
 export function fieldLabel(f: RecordFieldInfo): string {
 	if (f.label) return f.label;
