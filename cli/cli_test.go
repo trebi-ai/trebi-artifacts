@@ -162,7 +162,7 @@ func TestCommandsMount(t *testing.T) {
 	for _, c := range cmds {
 		names = append(names, c.Name)
 	}
-	if strings.Join(names, ",") != "check,build,export,render,serve" {
+	if strings.Join(names, ",") != "check,build,export,render,serve,inspect" {
 		t.Fatalf("commands %v", names)
 	}
 }

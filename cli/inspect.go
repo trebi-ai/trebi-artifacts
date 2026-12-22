@@ -75,7 +75,11 @@ func (a *app) inspect(ctx context.Context, cmd *cli.Command) error {
 	}
 	found := 0
 	for _, p := range res.Pages {
-		found += len(p.Findings)
+		for _, f := range p.Findings {
+			if f.Impact != "moderate" { // a warning
+				found++
+			}
+		}
 	}
 	if cmd.Bool("json") {
 		if err := a.printJSON(res); err != nil {
