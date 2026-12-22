@@ -183,11 +183,29 @@ func Check(ctx context.Context, fsys fs.FS, o CheckOptions) (Report, error) {
 			return Report{}, &InvalidError{Fields: errs}
 		}
 		rep.Warnings = append(rep.Warnings, canvas.Warnings...)
-		// A board that runs a script and does not say that it is interactive gets a warning.
+		// A comment follows an element to the next version by its data-oid, so each value names one element of a board.
+		plain, named := 0, false
 		for _, p := range slices.Sorted(maps.Keys(canvas.Boards)) {
-			if b := canvas.Boards[p]; !isDCBoard(p) && !b.Interactive && boardRuns(files[p]) {
+			b := canvas.Boards[p]
+			if isDCBoard(p) {
+				continue
+			}
+			plain++
+			// A board that runs a script and does not say that it is interactive gets a warning.
+			if !b.Interactive && boardRuns(files[p]) {
 				rep.Warnings = append(rep.Warnings, FieldError{Field: p, Message: `the board has a script and no is_interactive. Set "is_interactive": true when its controls work.`}.String())
 			}
+			// Each data-oid names one element of a board: a second element with it gets a warning.
+			count := map[string]int{}
+			for _, oid := range dataOIDs(files[p]) {
+				if count[oid]++; count[oid] == 2 {
+					rep.Warnings = append(rep.Warnings, FieldError{Field: p, Message: fmt.Sprintf("data-oid %q is on two elements; give each element its own", oid)}.String())
+				}
+			}
+			named = named || len(count) > 0
+		}
+		if plain > 0 && !named {
+			rep.Warnings = append(rep.Warnings, FieldError{Field: "canvas.boards", Message: "no element has data-oid; a comment cannot follow an element to the next version"}.String())
 		}
 		// A Design canvas has no Use: the host adds its own reader when it serves a board.
 		for p := range canvas.Boards {
@@ -365,6 +383,27 @@ func boardRuns(page []byte) bool {
 					continue
 				}
 				return true
+			}
+		}
+	}
+}
+
+// dataOIDs lists the value of data-oid on each start tag of a page, in the
+// order of the document. A tokenizer error ends the scan.
+func dataOIDs(page []byte) []string {
+	var out []string
+	z := html.NewTokenizer(bytes.NewReader(page))
+	for {
+		switch z.Next() {
+		case html.ErrorToken:
+			return out
+		case html.StartTagToken:
+			for more := true; more; {
+				key, val, next := z.TagAttr()
+				more = next
+				if string(key) == "data-oid" {
+					out = append(out, string(val))
+				}
 			}
 		}
 	}

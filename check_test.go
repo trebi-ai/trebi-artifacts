@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -274,9 +275,73 @@ func TestCheckWarnsScriptBoardNotInteractive(t *testing.T) {
 			t.Errorf("%s: %v", c.name, err)
 			continue
 		}
+		// The warning of a canvas with no data-oid has its own test.
+		got.Warnings = slices.DeleteFunc(got.Warnings, func(w string) bool {
+			return strings.HasSuffix(w, "a comment cannot follow an element to the next version")
+		})
 		if strings.Join(got.Warnings, "\n") != strings.Join(c.warnings, "\n") {
 			t.Errorf("%s: warnings %q, want %q", c.name, got.Warnings, c.warnings)
 		}
+	}
+}
+
+// TestCheckWarnsNoDataOID gives one warning to a canvas with no data-oid on
+// its boards. A canvas with one, a Design canvas, and a page get none.
+func TestCheckWarnsNoDataOID(t *testing.T) {
+	t.Parallel()
+	const warn = "canvas.boards: no element has data-oid; a comment cannot follow an element to the next version"
+	board := `{"x":0,"y":0,"w":100,"h":100}`
+	cases := []struct {
+		name  string
+		files map[string]string
+		warn  bool
+	}{
+		{"a canvas with no data-oid", map[string]string{"trebi.json": `{"type":"canvas"}`, "canvas.json": `{"boards":{"a.html":` + board + `}}`, "a.html": `<button>Go</button>`}, true},
+		{"a canvas with one", map[string]string{"trebi.json": `{"type":"canvas"}`, "canvas.json": `{"boards":{"a.html":` + board + `}}`, "a.html": `<button data-oid="cta">Go</button>`}, false},
+		{"a Design canvas", map[string]string{"trebi.json": `{"type":"canvas"}`, "canvas.json": `{"boards":{"a.dc.html":` + board + `}}`, "a.dc.html": `<button>Go</button>`}, false},
+		{"a page", map[string]string{"index.html": `<button>Go</button>`}, false},
+	}
+	for _, c := range cases {
+		fsys := fstest.MapFS{}
+		for p, body := range c.files {
+			fsys[p] = &fstest.MapFile{Data: []byte(body)}
+		}
+		got, err := Check(context.Background(), fsys, CheckOptions{})
+		if err != nil {
+			t.Errorf("%s: %v", c.name, err)
+			continue
+		}
+		if has := slices.Contains(got.Warnings, warn); has != c.warn {
+			t.Errorf("%s: warnings %q, want the warning %v", c.name, got.Warnings, c.warn)
+		}
+	}
+}
+
+// TestCheckWarnsDuplicateDataOID gives one warning for each data-oid that is
+// on two elements of one board, however many elements have it. Two boards
+// can have the same data-oid.
+func TestCheckWarnsDuplicateDataOID(t *testing.T) {
+	t.Parallel()
+	fsys := fstest.MapFS{}
+	for p, body := range map[string]string{
+		"trebi.json":  `{"type":"canvas"}`,
+		"canvas.json": `{"boards":{"a.html":{"x":0,"y":0,"w":100,"h":100},"b.html":{"x":0,"y":0,"w":100,"h":100}}}`,
+		"a.html":      `<button data-oid="cta">One</button><a data-oid="cta">Two</a><p data-oid="x"></p><p data-oid="x"></p><p data-oid="y"></p><p data-oid="y"></p><p data-oid="y"></p>`,
+		"b.html":      `<button data-oid="cta">Three</button>`,
+	} {
+		fsys[p] = &fstest.MapFile{Data: []byte(body)}
+	}
+	got, err := Check(context.Background(), fsys, CheckOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		`a.html: data-oid "cta" is on two elements; give each element its own`,
+		`a.html: data-oid "x" is on two elements; give each element its own`,
+		`a.html: data-oid "y" is on two elements; give each element its own`,
+	}
+	if strings.Join(got.Warnings, "\n") != strings.Join(want, "\n") {
+		t.Errorf("warnings %q, want %q", got.Warnings, want)
 	}
 }
 
