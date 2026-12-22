@@ -1,4 +1,4 @@
-import { s as c } from "./chunks/sync-CKKnMGJS.js";
+import { s as c } from "./chunks/sync-B095m8Xu.js";
 function s(t, n, e) {
   if (t.parent === t) return;
   const r = { v: "trebi-artifact/1", type: "event", name: n };

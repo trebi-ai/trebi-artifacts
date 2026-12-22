@@ -126,6 +126,18 @@
 	#tray .tabs .button.on { color: inherit; background: color-mix(in srgb, var(--t-foreground, CanvasText) 10%, transparent); font-weight: 600; }
 	#tray .acts .button { border: 1px solid var(--t-border, color-mix(in srgb, CanvasText 15%, transparent)); }
 	#tray .foot .button { justify-self: end; padding: 3px 10px; color: var(--t-primary-foreground, Canvas); background: var(--t-primary, LinkText); }
+/* The crop of a comment: a thumbnail that opens at full size, or a line that says why there is none. */
+#tray .crop { display: block; box-sizing: border-box; max-width: 160px; max-height: 96px; margin-top: 6px; padding: 0; overflow: hidden; border: 1px solid var(--t-border, color-mix(in srgb, CanvasText 15%, transparent)); border-radius: 6px; background: var(--t-muted, color-mix(in srgb, CanvasText 9%, Canvas)); cursor: zoom-in; }
+#tray .crop:focus-visible { outline: 2px solid var(--t-primary, LinkText); outline-offset: 2px; }
+#tray .crop img { display: block; max-width: 100%; max-height: 94px; }
+#tray .cropnote { margin: 4px 0 0; font-size: 11px; color: var(--t-muted, color-mix(in srgb, CanvasText 62%, Canvas)); }
+/* The hint of comment mode, over the bottom of the stage. It takes no pointer. */
+#comment-hint { position: absolute; left: 50%; bottom: 16px; z-index: 2; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); padding: 4px 14px; border-radius: 999px; background: var(--t-foreground, CanvasText); color: var(--t-background, Canvas); font-size: 12px; text-align: center; pointer-events: none; }
+#comment-hint[hidden] { display: none; }
+/* The crop at full size. Escape and a click on the backdrop close the dialog. */
+#crop-view { padding: 0; border: 0; background: transparent; }
+#crop-view::backdrop { background: rgb(0 0 0 / .6); }
+#crop-view-img { display: block; max-width: 92vw; max-height: 90vh; border-radius: 8px; background: var(--t-panel, Canvas); box-shadow: 0 10px 28px rgb(0 0 0 / .28); }
 	@media (prefers-reduced-motion: reduce) { .menu .busy { animation-duration: 3s; } }
 </style>
 </head>
@@ -157,7 +169,7 @@
 		</div>
 	</div>
 	<div class="body">
-		<div id="stage"><iframe id="page" title="Artifact" sandbox="allow-scripts"></iframe></div>
+		<div id="stage"><iframe id="page" title="Artifact" sandbox="allow-scripts"></iframe><div id="comment-hint" hidden>Click an element · click a picture for a pixel · drag for a region · Esc ends</div></div>
 		<aside id="tray" aria-label="Review" hidden></aside>
 	</div>
 </div>
@@ -172,6 +184,7 @@
 		</menu>
 	</form>
 </dialog>
+<dialog id="crop-view" aria-label="Crop"><img id="crop-view-img" alt=""></dialog>
 <!--trebi:host-->
 </body>
 </html>

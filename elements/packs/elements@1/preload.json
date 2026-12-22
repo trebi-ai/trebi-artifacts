@@ -3,36 +3,36 @@
 	"entries": {
 		"board.js": [
 			"board.js",
-			"chunks/sync-CKKnMGJS.js"
+			"chunks/sync-B095m8Xu.js"
 		],
 		"canvas.js": [
 			"canvas.js",
-			"chunks/canvas-AwPqGOCo.js"
+			"chunks/canvas-BJzNzsno.js"
 		],
 		"doc.js": [
 			"doc.js",
 			"index.js",
 			"chunks/registry-BWO-glrF.js",
 			"trebi.js",
-			"chunks/protocol-CjGOsxoK.js"
+			"chunks/protocol-DTzXjIEl.js"
 		],
 		"host.js": [
 			"host.js",
-			"chunks/protocol-CjGOsxoK.js"
+			"chunks/protocol-DTzXjIEl.js"
 		],
 		"index.js": [
 			"index.js",
 			"chunks/registry-BWO-glrF.js",
 			"trebi.js",
-			"chunks/protocol-CjGOsxoK.js"
+			"chunks/protocol-DTzXjIEl.js"
 		],
 		"live.js": [
 			"live.js",
-			"chunks/sync-CKKnMGJS.js"
+			"chunks/sync-B095m8Xu.js"
 		],
 		"trebi.js": [
 			"trebi.js",
-			"chunks/protocol-CjGOsxoK.js"
+			"chunks/protocol-DTzXjIEl.js"
 		]
 	},
 	"lazy": {

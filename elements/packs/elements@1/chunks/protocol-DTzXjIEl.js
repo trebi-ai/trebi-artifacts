@@ -1,8 +1,8 @@
-const r = "trebi-artifact/1";
-function o(e) {
+const r = "trebi-artifact/1", o = 2097152;
+function c(e) {
   return { v: r, type: "hello", runtime: e };
 }
-function c(e, t) {
+function i(e, t) {
   const a = {
     v: r,
     type: "request",
@@ -12,16 +12,16 @@ function c(e, t) {
   };
   return "args" in e && (a.args = e.args), a;
 }
-function i(e) {
+function u(e) {
   return { v: r, type: "cancel", id: e };
 }
-function u(e, t) {
+function l(e, t) {
   return { v: r, type: "event", name: e, data: t };
 }
 function n(e) {
   return typeof e == "object" && e !== null && !Array.isArray(e);
 }
-function l(e) {
+function f(e) {
   if (!n(e) || e.v !== r) return null;
   switch (e.type) {
     case "ready":
@@ -37,10 +37,11 @@ function l(e) {
   }
 }
 export {
+  o as M,
   r as P,
-  c as a,
-  u as b,
-  i as c,
-  l as d,
-  o as e
+  i as a,
+  l as b,
+  u as c,
+  f as d,
+  c as e
 };

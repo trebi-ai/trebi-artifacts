@@ -1,4 +1,4 @@
-import { i as a, l as i, s as d, p as m } from "./chunks/sync-CKKnMGJS.js";
+import { i as a, l as i, s as d, p as m } from "./chunks/sync-B095m8Xu.js";
 function u() {
   const e = document.elementsFromPoint(innerWidth / 2, 1)[0];
   if (!e || e === document.documentElement || e === document.body) return;
