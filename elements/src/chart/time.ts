@@ -105,6 +105,19 @@ export function bucketOf(v: unknown, unit: TimeUnit, timeZone?: string): string 
 	return f ? bucketKey(f, unit) : null;
 }
 
+/** The rows with each of these date fields cut to the start of its bucket. */
+export function bucketRows<R extends Record<string, unknown>>(
+	rows: R[],
+	buckets: Record<string, TimeUnit> = {},
+): R[] {
+	const list = Object.entries(buckets);
+	if (!list.length) return rows;
+	return rows.map((row) => ({
+		...row,
+		...Object.fromEntries(list.map(([f, unit]) => [f, bucketOf(row[f], unit)])),
+	}));
+}
+
 /** The fields at the start of a bucket. */
 export function keyFields(key: string, unit: TimeUnit): Fields {
 	const n = key.match(/\d+/g)?.map(Number) ?? [];

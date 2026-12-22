@@ -3,7 +3,7 @@ import type { DataSource } from "../data/store";
 import type { Column, Row, RowSet, RowsQuery } from "../data/types";
 import { UrlSource } from "../data/url";
 import type { RecordFieldInfo } from "../runtime/protocol";
-import { loadRecords, TElement } from "./base";
+import { dataTime, loadRecords, TElement } from "./base";
 
 const ROW_HEIGHT = 32;
 const CARD_HEIGHT = 64;
@@ -31,6 +31,8 @@ const STYLE = `
 [part="row"][aria-selected="true"] { background: var(--t-accent-soft); }
 [part="row"]:hover { background: var(--t-accent); }
 [part="cell"] { overflow: hidden; text-overflow: ellipsis; }
+[part="cell"] img, [data-card] [data-card-part] img { display: inline-block; height: 20px; width: 28px; object-fit: cover; vertical-align: middle; border-radius: 4px; }
+[part="cell"] a, [data-card] [data-card-part] a { color: var(--t-primary); }
 [part="cell"][data-align="end"] { text-align: right; font-variant-numeric: tabular-nums; }
 [part="cell"][data-align="center"] { text-align: center; }
 [part="head"] [data-align="end"] { text-align: right; }
@@ -83,6 +85,8 @@ type View = {
 	priority?: number;
 	align?: string;
 	text: (row: Row) => string;
+	/** The picture or the link of an image or file field. */
+	node?: (row: Row) => HTMLElement | null;
 };
 
 /** The columns attribute: a comma list, or a JSON list when it starts with "[". */
@@ -151,6 +155,8 @@ export class TTable extends TElement {
 	#active: string | null = null;
 	/** The layout and the columns that the last paint used. */
 	#drawn = "";
+	/** The time of the rows of a fast copy. */
+	#dataTime = "";
 	#titles = new Map<string, string>();
 	#resize = new ResizeObserver(() => {
 		if (this.getAttribute("data-state") !== "ready" || this.#layout() === this.#drawn) return;
@@ -264,10 +270,10 @@ export class TTable extends TElement {
 	}
 
 	#query(offset: number, all: boolean): RowsQuery {
-		const q: RowsQuery = {};
+		const q: RowsQuery = { copy: this.hasAttribute("records") };
 		const server = this.#source?.server;
 		const fields = columnSpecs(this.getAttribute("columns"))?.map((c) => c.field);
-		if (fields && !server) {
+		if (fields) {
 			const key = this.#key;
 			q.columns = key && !fields.includes(key) ? [...fields, key] : fields;
 		}
@@ -294,6 +300,7 @@ export class TTable extends TElement {
 		this.#rows = rows;
 		this.#columns = columns;
 		this.#total = rs.total ?? null;
+		this.#dataTime = dataTime(rs);
 		this.#complete =
 			all ||
 			(rs.total === undefined
@@ -332,7 +339,12 @@ export class TTable extends TElement {
 			for (const { spec, column } of picked) {
 				const field = fields.find((f) => f.name === column.name);
 				if (spec.format || field?.type !== "link" || !field.to) continue;
-				const ids = new Set(rows.flatMap((r) => (r[column.name] ? [String(r[column.name])] : [])));
+				// A fast copy has the title beside the id.
+				const ids = new Set(
+					rows.flatMap((r) =>
+						r[column.name] && !r[`${column.name}_title`] ? [String(r[column.name])] : [],
+					),
+				);
 				for (const [id, title] of await hub.titles(field.to, [...ids])) this.#titles.set(id, title);
 			}
 		}
@@ -354,11 +366,16 @@ export class TTable extends TElement {
 				bool: kind === "bool" || kind === "yes_no" || (!spec.format && column.type === "bool"),
 				priority: spec.priority,
 				align: spec.align ?? (numeric ? "end" : undefined),
+				node:
+					!spec.format && records && field
+						? (row) => records.fileValue(field, row[name], spec.label ?? records.fieldLabel(field))
+						: undefined,
 				text: (row) => {
 					const v = row[name] ?? null;
 					if (spec.format) return formatText(v, spec.format);
 					if (!records || !field) return cellText(v, column);
-					if (field.type === "link" && v) return this.#titles.get(String(v)) ?? String(v);
+					if (field.type === "link" && v)
+						return String(row[`${name}_title`] ?? this.#titles.get(String(v)) ?? v);
 					return records.fieldText(v, field);
 				},
 			};
@@ -515,6 +532,8 @@ export class TTable extends TElement {
 				el.style.gridTemplateColumns = grid;
 				for (const c of columns) {
 					const cell = this.#cell(role, c.text(r));
+					const node = c.node?.(r);
+					if (node) cell.replaceChildren(node);
 					if (c.align) cell.setAttribute("data-align", c.align);
 					el.append(cell);
 				}
@@ -530,10 +549,11 @@ export class TTable extends TElement {
 			this.#scroll.setAttribute("aria-rowcount", String(count === null ? -1 : count + headRows));
 		} else this.#scroll.removeAttribute("aria-rowcount");
 		const more = this.#complete ? "" : "+";
-		this.#foot.textContent =
+		const count =
 			rows.length === 0
 				? "No match"
 				: `${rows.length}${known ? more : ""}${this.#total !== null && known ? ` of ${this.#total}` : ""} rows`;
+		this.#foot.textContent = [count, this.#dataTime].filter(Boolean).join(" · ");
 	}
 
 	#cell(role: string, text: string): HTMLElement {
@@ -553,7 +573,9 @@ export class TTable extends TElement {
 		const facts = rest
 			.filter((c) => c !== value)
 			.sort((a, b) => (a.priority ?? 1) - (b.priority ?? 1))
-			.flatMap((c) => {
+			.flatMap((c): (Node | string)[] => {
+				const node = c.node?.(row);
+				if (node) return [node];
 				const text = c.text(row);
 				if (!text || text === "—") return [];
 				return [c.bool ? `${c.label}: ${text}` : text];
@@ -568,7 +590,7 @@ export class TTable extends TElement {
 		line.append(
 			...facts.map((f) => {
 				const el = document.createElement("span");
-				el.textContent = f;
+				el.append(f);
 				return el;
 			}),
 		);

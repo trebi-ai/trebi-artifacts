@@ -65,7 +65,7 @@ describe("t-record-form", () => {
 			every: "select",
 		});
 		expect(input(el, "amount").inputMode).toBe("decimal");
-		expect(input(el, "photo")).toBeNull();
+		expect([shape("photo"), shape("paper")]).toEqual(["div", "div"]);
 		expect(
 			input(el, "done").closest("label")?.getBoundingClientRect().height,
 		).toBeGreaterThanOrEqual(44);
@@ -150,5 +150,53 @@ describe("t-record-form", () => {
 		await el.submit();
 		// The untouched time keeps its seconds, so it is not sent.
 		expect(server.writes[0]?.body?.fields).toEqual({ price: 12.5 });
+	});
+
+	const pickFile = async (el: TRecordForm, field: string, file: File) => {
+		const picker = input(el, field).querySelector("input[type=file]") as HTMLInputElement;
+		await userEvent.upload(picker, file);
+		return picker;
+	};
+	const photo = () => new File(["x"], "my pump.jpg", { type: "image/jpeg" });
+
+	it("sends an image and keeps the path", async () => {
+		const sent: { url: URL; init?: RequestInit }[] = [];
+		server.route = (url, init) => {
+			if (init?.method !== "POST" || !url.pathname.endsWith("_trebi/files")) return null;
+			sent.push({ url, init });
+			return Response.json({ path: "files/thing/01.jpg" }, { status: 201 });
+		};
+		const el = await form(`record-id="rec_1" fields='["photo","paper"]'`);
+		// The picture has no file here, so keep its address before its error.
+		const pictures: (string | null)[] = [];
+		new MutationObserver(() => {
+			const img = input(el, "photo").querySelector("img");
+			if (img) pictures.push(img.getAttribute("src"));
+		}).observe(input(el, "photo"), { childList: true, subtree: true });
+		const picker = await pickFile(el, "photo", photo());
+		expect([picker.accept, picker.getAttribute("capture")]).toEqual([
+			"image/jpeg,image/png,image/webp,image/gif",
+			"environment",
+		]);
+		const src = await until(() => pictures[0]);
+		expect(src).toBe("_trebi/files/files/thing/01.jpg?thumb=256");
+		expect(sent[0]?.url.search).toBe("?type=thing&field=photo");
+		expect(sent[0]?.init?.headers).toEqual({ "X-Trebi-File-Name": "my%20pump.jpg" });
+		expect(sent[0]?.init?.body).toHaveProperty("name", "my pump.jpg");
+		await el.submit();
+		expect(server.writes[0]?.body?.fields).toEqual({ photo: "files/thing/01.jpg" });
+	});
+
+	it("shows the 413 message", async () => {
+		const message = "the file is too large: at most 15 MiB";
+		server.route = (_url, init) =>
+			init?.method === "POST"
+				? Response.json({ error: { code: "too_large", message } }, { status: 413 })
+				: null;
+		const el = await form(`fields='["photo"]'`);
+		await pickFile(el, "photo", photo());
+		await until(() => input(el, "photo").querySelector("[role=alert]")?.textContent === message);
+		expect(input(el, "photo").querySelector("img")).toBeNull();
+		expect(input<HTMLElement>(el, "photo").querySelector("progress")?.hidden).toBe(true);
 	});
 });

@@ -20,8 +20,11 @@ form { display: flex; flex-direction: column; gap: 16px; }
 [part="field"] { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 [part="label"] { font-size: 13px; font-weight: 500; }
 [part="input"] > :not(.row, .stack, .check, t-segment), [part="input"] .stack > :not(.row) { width: 100%; }
+progress { width: 100%; accent-color: var(--t-primary); }
+.thumb { padding: 0; overflow: hidden; }
+.thumb img { display: block; max-width: 128px; max-height: 128px; }
+[part="input"] a { display: inline-flex; align-items: center; min-height: 44px; color: var(--t-primary); overflow-wrap: anywhere; }
 textarea { resize: vertical; field-sizing: content; min-height: 4.5em; max-height: 12em; }
-output { color: var(--t-muted-foreground); }
 .row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .row input:not([type="checkbox"]) { flex: 1; width: 0; }
 .row input[type="number"] { flex: none; width: 5em; }
@@ -82,7 +85,6 @@ export class TRecordForm extends RecordsElement {
 		const faults: FieldFault[] = [];
 		for (const e of this.#entries) {
 			const name = e.field.name;
-			if (e.field.type === "image" || e.field.type === "file") continue;
 			try {
 				const value = e.control.read();
 				if (e.field.required && value === null) throw "Enter a value";
@@ -158,9 +160,7 @@ export class TRecordForm extends RecordsElement {
 
 	#specs(type: RecordTypeInfo): { field: RecordFieldInfo; label: string; hint?: string }[] {
 		const text = this.getAttribute("fields");
-		const specs: FieldSpec[] = text
-			? JSON.parse(text)
-			: type.fields.filter((f) => f.type !== "image" && f.type !== "file").map((f) => f.name);
+		const specs: FieldSpec[] = text ? JSON.parse(text) : type.fields.map((f) => f.name);
 		return specs.flatMap((spec) => {
 			const s = typeof spec === "string" ? { name: spec } : spec;
 			const field = type.fields.find((f) => f.name === s.name);
@@ -186,6 +186,7 @@ export class TRecordForm extends RecordsElement {
 			const build = (value: unknown) =>
 				control(named, value, {
 					id,
+					type: type.name,
 					disabled: readonly,
 					client: this.#client as (type: string) => RecordsClient,
 				});
@@ -234,7 +235,9 @@ export class TRecordForm extends RecordsElement {
 			box.append(error);
 			described.push(error.id);
 			c.input.setAttribute("aria-describedby", described.filter(Boolean).join(" "));
-			if (field.required) c.input.setAttribute("aria-required", "true");
+			// ARIA has no required state for the group of a file field.
+			const group = field.type === "image" || field.type === "file";
+			if (field.required && !group) c.input.setAttribute("aria-required", "true");
 			form.append(box);
 			return { field, control: c, error, start: read(first) };
 		});

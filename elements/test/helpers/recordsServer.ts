@@ -79,6 +79,8 @@ export class RecordsServer {
 	readonly lists: URLSearchParams[] = [];
 	/** The answer of the next write, in place of the real one. */
 	refuse: Reply | null = null;
+	/** The files and the fast copies, which have no stand-in here. */
+	route: ((url: URL, init?: RequestInit) => Response | null) | null = null;
 	#sockets = new Set<FakeSocket>();
 	#seq = 0;
 	#types: RecordTypeInfo[] = TYPES;
@@ -91,6 +93,8 @@ export class RecordsServer {
 		for (const r of records) server.#of(r.type).push(r);
 		window.fetch = (input, init) => {
 			const url = new URL(String(input), location.href);
+			const other = server.route?.(url, init);
+			if (other) return Promise.resolve(other);
 			if (!url.pathname.startsWith(`${BASE}_trebi/records`))
 				return server.#real.fetch.call(window, input, init);
 			const reply = server.#answer(url, init);

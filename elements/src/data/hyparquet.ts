@@ -229,6 +229,11 @@ export class HyparquetReader implements Reader {
 		this.#indexes.delete(ds);
 	}
 
+	/** Gives the index of a dataset that has no `_dataset.json`. */
+	put(ds: string, index: DatasetIndex): void {
+		this.#indexes.set(ds, Promise.resolve(index));
+	}
+
 	async #loadIndex(ds: string): Promise<DatasetIndex> {
 		const res = await this.#fetch(new URL(`${ds}/_dataset.json`, this.#base).href);
 		if (!res.ok) throw await failure(res);

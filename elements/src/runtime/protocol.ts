@@ -685,6 +685,10 @@ export interface RecordFieldInfo {
 	max?: number;
 	min?: number;
 	decimals?: number;
+	/** The upload limit of an image or a file. */
+	max_mb?: number;
+	/** The kinds of a file: image, pdf, text, csv, json, zip, audio, video. */
+	accept?: string[];
 }
 
 export interface RecordTypeInfo {

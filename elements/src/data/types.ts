@@ -25,6 +25,8 @@ export type RowsQuery = {
 	offset?: number;
 	/** A text term over the text fields. Only the records of an app use it. */
 	search?: string;
+	/** The view can read the fast copy of a large record type. */
+	copy?: boolean;
 };
 
 export type RowSet = {
@@ -33,6 +35,8 @@ export type RowSet = {
 	total?: number;
 	version: number;
 	asOf: string;
+	/** The rows come from a fast copy, which can be older than the records. */
+	copy?: boolean;
 };
 
 /** One data file of an index. Min and max hold the JSON form of each column that has a value. */

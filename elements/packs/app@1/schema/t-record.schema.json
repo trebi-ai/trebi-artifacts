@@ -2,7 +2,7 @@
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "https://catalog.trebi.ai/schema/app/t-record.schema.json",
 	"title": "t-record",
-	"description": "The fields of one record.",
+	"description": "The fields of one record. A picture shows small and opens large at a tap. A file shows as a link.",
 	"type": "object",
 	"properties": {
 		"records": {

@@ -253,6 +253,7 @@ An app with a `records` block has typed records that Trebi stores and checks. Th
 | GET `/<type>/aggregate` | the aggregate query | groups and totals (`records/aggregate`) |
 | GET `/apps/<name>/_trebi/live?after=<seq>&records=a,b` | WebSocket, address of the app only | live frames |
 
+- A field of a type is `{name, label, type, required, …}`. An `image` or `file` field can have `max_mb` (the upload limit), and a `file` field can have `accept`: one or more of `image`, `pdf`, `text`, `csv`, `json`, `zip`, `audio`, and `video`. The value of such a field is the path of a file of the app (see "App files").
 - A record is `{id, type, revision, created_at, updated_at, title, fields}`. The times are RFC 3339 in UTC with milliseconds. A value of `fields` is the JSON value of its field type, and a field with no value is null.
 - A write takes each value as a JSON value or as its text form. A change merges: null clears a field, and an absent key keeps it. An unknown field is `invalid`.
 - The list query has `where=<field>:<op>:<value>` (repeat it for AND), `q=<text>` (contains, no case, in the text and long text fields), `sort=-done_on,kind` (at most 3 keys; `id` is always the last key), `limit` (default 50, at most 500), `cursor`, and `count=1` (adds `total`). The ops are `eq`, `ne`, `lt`, `lte`, `gt`, `gte`, `in` (the values split at `|`), `has` (tags), `contains` (text), and `empty` (`true` or `false`). `id`, `created_at`, and `updated_at` take a filter too.
@@ -286,6 +287,41 @@ The server sends text JSON frames with `v` = `trebi-artifact/1`. The client send
 The server pings each 30 s and closes after 60 s with no pong. The close codes are 1012 for a new version and for a stop of Trebi, 1001 for an app that is gone, and 1008 when the viewer lost access. A page closes its socket when it is hidden, and opens it again with `after=<last seq>` when it shows.
 
 The runtime gives a page of an app `trebi.records(type)`, `trebi.recordTypes()`, and `trebi.live({records?, onChange, onResync?})`. `records` and `live` are null on any other page.
+
+## App files
+
+The `image` and `file` fields of a record type keep a file in the data folder of the app. These routes are on the address of the app only.
+
+| Method and path | Request | Answer |
+|---|---|---|
+| POST `/apps/<name>/_trebi/files?type=&field=` | the file itself as the body, `X-Trebi-File-Name` (URL-encoded) | 201, `{path, mime, size, sha256, width?, height?, name?, created_at, by}` |
+| GET `/apps/<name>/_trebi/files/<path>?thumb=256\|1024` | `path` is the value of the field | the file, or its JPEG thumbnail. A small picture gives the original |
+
+A record holds only `path`. An image is JPEG, PNG, WebP, or GIF. A download that is not an image or a PDF has `Content-Disposition: attachment`. The errors have the `/v1` envelope:
+
+| Code | HTTP | When |
+|---|---|---|
+| `too_large` | 413 | A file over the limit of the field, or a picture over 40 megapixels |
+| `unsupported_media_type` | 415 | A kind of file that the field does not take |
+| `invalid` | 422 | A broken picture, or a `type` or `field` that takes no file |
+| `not_found` | 404 | No such file |
+| `not_allowed` | 403 | The viewer cannot write, or cannot read the type |
+| `forbidden` | 403 | An upload from another site |
+| `rate_limited` | 429 | More than 60 uploads of one viewer in a minute |
+| `files_full` | 507 | The files of the app pass their limit |
+
+## App fast copies
+
+For a large record type, Trebi writes a sorted Parquet copy of the records. A page reads it with HTTP range reads. The elements `t-table` and `t-chart` use it above 25,000 records when the view needs single rows.
+
+| Method and path | Answer |
+|---|---|
+| GET `/apps/<name>/_trebi/snapshots/<name>.json` | `{v, name, version, as_of, rows, schema, sort, file, bytes, change_seq, building}` |
+| GET or HEAD `/apps/<name>/_trebi/snapshots/<name>/<version>.parquet` | the file, with ranges |
+
+- `file` is `<name>/<version>.parquet`. With `building: true`, Trebi makes a newer copy. An empty `file` says that there is no copy yet.
+- The columns are `id`, one for each field, `<field>_title` after each link field, `created_at`, and `updated_at`. The rows go up by `sort`, with the empty values last. A `tags` value is the JSON text of its list.
+- The errors: 404 `not_found` when the type has no copy (fewer than 25,000 records, the copy is off, or the type is too large), 403 `not_allowed` or `forbidden`, and 405 `method_not_allowed`.
 
 ## Docs
 

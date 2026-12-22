@@ -36,6 +36,16 @@ export const isOffline = (err: unknown): boolean =>
 export const messageOf = (err: unknown): string =>
 	err instanceof Error ? err.message : String(err);
 
+/** The time of the rows of a fast copy, when they are over a minute old. */
+export function dataTime(rs: RowSet): string {
+	if (!rs.copy || Date.now() - Date.parse(rs.asOf) < 60_000) return "";
+	const time = new Date(rs.asOf).toLocaleTimeString(undefined, {
+		hour: "2-digit",
+		minute: "2-digit",
+	});
+	return `Data as of ${time}`;
+}
+
 /** The rows of a query with no limit. A part of the rows gives a wrong figure. */
 export function allRows(rs: RowSet): RowSet {
 	if (rs.total !== undefined && rs.total > rs.rows.length) throw new TooManyRecords();

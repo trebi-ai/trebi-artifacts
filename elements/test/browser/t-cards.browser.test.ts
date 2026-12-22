@@ -43,7 +43,7 @@ describe("t-cards", () => {
 		const el = host.querySelector("t-cards") as HTMLElement;
 		await once(el, "load");
 		expect(el.shadowRoot?.querySelector("img")?.getAttribute("src")).toBe(
-			"_trebi/files/files/thing/p.jpg",
+			"_trebi/files/files/thing/p.jpg?thumb=256",
 		);
 	});
 });

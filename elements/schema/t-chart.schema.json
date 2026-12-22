@@ -2,7 +2,7 @@
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "https://catalog.trebi.ai/schema/t-chart.schema.json",
 	"title": "t-chart",
-	"description": "A chart of a dataset or of the records of an app. The spec is trebi-chart/1.",
+	"description": "A chart of a dataset or of the records of an app. The spec is trebi-chart/1. Single rows of more than 25,000 records come from the fast copy, with the time of its data.",
 	"type": "object",
 	"additionalProperties": false,
 	"properties": {
@@ -64,5 +64,5 @@
 		"draw": "The chart is on the screen."
 	},
 	"x-slots": [],
-	"x-parts": ["frame", "chart", "state", "skeleton", "message"]
+	"x-parts": ["frame", "chart", "state", "skeleton", "message", "time"]
 }

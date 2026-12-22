@@ -1,7 +1,7 @@
 import type { RecordRow } from "@trebi/elements";
 import { type Item, RecordsList } from "./records-list";
 
-type Literal = Omit<Item, "image" | "group">;
+type Literal = Omit<Item, "image" | "group" | "files">;
 
 const STYLE = `
 [part="list"] { display: flex; flex-direction: column; gap: 16px; }
@@ -9,6 +9,10 @@ ul { list-style: none; margin: 0; padding: 0; background: var(--t-panel); border
 li + li { border-top: 1px solid var(--t-border); }
 [part="row"] { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 12px; background: none; border: 0; border-radius: 0; }
 [part="row"]:hover { background: var(--t-accent); }
+li { display: flex; flex-wrap: wrap; align-items: center; }
+li [part="row"] { flex: 1; }
+li > a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; color: var(--t-primary); overflow-wrap: anywhere; }
+[part="row"] img { flex: none; width: 40px; height: 40px; object-fit: cover; border-radius: var(--t-radius); }
 .main { display: flex; flex: 1; min-width: 0; flex-direction: column; }
 [part="meta"] { font-size: 12px; }
 [part="group-heading"] { margin: 0 0 6px; padding: 0 12px; font-size: 13px; font-weight: 600; color: var(--t-muted-foreground); }
@@ -105,10 +109,12 @@ export class TList extends RecordsList {
 			main.append(this.span("title", item.title));
 			if (item.subtitle) main.append(this.span("subtitle", item.subtitle));
 			if (item.meta) main.append(this.span("meta", item.meta));
-			row.append(main);
+			const files = item.files ?? [];
+			row.append(...files.filter((f) => f.localName === "img"), main);
 			if (item.value) row.append(this.span("value", item.value));
 			const li = document.createElement("li");
-			li.append(row);
+			// A link cannot be inside the row, which is a control.
+			li.append(row, ...files.filter((f) => f.localName === "a"));
 			ul.append(li);
 		}
 		return ul;

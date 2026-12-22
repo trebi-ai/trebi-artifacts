@@ -2,7 +2,7 @@
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "https://catalog.trebi.ai/schema/app/t-list.schema.json",
 	"title": "t-list",
-	"description": "A list of records, or of the items that the page gives.",
+	"description": "A list of records, or of the items that the page gives. A picture opens large at a tap. A file shows as a link.",
 	"type": "object",
 	"properties": {
 		"records": {
