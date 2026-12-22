@@ -103,6 +103,7 @@ A `request` names a `capability` and a `method`. `args` is the object of the tab
 | `assets` | `list` | none | `{assets: [{path, name, mime, bytes}]}` | daemon |
 | `comments` | `list` | `{version?, state?, all_versions?}` | `{comments: [Comment], batches?: [Batch]}` | daemon |
 | `comments` | `add` | `{anchor, text, parent_id?, send?}` | the `Comment` | daemon |
+| `log` | `log.write` | `{lines: [Line]}` (see "Page log") | `{accepted}` | daemon |
 | `user` | `get` | none | `{name, role}`; `role` is `owner`, and `viewer` on a share and for a `network` viewer of an app page | daemon |
 
 - `trebi.json` declares each collection: `capabilities.db.collections.<name>.scope` is `shared` (the default) or `viewer`. A call for another collection gets `not_declared`. A document is at most 64 KiB; an artifact holds at most 10,000 documents and 16 MiB, else `too_large`.
@@ -166,6 +167,16 @@ Trebi serves a page of an app at the address of the app, `/apps/<name>/`. The pa
 - A page of an app with `records` has `db` with no declaration. A collection is a record type, a key is a record id, and a `doc` is the `fields` object of the record (`response.db.get.records`). `revision` and `updated_at` are those of the record. `db.put` replaces all fields: an absent field gets no value. `db.list` goes in id order, and `after` is an id. A failed check is `invalid` with the fields `doc.<field>`. The 16 MiB and 10,000-document limits do not apply.\n- The page has no host that shows the confirm dialog. A write that needs the approval of the person gets the error frame `confirm_required`. Its `details` is the `Confirm`. The owner sets the operation to allow on the page of the connection.
 - The page gets no host event: no `theme`, `params` or `access.changed`. The theme follows `prefers-color-scheme`. The events of the page reach nobody.
 - The runtime answers `downloads.save` with a download link. A file over 64 MiB gives `too_large`. Nobody can ask the person, so the fourth save in one minute gives `rate_limited`.
+
+## Page log
+
+An app page writes its lines to the log of the app with the method `log.write` of the capability `log` (`request.log.write`, `response.log.write`). Each page of an app description has `log` with no declaration. A `network` viewer has it. The `ready` frame of a share and of an export does not list it, and the runtime sends nothing. Each page that is not of an app description has no `log`: a call gives `not_declared`.
+
+- A call has at most 20 lines. A line is at most 2 KiB: the UTF-8 bytes of its compact JSON, with no HTML escapes. A page sends at most 60 lines in each minute. A call over a size limit is `invalid`, and a page over the rate gets `rate_limited`. `accepted` is the count of the lines that the log took.
+- A line is `{ts, level, event, msg?, trace?, err?, stack?, url?, fields?}`. `ts` is RFC 3339 in UTC. `level` is `debug`, `info`, `warn`, or `error`. `event` is `noun.verb`. `trace` is the `X-Trebi-Trace` of the answer that the line is about. `url` is the path and the hash of the page, with each id cut and no query. `fields` is an object.
+- A page sends no record content and no input values. The runtime writes `‹hidden›` for each field whose key has `password`, `secret`, `token`, `authorization`, `cookie`, or `api_key`, in any case.
+- The runtime writes these lines by itself: `page.error` (a script error or an unhandled rejection, with `err` and `stack`), `bridge.fail` (a failed bridge call, with `capability`, `method`, and `code`), `fetch.fail` (a call to the app address with no answer or a status of 500 or more, with `method`, `path`, and `status`), and `log.dropped` (`count` lines that the rate limit dropped).
+- The page code writes with `log.debug|info|warn|error(event, fields?)`. `fields.msg` becomes `msg`. An `Error` value in `fields` becomes `err` and `stack`. The runtime sends the lines each 2 s, at 20 lines, and when the page hides. A failed send makes no line.
 
 ## App chat
 

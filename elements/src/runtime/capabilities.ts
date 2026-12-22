@@ -1,4 +1,5 @@
 import { appBase, type Bridge } from "./bridge";
+import type { log } from "./log";
 import {
 	type AskResult,
 	type AssetInfo,
@@ -116,6 +117,7 @@ export interface Capabilities {
 	comments: CommentsCap;
 	user: UserCap;
 	chat: ChatCap;
+	log: typeof log;
 }
 
 export type { CapabilityName };

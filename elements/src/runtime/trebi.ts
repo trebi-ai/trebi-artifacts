@@ -12,6 +12,7 @@ import {
 	type Capabilities,
 	type DataReader,
 } from "./capabilities";
+import { log, PageLog } from "./log";
 import {
 	type CapabilityName,
 	type HostEventData,
@@ -26,6 +27,7 @@ import type { LiveHandle, LiveOptions, RecordsClient } from "./records";
 import { applyTheme, installDefaults, type ThemeRoot } from "./theme";
 
 export { actions, type PageActionSpec } from "./actions";
+export type { LogCall } from "./log";
 export type {
 	ChatFrame,
 	ChatOptions,
@@ -47,7 +49,7 @@ export type {
 	RecordsClient,
 } from "./records";
 export type { Capabilities, CapabilityName, ThemeEvent };
-export { Bridge, BridgeError };
+export { Bridge, BridgeError, log };
 
 export interface Trebi {
 	readonly protocol: typeof PROTOCOL;
@@ -194,6 +196,8 @@ export class TrebiRuntime implements Trebi {
 				return new BridgeUser(b);
 			case "chat":
 				return new BridgeChat(b);
+			case "log":
+				return log;
 		}
 		throw new BridgeError("not_declared", `unknown capability ${name}`);
 	}
@@ -222,6 +226,8 @@ export function install(win: Window = window, opts: TrebiOptions = {}): Trebi {
 	const bridge = new Bridge(win as unknown as ConstructorParameters<typeof Bridge>[0]);
 	const trebi = new TrebiRuntime(bridge, { data: contentData, ...opts });
 	win.trebi = trebi;
+	const app = appBase();
+	if (app) new PageLog(bridge, app, win as Window & typeof globalThis).start();
 	// Start the handshake now, so the theme arrives before the first paint of most pages.
 	bridge.connect().catch(() => {});
 	const auto = () => {

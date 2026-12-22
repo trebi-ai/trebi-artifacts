@@ -15,7 +15,7 @@ import (
 // Ready frame.
 //
 //nolint:gochecknoglobals // static table, never mutated
-var bridgeCaps = []Capability{CapData, CapConnectors, CapDB, CapAsk, CapDownloads, CapAssets, CapComments, CapUser, CapChat}
+var bridgeCaps = []Capability{CapData, CapConnectors, CapDB, CapAsk, CapDownloads, CapAssets, CapComments, CapUser, CapChat, CapLog}
 
 // CodeInvalidArgs is the code of args that do not decode.
 const CodeInvalidArgs = "invalid_args"
@@ -156,6 +156,10 @@ func (b *Bridge) capabilities(p Page) []Capability {
 		if guest && (c == CapComments || c == CapAsk) {
 			continue
 		}
+		// A share and an export have no log. A network viewer has one.
+		if c == CapLog && (share || p.Cap.Viewer == ViewerExport) {
+			continue
+		}
 		if !declared[c] {
 			continue
 		}
@@ -168,7 +172,7 @@ func (b *Bridge) capabilities(p Page) []Capability {
 
 // declared lists the capabilities that the manifest of the page names. A doc
 // page has comments and user with no declaration. A page of an app description
-// has user with no declaration.
+// has user and log with no declaration.
 func (p Page) declared() map[Capability]bool {
 	out := map[Capability]bool{}
 	var m *Manifest
@@ -185,7 +189,8 @@ func (p Page) declared() map[Capability]bool {
 		if _, named := m.Capabilities[string(c)]; named {
 			out[c] = true
 		} else if (c == CapComments && m.Type == KindDoc) ||
-			(c == CapUser && (m.Type == KindDoc || m.Schema == AppSchema)) {
+			(c == CapUser && (m.Type == KindDoc || m.Schema == AppSchema)) ||
+			(c == CapLog && m.Schema == AppSchema) {
 			out[c] = true
 		}
 	}

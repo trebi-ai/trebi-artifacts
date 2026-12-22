@@ -79,12 +79,18 @@ func TestContractFixtures(t *testing.T) {
 		}
 		_ = json.Unmarshal(raw, &head)
 		switch base := path.Base(p); {
+		case base == "request.log.write.json":
+			v = &Request{}
+			checkBody(t, p, raw, "args", &LogWriteArgs{})
+		case base == "response.log.write.json":
+			v = &Response{}
+			checkBody(t, p, raw, "result", &LogWriteResult{})
 		case strings.HasPrefix(base, "request.chat."):
 			v = &Request{}
-			checkChat(t, p, raw, "args", chatArgs(base))
+			checkBody(t, p, raw, "args", chatArgs(base))
 		case strings.HasPrefix(base, "response.chat."):
 			v = &Response{}
-			checkChat(t, p, raw, "result", chatResult(base))
+			checkBody(t, p, raw, "result", chatResult(base))
 		case strings.HasPrefix(p, "chat/"):
 			v = &ChatFrame{}
 			if err := decodeStrict(raw, &ChatFrame{}); err != nil {
@@ -254,9 +260,9 @@ func TestContractFixtures(t *testing.T) {
 	}
 }
 
-// checkChat decodes the args or the result of a chat fixture into its type and
+// checkBody decodes the args or the result of a fixture into its type and
 // refuses an unknown field. A nil type means that the frame has no body.
-func checkChat(t *testing.T, p string, raw []byte, key string, v any) {
+func checkBody(t *testing.T, p string, raw []byte, key string, v any) {
 	t.Helper()
 	var frame map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &frame); err != nil {
