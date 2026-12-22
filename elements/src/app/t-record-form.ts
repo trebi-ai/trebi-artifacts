@@ -35,7 +35,7 @@ output { color: var(--t-muted-foreground); }
 [part="error"], .error { font-size: 12px; color: var(--t-fail); }
 [aria-invalid="true"] { border-color: var(--t-fail); }
 [part="ai"] { font-size: 12px; font-weight: 600; color: var(--t-primary); }
-[data-ai] :is(input:not([type="checkbox"]), select, textarea) { border-color: var(--t-primary); background: var(--t-accent-soft); }
+[data-ai] :is(input:not([type="checkbox"]), select, textarea) { border-color: var(--t-primary); background-color: var(--t-accent-soft); }
 .alert { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--t-fail); }
 [part="actions"] { display: flex; justify-content: flex-end; gap: 8px; }
 [type="submit"] { background: var(--t-primary); border-color: var(--t-primary); color: var(--t-primary-foreground); font-weight: 600; }

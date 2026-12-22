@@ -16,7 +16,7 @@ const STYLE = `
 img { display: block; max-width: 100%; max-height: 320px; border-radius: var(--t-radius); }
 a { color: var(--t-primary); }
 @media ${TOUCH} {
-	a { display: inline-block; padding: 12px 0; margin: -12px 0; }
+	a { display: inline-block; min-width: 44px; min-height: 44px; padding: 12px 0; margin: -12px 0; }
 }
 `;
 

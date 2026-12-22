@@ -1,7 +1,7 @@
 import { page } from "@vitest/browser/context";
-import axe from "axe-core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import "../../src/app/index";
+import { probe } from "../../src/app/probe";
 import { installDefaults } from "../../src/runtime/theme";
 import { cleanup, mount, ready, until } from "../helpers/page";
 import { RecordsServer, record } from "../helpers/recordsServer";
@@ -112,17 +112,17 @@ describe("t-board", () => {
 
 	it("axe has no serious or critical violation in dark and light at 390, 820, and 1280 px", async () => {
 		installDefaults(document);
-		const el = await board();
+		await board();
 		for (const width of [390, 820, 1280]) {
 			await page.viewport(width, 900);
 			for (const theme of ["dark", "light"]) {
 				document.documentElement.dataset.theme = theme;
 				document.body.style.background = "var(--t-background)";
-				const { violations } = await axe.run(el);
+				const { findings } = await probe({ targets: false, axe: true });
 				expect(
-					violations
-						.filter((v) => v.impact === "serious" || v.impact === "critical")
-						.map((v) => `${theme} ${width} ${v.id} ${v.nodes[0]?.html}`),
+					findings
+						.filter((f) => f.kind === "axe")
+						.map((f) => `${theme} ${width} ${f.rule} ${f.target}`),
 				).toEqual([]);
 			}
 		}

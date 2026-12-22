@@ -1,0 +1,23 @@
+[
+	{ "name": "History", "type": "list", "record": "service", "sort": "-done_on" },
+	{ "name": "Schedule", "type": "calendar", "record": "service", "date": "done_on" },
+	{
+		"name": "Status",
+		"type": "board",
+		"record": "service",
+		"column": "status",
+		"sort": "-done_on",
+		"where": { "done_on": { "gte": "2026-11-01" } }
+	},
+	{
+		"name": "Spend",
+		"type": "chart",
+		"record": "service",
+		"x": "done_on:month",
+		"y": "sum(cost)",
+		"kpis": [
+			{ "label": "Spent", "value": "sum(cost)" },
+			{ "label": "Services", "value": "count()" }
+		]
+	}
+]

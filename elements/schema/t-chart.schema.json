@@ -60,7 +60,9 @@
 			"spec": "{\"mark\": \"bar\", \"x\": {\"field\": \"done_on\", \"timeUnit\": \"month\"}, \"y\": {\"field\": \"cost\", \"aggregate\": \"sum\"}}"
 		}
 	],
-	"x-events": ["draw"],
+	"x-events": {
+		"draw": "The chart is on the screen."
+	},
 	"x-slots": [],
 	"x-parts": ["frame", "chart", "state", "skeleton", "message"]
 }

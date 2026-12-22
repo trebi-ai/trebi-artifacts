@@ -74,6 +74,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install chromium webkit
       - run: pnpm test:browser
+      - run: pnpm build && pnpm test:app
 
   # The committed packs must equal a fresh build.
   packs:

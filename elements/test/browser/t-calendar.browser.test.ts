@@ -1,7 +1,7 @@
 import { page, userEvent } from "@vitest/browser/context";
-import axe from "axe-core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import "../../src/app/index";
+import { probe } from "../../src/app/probe";
 import type { TCalendar } from "../../src/app/t-calendar";
 import { installDefaults } from "../../src/runtime/theme";
 import { cleanup, mount, ready, until } from "../helpers/page";
@@ -121,11 +121,11 @@ describe("t-calendar", () => {
 			for (const theme of ["dark", "light"]) {
 				document.documentElement.dataset.theme = theme;
 				document.body.style.background = "var(--t-background)";
-				const { violations } = await axe.run(el);
+				const { findings } = await probe({ targets: false, axe: true });
 				expect(
-					violations
-						.filter((v) => v.impact === "serious" || v.impact === "critical")
-						.map((v) => `${theme} ${width} ${v.id} ${v.nodes[0]?.html}`),
+					findings
+						.filter((f) => f.kind === "axe")
+						.map((f) => `${theme} ${width} ${f.rule} ${f.target}`),
 				).toEqual([]);
 			}
 		}

@@ -211,7 +211,8 @@ if (!existsSync(path.join(ssrDist, "chart.js"))) {
 
 // The pack app@1. It imports elements@1 by URL, so its figure has its own code only.
 const appDist = path.join(root, "dist-app");
-const appBudgets = { "index.js": 34 * 1024 };
+// views.js counts with index.js, which it imports. probe.js is for a check and not for a page.
+const appBudgets = { "index.js": 34 * 1024, "views.js": 40 * 1024, "probe.js": 4 * 1024 };
 for (const [entry, limit] of Object.entries(appBudgets)) {
 	if (!existsSync(path.join(appDist, entry))) {
 		console.log(`FAIL dist-app/${entry} is missing. Run pnpm build first.`);
@@ -225,6 +226,17 @@ for (const [entry, limit] of Object.entries(appBudgets)) {
 		limit,
 		files.length,
 	);
+}
+
+// The lazy chunks of app@1: the icon set of apps, and axe-core for the probe.
+for (const [prefix, limit] of Object.entries({ icons: 24 * 1024, axe: 232 * 1024 })) {
+	const dir = path.join(appDist, "chunks");
+	const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.startsWith(`${prefix}-`)) : [];
+	if (files.length === 1) report(`app@1 ${prefix}`, gz(`chunks/${files[0]}`, appDist), limit, 1);
+	else {
+		console.log(`FAIL app@1 chunks/${prefix}-*: ${files.length} chunks`);
+		failed = true;
+	}
 }
 
 // The chat is the largest part of the kit, so its own code has a budget of minified bytes.

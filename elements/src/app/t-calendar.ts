@@ -50,6 +50,7 @@ li + li { border-top: 1px solid var(--t-border); }
 .none { margin: 0; padding: 16px; text-align: center; }
 @media ${TOUCH} {
 	td button[part="item"] { min-height: 44px; }
+	[part="prev"], [part="next"] { min-width: 44px; }
 }
 `;
 

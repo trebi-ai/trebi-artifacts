@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Car care</title>
+<script type="module" src="/_t/app@1/index.js"></script>
+</head>
+<body>
+<t-app title="Car care" icon="car" nav='[
+	{"id":"history","label":"History","icon":"list"},
+	{"id":"schedule","label":"Schedule","icon":"calendar"},
+	{"id":"status","label":"Status","icon":"board"},
+	{"id":"spend","label":"Spend","icon":"chart-column"}]'>
+	<t-action slot="actions" variant="primary" icon="plus" href="#/history/new">Add</t-action>
+	<section data-view="history">
+		<t-list records="service" sort="-done_on" meta-fields='["car","done_on"]' value-field="cost" href="#/history/{id}"></t-list>
+	</section>
+	<section data-view="schedule" hidden>
+		<t-calendar records="service" date-field="done_on" subtitle-field="car" href="#/schedule/{id}"></t-calendar>
+	</section>
+	<section data-view="status" hidden>
+		<t-board records="service" column-field="status" subtitle-field="car" where='{"done_on":{"gte":"2026-11-01"}}' href="#/status/{id}"></t-board>
+	</section>
+	<section data-view="spend" hidden>
+		<t-kpi records="service" value="sum(cost)" format="money:BRL" label="Spent"></t-kpi>
+		<t-chart records="service" spec='{"mark":"bar","x":{"field":"done_on","timeUnit":"month","title":"Date"},"y":{"field":"cost","aggregate":"sum","title":"Cost","format":"money:BRL"}}'></t-chart>
+	</section>
+	<div slot="detail" hidden>
+		<t-record records="service"></t-record>
+	</div>
+	<t-sheet heading="Add a service"></t-sheet>
+</t-app>
+<script type="module">
+const app = document.querySelector("t-app");
+const detail = app.querySelector("[slot=detail]");
+const record = detail.querySelector("t-record");
+const sheet = app.querySelector("t-sheet");
+
+function show() {
+	const { view, id, mode } = app.route;
+	for (const s of app.querySelectorAll("section[data-view]")) s.hidden = s.dataset.view !== view;
+	detail.hidden = !id;
+	if (id) record.setAttribute("record-id", id);
+	sheet.replaceChildren();
+	if (mode === "new") {
+		const form = document.createElement("t-record-form");
+		form.setAttribute("records", "service");
+		for (const name of ["saved", "cancel"]) form.addEventListener(name, () => app.navigate({}));
+		sheet.append(form);
+		sheet.show();
+	} else sheet.close();
+}
+
+sheet.addEventListener("close", (e) => e.detail?.reason !== "api" && app.navigate({}));
+app.addEventListener("route", show);
+customElements.whenDefined("t-app").then(show);
+</script>
+</body>
+</html>

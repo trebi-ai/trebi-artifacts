@@ -1,0 +1,800 @@
+{
+	"types": [
+		{
+			"name": "car",
+			"label": "Cars",
+			"title": "name",
+			"sort": "name",
+			"count": 3,
+			"fields": [
+				{
+					"name": "name",
+					"label": "",
+					"type": "text",
+					"required": true
+				},
+				{
+					"name": "plate",
+					"label": "",
+					"type": "text",
+					"required": false
+				},
+				{
+					"name": "photo",
+					"label": "",
+					"type": "image",
+					"required": false
+				}
+			]
+		},
+		{
+			"name": "service",
+			"label": "Services",
+			"title": "kind",
+			"sort": "-done_on",
+			"count": 57,
+			"fields": [
+				{
+					"name": "kind",
+					"label": "",
+					"type": "choice",
+					"required": true,
+					"options": [
+						"Oil change",
+						"Tire rotation",
+						"Brake pads",
+						"Inspection",
+						"Battery",
+						"Air filter"
+					]
+				},
+				{
+					"name": "car",
+					"label": "",
+					"type": "link",
+					"required": false,
+					"to": "car"
+				},
+				{
+					"name": "done_on",
+					"label": "Date",
+					"type": "date",
+					"required": false
+				},
+				{
+					"name": "status",
+					"label": "",
+					"type": "choice",
+					"required": false,
+					"options": ["Planned", "Booked", "Done"]
+				},
+				{
+					"name": "cost",
+					"label": "",
+					"type": "money",
+					"required": false,
+					"currency": "BRL"
+				},
+				{
+					"name": "odometer_km",
+					"label": "Odometer",
+					"type": "number",
+					"required": false,
+					"unit": "km",
+					"decimals": 0,
+					"min": 0
+				},
+				{
+					"name": "note",
+					"label": "",
+					"type": "long_text",
+					"required": false
+				}
+			]
+		}
+	],
+	"records": [
+		{ "type": "car", "id": "car_1", "fields": { "name": "Family wagon", "plate": "BRA2E19" } },
+		{ "type": "car", "id": "car_2", "fields": { "name": "City hatch", "plate": "QXP7C40" } },
+		{ "type": "car", "id": "car_3", "fields": { "name": "Work pickup", "plate": "RTM5A02" } },
+		{
+			"type": "service",
+			"id": "svc_1",
+			"fields": {
+				"kind": "Oil change",
+				"car": "car_1",
+				"done_on": "2027-01-08",
+				"status": "Planned",
+				"cost": 320,
+				"odometer_km": 84000,
+				"note": "Ask for the old parts."
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_2",
+			"fields": {
+				"kind": "Tire rotation",
+				"car": "car_2",
+				"done_on": "2027-01-01",
+				"status": "Planned",
+				"cost": 190,
+				"odometer_km": 83390
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_3",
+			"fields": {
+				"kind": "Brake pads",
+				"car": "car_3",
+				"done_on": "2026-12-25",
+				"status": "Booked",
+				"cost": 660,
+				"odometer_km": 82780
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_4",
+			"fields": {
+				"kind": "Inspection",
+				"car": "car_1",
+				"done_on": "2026-12-18",
+				"status": "Booked",
+				"cost": 180,
+				"odometer_km": 82170
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_5",
+			"fields": {
+				"kind": "Battery",
+				"car": "car_2",
+				"done_on": "2026-12-11",
+				"status": "Done",
+				"cost": 760,
+				"odometer_km": 81560,
+				"note": "Ask for the old parts."
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_6",
+			"fields": {
+				"kind": "Air filter",
+				"car": "car_3",
+				"done_on": "2026-12-04",
+				"status": "Done",
+				"cost": 95,
+				"odometer_km": 80950
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_7",
+			"fields": {
+				"kind": "Oil change",
+				"car": "car_1",
+				"done_on": "2026-11-27",
+				"status": "Done",
+				"cost": 330,
+				"odometer_km": 80340
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_8",
+			"fields": {
+				"kind": "Tire rotation",
+				"car": "car_2",
+				"done_on": "2026-11-20",
+				"status": "Done",
+				"cost": 200,
+				"odometer_km": 79730
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_9",
+			"fields": {
+				"kind": "Brake pads",
+				"car": "car_3",
+				"done_on": "2026-11-13",
+				"status": "Done",
+				"cost": 670,
+				"odometer_km": 79120,
+				"note": "Ask for the old parts."
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_10",
+			"fields": {
+				"kind": "Inspection",
+				"car": "car_1",
+				"done_on": "2026-11-06",
+				"status": "Done",
+				"cost": 190,
+				"odometer_km": 78510
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_11",
+			"fields": {
+				"kind": "Battery",
+				"car": "car_2",
+				"done_on": "2026-10-30",
+				"status": "Done",
+				"cost": 720,
+				"odometer_km": 77900
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_12",
+			"fields": {
+				"kind": "Air filter",
+				"car": "car_3",
+				"done_on": "2026-10-23",
+				"status": "Done",
+				"cost": 105,
+				"odometer_km": 77290
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_13",
+			"fields": {
+				"kind": "Oil change",
+				"car": "car_1",
+				"done_on": "2026-10-16",
+				"status": "Done",
+				"cost": 340,
+				"odometer_km": 76680,
+				"note": "Ask for the old parts."
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_14",
+			"fields": {
+				"kind": "Tire rotation",
+				"car": "car_2",
+				"done_on": "2026-10-09",
+				"status": "Done",
+				"cost": 210,
+				"odometer_km": 76070
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_15",
+			"fields": {
+				"kind": "Brake pads",
+				"car": "car_3",
+				"done_on": "2026-10-02",
+				"status": "Done",
+				"cost": 680,
+				"odometer_km": 75460
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_16",
+			"fields": {
+				"kind": "Inspection",
+				"car": "car_1",
+				"done_on": "2026-09-25",
+				"status": "Done",
+				"cost": 150,
+				"odometer_km": 74850
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_17",
+			"fields": {
+				"kind": "Battery",
+				"car": "car_2",
+				"done_on": "2026-09-18",
+				"status": "Done",
+				"cost": 730,
+				"odometer_km": 74240,
+				"note": "Ask for the old parts."
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_18",
+			"fields": {
+				"kind": "Air filter",
+				"car": "car_3",
+				"done_on": "2026-09-11",
+				"status": "Done",
+				"cost": 115,
+				"odometer_km": 73630
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_19",
+			"fields": {
+				"kind": "Oil change",
+				"car": "car_1",
+				"done_on": "2026-09-04",
+				"status": "Done",
+				"cost": 350,
+				"odometer_km": 73020
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_20",
+			"fields": {
+				"kind": "Tire rotation",
+				"car": "car_2",
+				"done_on": "2026-08-28",
+				"status": "Done",
+				"cost": 220,
+				"odometer_km": 72410
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_21",
+			"fields": {
+				"kind": "Brake pads",
+				"car": "car_3",
+				"done_on": "2026-08-21",
+				"status": "Done",
+				"cost": 640,
+				"odometer_km": 71800,
+				"note": "Ask for the old parts."
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_22",
+			"fields": {
+				"kind": "Inspection",
+				"car": "car_1",
+				"done_on": "2026-08-14",
+				"status": "Done",
+				"cost": 160,
+				"odometer_km": 71190
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_23",
+			"fields": {
+				"kind": "Battery",
+				"car": "car_2",
+				"done_on": "2026-08-07",
+				"status": "Done",
+				"cost": 740,
+				"odometer_km": 70580
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_24",
+			"fields": {
+				"kind": "Air filter",
+				"car": "car_3",
+				"done_on": "2026-07-31",
+				"status": "Done",
+				"cost": 125,
+				"odometer_km": 69970
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_25",
+			"fields": {
+				"kind": "Oil change",
+				"car": "car_1",
+				"done_on": "2026-07-24",
+				"status": "Done",
+				"cost": 360,
+				"odometer_km": 69360,
+				"note": "Ask for the old parts."
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_26",
+			"fields": {
+				"kind": "Tire rotation",
+				"car": "car_2",
+				"done_on": "2026-07-17",
+				"status": "Done",
+				"cost": 180,
+				"odometer_km": 68750
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_27",
+			"fields": {
+				"kind": "Brake pads",
+				"car": "car_3",
+				"done_on": "2026-07-10",
+				"status": "Done",
+				"cost": 650,
+				"odometer_km": 68140
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_28",
+			"fields": {
+				"kind": "Inspection",
+				"car": "car_1",
+				"done_on": "2026-07-03",
+				"status": "Done",
+				"cost": 170,
+				"odometer_km": 67530
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_29",
+			"fields": {
+				"kind": "Battery",
+				"car": "car_2",
+				"done_on": "2026-06-26",
+				"status": "Done",
+				"cost": 750,
+				"odometer_km": 66920,
+				"note": "Ask for the old parts."
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_30",
+			"fields": {
+				"kind": "Air filter",
+				"car": "car_3",
+				"done_on": "2026-06-19",
+				"status": "Done",
+				"cost": 135,
+				"odometer_km": 66310
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_31",
+			"fields": {
+				"kind": "Oil change",
+				"car": "car_1",
+				"done_on": "2026-06-12",
+				"status": "Done",
+				"cost": 320,
+				"odometer_km": 65700
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_32",
+			"fields": {
+				"kind": "Tire rotation",
+				"car": "car_2",
+				"done_on": "2026-06-05",
+				"status": "Done",
+				"cost": 190,
+				"odometer_km": 65090
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_33",
+			"fields": {
+				"kind": "Brake pads",
+				"car": "car_3",
+				"done_on": "2026-05-29",
+				"status": "Done",
+				"cost": 660,
+				"odometer_km": 64480,
+				"note": "Ask for the old parts."
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_34",
+			"fields": {
+				"kind": "Inspection",
+				"car": "car_1",
+				"done_on": "2026-05-22",
+				"status": "Done",
+				"cost": 180,
+				"odometer_km": 63870
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_35",
+			"fields": {
+				"kind": "Battery",
+				"car": "car_2",
+				"done_on": "2026-05-15",
+				"status": "Done",
+				"cost": 760,
+				"odometer_km": 63260
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_36",
+			"fields": {
+				"kind": "Air filter",
+				"car": "car_3",
+				"done_on": "2026-05-08",
+				"status": "Done",
+				"cost": 95,
+				"odometer_km": 62650
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_37",
+			"fields": {
+				"kind": "Oil change",
+				"car": "car_1",
+				"done_on": "2026-05-01",
+				"status": "Done",
+				"cost": 330,
+				"odometer_km": 62040,
+				"note": "Ask for the old parts."
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_38",
+			"fields": {
+				"kind": "Tire rotation",
+				"car": "car_2",
+				"done_on": "2026-04-24",
+				"status": "Done",
+				"cost": 200,
+				"odometer_km": 61430
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_39",
+			"fields": {
+				"kind": "Brake pads",
+				"car": "car_3",
+				"done_on": "2026-04-17",
+				"status": "Done",
+				"cost": 670,
+				"odometer_km": 60820
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_40",
+			"fields": {
+				"kind": "Inspection",
+				"car": "car_1",
+				"done_on": "2026-04-10",
+				"status": "Done",
+				"cost": 190,
+				"odometer_km": 60210
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_41",
+			"fields": {
+				"kind": "Battery",
+				"car": "car_2",
+				"done_on": "2026-04-03",
+				"status": "Done",
+				"cost": 720,
+				"odometer_km": 59600,
+				"note": "Ask for the old parts."
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_42",
+			"fields": {
+				"kind": "Air filter",
+				"car": "car_3",
+				"done_on": "2026-03-27",
+				"status": "Done",
+				"cost": 105,
+				"odometer_km": 58990
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_43",
+			"fields": {
+				"kind": "Oil change",
+				"car": "car_1",
+				"done_on": "2026-03-20",
+				"status": "Done",
+				"cost": 340,
+				"odometer_km": 58380
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_44",
+			"fields": {
+				"kind": "Tire rotation",
+				"car": "car_2",
+				"done_on": "2026-03-13",
+				"status": "Done",
+				"cost": 210,
+				"odometer_km": 57770
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_45",
+			"fields": {
+				"kind": "Brake pads",
+				"car": "car_3",
+				"done_on": "2026-03-06",
+				"status": "Done",
+				"cost": 680,
+				"odometer_km": 57160,
+				"note": "Ask for the old parts."
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_46",
+			"fields": {
+				"kind": "Inspection",
+				"car": "car_1",
+				"done_on": "2026-02-27",
+				"status": "Done",
+				"cost": 150,
+				"odometer_km": 56550
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_47",
+			"fields": {
+				"kind": "Battery",
+				"car": "car_2",
+				"done_on": "2026-02-20",
+				"status": "Done",
+				"cost": 730,
+				"odometer_km": 55940
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_48",
+			"fields": {
+				"kind": "Air filter",
+				"car": "car_3",
+				"done_on": "2026-02-13",
+				"status": "Done",
+				"cost": 115,
+				"odometer_km": 55330
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_49",
+			"fields": {
+				"kind": "Oil change",
+				"car": "car_1",
+				"done_on": "2026-02-06",
+				"status": "Done",
+				"cost": 350,
+				"odometer_km": 54720,
+				"note": "Ask for the old parts."
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_50",
+			"fields": {
+				"kind": "Tire rotation",
+				"car": "car_2",
+				"done_on": "2026-01-30",
+				"status": "Done",
+				"cost": 220,
+				"odometer_km": 54110
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_51",
+			"fields": {
+				"kind": "Brake pads",
+				"car": "car_3",
+				"done_on": "2026-01-23",
+				"status": "Done",
+				"cost": 640,
+				"odometer_km": 53500
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_52",
+			"fields": {
+				"kind": "Inspection",
+				"car": "car_1",
+				"done_on": "2026-01-16",
+				"status": "Done",
+				"cost": 160,
+				"odometer_km": 52890
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_53",
+			"fields": {
+				"kind": "Battery",
+				"car": "car_2",
+				"done_on": "2026-01-09",
+				"status": "Done",
+				"cost": 740,
+				"odometer_km": 52280,
+				"note": "Ask for the old parts."
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_54",
+			"fields": {
+				"kind": "Air filter",
+				"car": "car_3",
+				"done_on": "2026-01-02",
+				"status": "Done",
+				"cost": 125,
+				"odometer_km": 51670
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_55",
+			"fields": {
+				"kind": "Oil change",
+				"car": "car_1",
+				"done_on": "2025-12-26",
+				"status": "Done",
+				"cost": 360,
+				"odometer_km": 51060
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_56",
+			"fields": {
+				"kind": "Tire rotation",
+				"car": "car_2",
+				"done_on": "2025-12-19",
+				"status": "Done",
+				"cost": 180,
+				"odometer_km": 50450
+			}
+		},
+		{
+			"type": "service",
+			"id": "svc_57",
+			"fields": {
+				"kind": "Brake pads",
+				"car": "car_3",
+				"done_on": "2025-12-12",
+				"status": "Done",
+				"cost": 650,
+				"odometer_km": 49840,
+				"note": "Ask for the old parts."
+			}
+		}
+	]
+}
