@@ -400,3 +400,23 @@ func TestManifestSchemaFixtures(t *testing.T) {
 		t.Fatalf("schema capabilities %v differ from the parser %v", got, capabilityKeys)
 	}
 }
+
+func TestParseManifestAppViews(t *testing.T) {
+	t.Parallel()
+	head := `{"schema":"trebi-app/1","kind":"app","title":"Notes","views":`
+	m, errs := ParseManifest([]byte(head + `[{"name":"All","type":"list","record":"note"}]}`))
+	if len(errs) > 0 || m.Entry != "" || len(m.Views) == 0 {
+		t.Fatalf("views with no entry: %v", errs)
+	}
+	for body, field := range map[string]string{
+		head + `[]}`:                        "manifest.entry",
+		head + `{},"entry":"index.html"}`:   "manifest.views",
+		`{"entry":"index.html","views":[]}`: "manifest.views",
+		`{"views":[{}]}`:                    "manifest.entry",
+	} {
+		_, errs := ParseManifest([]byte(body))
+		if !slices.ContainsFunc(errs, func(e FieldError) bool { return e.Field == field }) {
+			t.Errorf("%s: %v, want an error on %s", body, errs, field)
+		}
+	}
+}

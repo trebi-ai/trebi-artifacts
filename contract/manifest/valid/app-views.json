@@ -1,0 +1,4 @@
+{"schema":"trebi-app/1","kind":"app","title":"Car care",
+ "records":{"service":{"label":"Services","title":"kind","fields":{
+  "kind":{"type":"choice","options":["Oil","Tires"],"required":true},"done_on":{"type":"date"}}}},
+ "views":[{"name":"History","type":"list","record":"service","sort":"-done_on"}]}

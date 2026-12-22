@@ -1,0 +1,2 @@
+{"schema":"trebi-app/1","kind":"app","title":"Car care","entry":"index.html",
+ "views":{"name":"History","type":"list","record":"service"}}

@@ -44,7 +44,8 @@ const AppSchema = "trebi-app/1"
 // use them yet. Icon is the path of the picture of the tab of the host page.
 // With the schema AppSchema, the manifest is an app description: Kind, Title,
 // and Description name it, and Runtime, Tools, Service, Data, Access, Skill,
-// Secrets, Records, and Design stay raw. Only trebi reads the app blocks.
+// Secrets, Records, Views, and Design stay raw. Only trebi reads the app
+// blocks. An app with views needs no entry: Trebi then shows the views page.
 type Manifest struct {
 	Schema       string                     `json:"schema,omitempty"`
 	Type         Kind                       `json:"type"`
@@ -67,12 +68,13 @@ type Manifest struct {
 	Skill        string                     `json:"skill,omitempty"`
 	Secrets      json.RawMessage            `json:"secrets,omitempty"`
 	Records      json.RawMessage            `json:"records,omitempty"`
+	Views        json.RawMessage            `json:"views,omitempty"`
 }
 
 // appKeys are the keys that only an app description uses.
 //
 //nolint:gochecknoglobals // static table, never mutated
-var appKeys = []string{"kind", "title", "description", "design", "runtime", "tools", "service", "data", "access", "skill", "secrets", "records"}
+var appKeys = []string{"kind", "title", "description", "design", "runtime", "tools", "service", "data", "access", "skill", "secrets", "records", "views"}
 
 // appCapabilityKeys are the capabilities that an app description can declare.
 //
@@ -144,6 +146,9 @@ func ParseManifest(data []byte) (*Manifest, []FieldError) {
 		if set("records") && m.Records[0] != '{' {
 			errs = append(errs, FieldError{Field: "manifest.records", Message: "must be an object of record types"})
 		}
+		if set("views") && json.Unmarshal(m.Views, new([]json.RawMessage)) != nil {
+			errs = append(errs, FieldError{Field: "manifest.views", Message: "must be a list of views"})
+		}
 		// The page-only blocks give no second error.
 		m.Elements, m.Datasets, m.Params, m.Report = "", nil, nil, nil
 	default:
@@ -170,7 +175,9 @@ func ParseManifest(data []byte) (*Manifest, []FieldError) {
 		errs = append(errs, FieldError{Field: "manifest.type", Message: fmt.Sprintf("unknown type %q; use app, doc, or canvas", m.Type)})
 	}
 	if m.Entry == "" {
-		errs = append(errs, FieldError{Field: "manifest.entry", Message: "is required"})
+		if !app || !m.hasViews() {
+			errs = append(errs, FieldError{Field: "manifest.entry", Message: "is required"})
+		}
 	} else if msg := pathProblem(m.Entry); msg != "" {
 		errs = append(errs, FieldError{Field: "manifest.entry", Message: fmt.Sprintf("%q %s", m.Entry, msg)})
 	}
@@ -674,11 +681,20 @@ func checkRefs(v any, params map[string]bool) string {
 	return ""
 }
 
-// resolveEntry finds the entry of a bundle. The manifest names it. Without
-// a manifest the entry is the only file, else index.html.
+// hasViews reports a list of views that is not empty.
+func (m *Manifest) hasViews() bool {
+	var views []json.RawMessage
+	return json.Unmarshal(m.Views, &views) == nil && len(views) > 0
+}
+
+// resolveEntry finds the entry of a bundle. The manifest names it. An app
+// with views and no entry has the entry "". Without a manifest the entry is the only file, else index.html.
 func resolveEntry(m *Manifest, paths []string) (string, []FieldError) {
 	if m != nil {
 		if m.Entry == "" {
+			if m.Schema == AppSchema && m.hasViews() {
+				return "", nil
+			}
 			return "", []FieldError{{Field: "manifest.entry", Message: "is required"}}
 		}
 		if !slices.Contains(paths, m.Entry) {
