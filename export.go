@@ -493,12 +493,15 @@ type PrintOptions struct {
 	Landscape bool
 }
 
-// ShotOptions are the options of a PNG render.
+// ShotOptions are the options of a PNG render. Clip is the part of the page to
+// shoot, in CSS pixels, also beyond the viewport. Nil shoots from the top left
+// corner of the viewport.
 type ShotOptions struct {
 	Width  int
 	Height int
 	Full   bool
 	Scale  float64
+	Clip   *Box
 }
 
 // Renderer renders a page that a host serves.

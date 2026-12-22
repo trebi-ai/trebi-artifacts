@@ -1,0 +1,13 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "event",
+  "name": "comment.region",
+  "data": {
+    "box": {
+      "x": 18,
+      "y": 332,
+      "w": 524,
+      "h": 54
+    }
+  }
+}

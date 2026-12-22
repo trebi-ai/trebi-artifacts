@@ -1,0 +1,14 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "event",
+  "name": "comment.pick",
+  "data": {
+    "anchor": {
+      "canvas": {
+        "x": 1840,
+        "y": 220
+      },
+      "near": "welcome.html"
+    }
+  }
+}

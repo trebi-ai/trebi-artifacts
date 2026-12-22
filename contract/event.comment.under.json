@@ -1,0 +1,32 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "event",
+  "name": "comment.under",
+  "data": {
+    "under": [
+      {
+        "path": "body/img",
+        "tag": "img",
+        "box": {
+          "x": 300,
+          "y": 40,
+          "w": 600,
+          "h": 400
+        }
+      }
+    ],
+    "image": {
+      "path": "img/hero.png",
+      "natural": {
+        "w": 1200,
+        "h": 800
+      },
+      "box": {
+        "x": 300,
+        "y": 40,
+        "w": 380,
+        "h": 120
+      }
+    }
+  }
+}

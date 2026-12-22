@@ -1,0 +1,46 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "event",
+  "name": "comment.pick",
+  "data": {
+    "anchor": {
+      "region": {
+        "x": 18,
+        "y": 332,
+        "w": 524,
+        "h": 54
+      },
+      "under": [
+        {
+          "id": "fields",
+          "path": "body/main/form/div[1]",
+          "tag": "div",
+          "text": "Email Password",
+          "box": {
+            "x": 18,
+            "y": 332,
+            "w": 524,
+            "h": 28
+          }
+        },
+        {
+          "id": "actions",
+          "path": "body/main/form/div[2]",
+          "tag": "div",
+          "text": "Sign in Forgot password",
+          "box": {
+            "x": 18,
+            "y": 374,
+            "w": 524,
+            "h": 12
+          }
+        }
+      ],
+      "viewport": {
+        "w": 1280,
+        "h": 800
+      }
+    },
+    "live": false
+  }
+}

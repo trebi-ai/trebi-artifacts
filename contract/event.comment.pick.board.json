@@ -1,0 +1,10 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "event",
+  "name": "comment.pick",
+  "data": {
+    "anchor": {
+      "board": "welcome.html"
+    }
+  }
+}

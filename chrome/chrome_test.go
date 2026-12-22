@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"sync"
 	"testing"
 	"time"
@@ -25,6 +26,8 @@ type fakeServer struct {
 	answers map[string]string
 	events  []string
 	seen    []string
+	// params holds the params of the last frame of each method.
+	params map[string]json.RawMessage
 }
 
 func (f *fakeServer) serve(t *testing.T, r *os.File, w *os.File) {
@@ -37,14 +40,16 @@ func (f *fakeServer) serve(t *testing.T, r *os.File, w *os.File) {
 				return
 			}
 			var m struct {
-				ID     int64  `json:"id"`
-				Method string `json:"method"`
+				ID     int64           `json:"id"`
+				Method string          `json:"method"`
+				Params json.RawMessage `json:"params"`
 			}
 			if json.Unmarshal(bytes.TrimSuffix(line, []byte{0}), &m) != nil {
 				return
 			}
 			f.mu.Lock()
 			f.seen = append(f.seen, m.Method)
+			f.params[m.Method] = m.Params
 			f.mu.Unlock()
 			for _, ev := range f.events {
 				_, _ = w.Write(append([]byte(ev), 0))
@@ -58,8 +63,10 @@ func (f *fakeServer) serve(t *testing.T, r *os.File, w *os.File) {
 	}()
 }
 
-func TestConnFrames(t *testing.T) {
-	t.Parallel()
+// fakeConn makes a conn on two pipes, with a fake server at the other end. The
+// answers are by id. The test closes the pipes at its end.
+func fakeConn(t *testing.T, answers map[string]string, events ...string) (*conn, *fakeServer) {
+	t.Helper()
 	// The client writes to cw and reads from cr; the fake server reads cw
 	// through sr and writes to sw.
 	cr, sw, err := os.Pipe()
@@ -70,18 +77,30 @@ func TestConnFrames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() {
+	t.Cleanup(func() {
 		_ = cr.Close()
 		_ = sw.Close()
 		_ = sr.Close()
 		_ = cw.Close()
-	}()
-	f := &fakeServer{answers: map[string]string{
+	})
+	f := &fakeServer{answers: answers, events: events, params: map[string]json.RawMessage{}}
+	f.serve(t, sr, sw)
+	return newConn(cr, cw, 5*time.Second), f
+}
+
+// paramsOf gives the params of the last frame of the method.
+func (f *fakeServer) paramsOf(method string) json.RawMessage {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.params[method]
+}
+
+func TestConnFrames(t *testing.T) {
+	t.Parallel()
+	c, f := fakeConn(t, map[string]string{
 		"1": `{"id":1,"result":{"ok":true}}`,
 		"2": `{"id":2,"error":{"code":-32601,"message":"no method"}}`,
-	}, events: []string{`{"method":"Page.loadEventFired","params":{},"sessionId":"s1"}`}}
-	f.serve(t, sr, sw)
-	c := newConn(cr, cw, 5*time.Second)
+	}, `{"method":"Page.loadEventFired","params":{},"sessionId":"s1"}`)
 	raw, err := c.send("Test.one", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -116,6 +135,51 @@ func TestConnFrames(t *testing.T) {
 	f.mu.Unlock()
 	if fmt.Sprint(seen) != fmt.Sprint(want) {
 		t.Errorf("seen = %v, want %v", seen, want)
+	}
+}
+
+// TestPNGClipFrames: a shot with a clip sends the clip to Page.captureScreenshot
+// with captureBeyondViewport, and the scale to the device metrics. A clip with
+// no area gives the error of step clip, and no frame goes out.
+func TestPNGClipFrames(t *testing.T) {
+	t.Parallel()
+	c, f := fakeConn(t, nil)
+	clip := &artifacts.Box{X: 10, Y: 20, W: 100, H: 50}
+	if _, err := shot(c, "s1", artifacts.ShotOptions{Width: 1280, Height: 800, Scale: 2, Clip: clip}); err != nil {
+		t.Fatal(err)
+	}
+	const want = `{
+		"Emulation.setDeviceMetricsOverride": {"deviceScaleFactor": 2, "height": 800, "mobile": false, "width": 1280},
+		"Page.captureScreenshot": {"captureBeyondViewport": true, "clip": {"height": 50, "scale": 1, "width": 100, "x": 10, "y": 20}, "format": "png"}
+	}`
+	var w map[string]any
+	if err := json.Unmarshal([]byte(want), &w); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]any{}
+	for method := range w {
+		var g any
+		if err := json.Unmarshal(f.paramsOf(method), &g); err != nil {
+			t.Fatalf("%s: %v", method, err)
+		}
+		got[method] = g
+	}
+	if !reflect.DeepEqual(got, w) {
+		t.Errorf("params = %v, want %v", got, w)
+	}
+	f.mu.Lock()
+	before := len(f.seen)
+	f.mu.Unlock()
+	_, err := shot(c, "s1", artifacts.ShotOptions{Clip: &artifacts.Box{W: 0, H: 50}})
+	var e *Error
+	if !errors.As(err, &e) || e.Step != "clip" {
+		t.Errorf("err = %v, want the error of step clip", err)
+	}
+	f.mu.Lock()
+	frames := len(f.seen) - before
+	f.mu.Unlock()
+	if frames != 0 {
+		t.Errorf("a clip with no area sent %d frames", frames)
 	}
 }
 
@@ -159,5 +223,14 @@ func TestChromeLive(t *testing.T) {
 	png, err = b.PNG(context.Background(), srv.URL, artifacts.ShotOptions{Width: 200, Height: 100, Scale: 1})
 	if err != nil || !bytes.HasPrefix(png, []byte("\x89PNG")) {
 		t.Fatalf("png after print wait: %v", err)
+	}
+	// A clip of 100 by 50 at scale 2 gives a PNG of 200 by 100.
+	png, err = b.PNG(context.Background(), srv.URL, artifacts.ShotOptions{Width: 200, Height: 100, Scale: 2, Clip: &artifacts.Box{X: 10, Y: 20, W: 100, H: 50}})
+	if err != nil || !bytes.HasPrefix(png, []byte("\x89PNG")) {
+		t.Fatalf("png with a clip: %v", err)
+	}
+	w, h = binary.BigEndian.Uint32(png[16:20]), binary.BigEndian.Uint32(png[20:24])
+	if w != 200 || h != 100 {
+		t.Errorf("the clip gives %dx%d, want 200x100", w, h)
 	}
 }

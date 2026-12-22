@@ -213,16 +213,21 @@ type HostSessionSet struct {
 // /resolve. It sends the pending comments as one batch with a POST of
 // CommentSubmitArgs on URL/submit. It listens to URL/stream: each comments
 // frame holds a CommentChange. Version is the number of the open page. 0 is
-// a state in progress. Nil hides the Comment control.
+// a state in progress. Crop is the URL of the crop of a comment, with
+// {comment} in its place, for example /artifacts/<token>/comments/{comment}/crop.png.
+// The tray shows each crop as a thumbnail. Empty means no thumbnails. Nil hides
+// the Comment control.
 type HostComments struct {
 	URL     string
 	Version int
+	Crop    string
 }
 
 // HostCommentsConfig is the comments route in the config of the host page.
 type HostCommentsConfig struct {
 	URL     string `json:"url"`
 	Version int    `json:"version"`
+	Crop    string `json:"crop,omitempty"`
 }
 
 // HostConfig is the JSON that the host page reads at the marker. V is 1.
@@ -278,8 +283,10 @@ const hostMarker = "<!--trebi:host-->"
 // route and the snapshot route. The share route, the session route and the
 // comments route also list their folder with a slash, so that the calls to
 // their children pass. The addresses of the version picker are not routes
-// that the page calls: the browser goes to them.
-func hostCSP(origin string, connect []string, cap string) string {
+// that the page calls: the browser goes to them. images lists the folders of
+// the images that the page shows, from the root of the origin: the crops of
+// the comments.
+func hostCSP(origin string, connect []string, cap string, images []string) string {
 	srcs := make([]string, 0, len(connect))
 	for _, route := range connect {
 		if route != "" {
@@ -290,13 +297,17 @@ func hostCSP(origin string, connect []string, cap string) string {
 	if len(srcs) > 0 {
 		connectSrc = strings.Join(srcs, " ")
 	}
+	imgSrc := "data: " + origin + "/_t/"
+	for _, route := range images {
+		imgSrc += " " + origin + route
+	}
 	return strings.Join([]string{
 		"default-src 'none'",
 		"script-src " + origin + "/_t/",
 		"style-src " + origin + "/_t/ 'unsafe-inline'",
 		"connect-src " + connectSrc,
 		"frame-src " + origin + "/a/" + cap + "/",
-		"img-src data: " + origin + "/_t/",
+		"img-src " + imgSrc,
 		"base-uri 'none'",
 		"form-action 'none'",
 	}, "; ")
@@ -375,10 +386,11 @@ func (h *Host) ServeHost(w http.ResponseWriter, r *http.Request, token string, o
 		sessionURL = strings.ReplaceAll(o.Session.URL, "{id}", c.ArtifactID)
 		cfg.Session = &HostSessionConfig{URL: sessionURL}
 	}
-	var commentsURL string
+	var commentsURL, cropURL string
 	if o.Comments != nil && o.Comments.URL != "" {
 		commentsURL = strings.ReplaceAll(o.Comments.URL, "{id}", c.ArtifactID)
-		cfg.Comments = &HostCommentsConfig{URL: commentsURL, Version: o.Comments.Version}
+		cropURL = strings.ReplaceAll(o.Comments.Crop, "{id}", c.ArtifactID)
+		cfg.Comments = &HostCommentsConfig{URL: commentsURL, Version: o.Comments.Version, Crop: cropURL}
 	}
 	if v.Manifest != nil && v.Manifest.Icon != "" {
 		cfg.Icon = h.iconOf(r.Context(), v)
@@ -412,7 +424,12 @@ func (h *Host) ServeHost(w http.ResponseWriter, r *http.Request, token string, o
 		connect = append(connect, commentsURL, commentsURL+"/")
 	}
 	connect = append(connect, o.Snapshot)
-	hdr.Set("Content-Security-Policy", hostCSP(scheme+"://"+host, connect, token))
+	// The tray shows the crops: the folder of the crop route is a source of images.
+	var images []string
+	if prefix, _, ok := strings.Cut(cropURL, "{comment}"); ok {
+		images = []string{prefix}
+	}
+	hdr.Set("Content-Security-Policy", hostCSP(scheme+"://"+host, connect, token, images))
 	hdr.Set("X-Content-Type-Options", "nosniff")
 	hdr.Set("Referrer-Policy", "no-referrer")
 	hdr.Set("X-Frame-Options", "DENY")

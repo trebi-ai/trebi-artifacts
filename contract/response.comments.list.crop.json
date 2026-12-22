@@ -1,0 +1,116 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "response",
+  "id": "m1",
+  "result": {
+    "comments": [
+      {
+        "id": "c21",
+        "artifact_id": "art_01jh8x5k2m9q4r7t0v3w6y1z2a",
+        "version": 3,
+        "anchor": {
+          "point": {
+            "path": "img/hero.png",
+            "natural": {
+              "w": 1200,
+              "h": 800
+            },
+            "x": 412,
+            "y": 96,
+            "fx": 0.3433333333333333,
+            "fy": 0.12
+          },
+          "element": {
+            "path": "body/main/img",
+            "tag": "img",
+            "box": {
+              "x": 18,
+              "y": 40,
+              "w": 600,
+              "h": 400
+            }
+          },
+          "viewport": {
+            "w": 1280,
+            "h": 800
+          }
+        },
+        "text": "This circle looks like a logo.",
+        "author_kind": "user",
+        "author": "you",
+        "state": "pending",
+        "crop": {
+          "state": "queued"
+        },
+        "orphaned": false,
+        "revision": 1,
+        "created_at": "2026-12-21T10:00:00Z",
+        "updated_at": "2026-12-21T10:00:00Z"
+      },
+      {
+        "id": "c22",
+        "artifact_id": "art_01jh8x5k2m9q4r7t0v3w6y1z2a",
+        "version": 3,
+        "anchor": {
+          "board": "welcome.html",
+          "region": {
+            "x": 18,
+            "y": 332,
+            "w": 524,
+            "h": 54
+          },
+          "under": [
+            {
+              "id": "fields",
+              "path": "body/form/div[1]",
+              "tag": "div",
+              "box": {
+                "x": 18,
+                "y": 332,
+                "w": 524,
+                "h": 28
+              }
+            }
+          ]
+        },
+        "text": "Too much air between the inputs and the buttons.",
+        "author_kind": "user",
+        "author": "you",
+        "state": "pending",
+        "crop": {
+          "state": "ready",
+          "w": 1144,
+          "h": 204
+        },
+        "orphaned": false,
+        "revision": 1,
+        "created_at": "2026-12-21T10:02:00Z",
+        "updated_at": "2026-12-21T10:02:00Z"
+      },
+      {
+        "id": "c23",
+        "artifact_id": "art_01jh8x5k2m9q4r7t0v3w6y1z2a",
+        "version": 3,
+        "anchor": {
+          "canvas": {
+            "x": 1840,
+            "y": 220
+          },
+          "near": "welcome.html"
+        },
+        "text": "Add a board here for the error state.",
+        "author_kind": "user",
+        "author": "you",
+        "state": "pending",
+        "crop": {
+          "state": "none",
+          "reason": "A canvas position has no crop."
+        },
+        "orphaned": false,
+        "revision": 1,
+        "created_at": "2026-12-21T10:03:00Z",
+        "updated_at": "2026-12-21T10:03:00Z"
+      }
+    ]
+  }
+}

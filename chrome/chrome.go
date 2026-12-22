@@ -105,9 +105,20 @@ func (b *Browser) PDF(ctx context.Context, url string, o artifacts.PrintOptions)
 	})
 }
 
-// PNG shoots the page at url. The shot is Width by Height at Scale; Full
-// shoots the whole page.
+// PNG shoots the page at url. See shot for the options.
 func (b *Browser) PNG(ctx context.Context, url string, o artifacts.ShotOptions) ([]byte, error) {
+	return b.render(ctx, url, func(c *conn, s string) ([]byte, error) { return shot(c, s, o) })
+}
+
+// shot takes the PNG of the page of the session. The shot is Width by Height
+// at Scale; the default is 1280 by 800 at 1. Full shoots the whole page. Clip
+// shoots only that part of the page, in CSS pixels and also beyond the
+// viewport: the output is Clip.W*Scale by Clip.H*Scale pixels. Errors: an
+// *Error of step clip when the clip has no area.
+func shot(c *conn, s string, o artifacts.ShotOptions) ([]byte, error) {
+	if o.Clip != nil && (o.Clip.W <= 0 || o.Clip.H <= 0) {
+		return nil, &Error{Step: "clip", Message: "the clip has no area"}
+	}
 	width, height := o.Width, o.Height
 	if width <= 0 {
 		width = 1280
@@ -119,48 +130,50 @@ func (b *Browser) PNG(ctx context.Context, url string, o artifacts.ShotOptions) 
 	if scale <= 0 {
 		scale = 1
 	}
-	return b.render(ctx, url, func(c *conn, s string) ([]byte, error) {
-		metrics := map[string]any{"width": width, "height": height, "deviceScaleFactor": scale, "mobile": false}
-		if _, err := c.session(s, "Emulation.setDeviceMetricsOverride", metrics); err != nil {
-			return nil, err
-		}
-		capture := map[string]any{"format": "png"}
-		clip := map[string]any{"x": 0, "y": 0, "width": width, "height": height, "scale": 1}
-		if o.Full {
-			raw, err := c.session(s, "Page.getLayoutMetrics", nil)
-			if err != nil {
-				return nil, err
-			}
-			var m struct {
-				CSS struct {
-					Height float64 `json:"height"`
-				} `json:"cssContentSize"`
-			}
-			if err := json.Unmarshal(raw, &m); err != nil {
-				return nil, &Error{Step: "Page.getLayoutMetrics", Message: err.Error()}
-			}
-			if m.CSS.Height > 0 {
-				metrics["height"] = m.CSS.Height
-				clip["height"] = m.CSS.Height
-			}
-			if _, err := c.session(s, "Emulation.setDeviceMetricsOverride", metrics); err != nil {
-				return nil, err
-			}
-			capture["captureBeyondViewport"] = true
-		}
-		capture["clip"] = clip
-		raw, err := c.session(s, "Page.captureScreenshot", capture)
+	metrics := map[string]any{"width": width, "height": height, "deviceScaleFactor": scale, "mobile": false}
+	if _, err := c.session(s, "Emulation.setDeviceMetricsOverride", metrics); err != nil {
+		return nil, err
+	}
+	capture := map[string]any{"format": "png"}
+	clip := map[string]any{"x": 0, "y": 0, "width": width, "height": height, "scale": 1}
+	if o.Full {
+		raw, err := c.session(s, "Page.getLayoutMetrics", nil)
 		if err != nil {
 			return nil, err
 		}
-		var r struct {
-			Data string `json:"data"`
+		var m struct {
+			CSS struct {
+				Height float64 `json:"height"`
+			} `json:"cssContentSize"`
 		}
-		if err := json.Unmarshal(raw, &r); err != nil {
-			return nil, &Error{Step: "Page.captureScreenshot", Message: err.Error()}
+		if err := json.Unmarshal(raw, &m); err != nil {
+			return nil, &Error{Step: "Page.getLayoutMetrics", Message: err.Error()}
 		}
-		return base64.StdEncoding.DecodeString(r.Data)
-	})
+		if m.CSS.Height > 0 {
+			metrics["height"] = m.CSS.Height
+			clip["height"] = m.CSS.Height
+		}
+		if _, err := c.session(s, "Emulation.setDeviceMetricsOverride", metrics); err != nil {
+			return nil, err
+		}
+		capture["captureBeyondViewport"] = true
+	}
+	if o.Clip != nil {
+		clip = map[string]any{"x": o.Clip.X, "y": o.Clip.Y, "width": o.Clip.W, "height": o.Clip.H, "scale": 1}
+		capture["captureBeyondViewport"] = true
+	}
+	capture["clip"] = clip
+	raw, err := c.session(s, "Page.captureScreenshot", capture)
+	if err != nil {
+		return nil, err
+	}
+	var r struct {
+		Data string `json:"data"`
+	}
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return nil, &Error{Step: "Page.captureScreenshot", Message: err.Error()}
+	}
+	return base64.StdEncoding.DecodeString(r.Data)
 }
 
 // render starts the browser, opens one target at url, waits until the page is

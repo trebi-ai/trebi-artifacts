@@ -1,0 +1,35 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "event",
+  "name": "comment.pick",
+  "data": {
+    "anchor": {
+      "point": {
+        "path": "img/hero.png",
+        "natural": {
+          "w": 1200,
+          "h": 800
+        },
+        "x": 412,
+        "y": 96,
+        "fx": 0.3433333333333333,
+        "fy": 0.12
+      },
+      "element": {
+        "path": "body/main/img",
+        "tag": "img",
+        "box": {
+          "x": 18,
+          "y": 40,
+          "w": 600,
+          "h": 400
+        }
+      },
+      "viewport": {
+        "w": 1280,
+        "h": 800
+      }
+    },
+    "live": false
+  }
+}

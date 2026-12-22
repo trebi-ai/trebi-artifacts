@@ -101,6 +101,15 @@ const (
 	EventCommentProbe = "comment.probe"
 	EventCommentHit   = "comment.hit"
 	EventCommentBoxes = "comment.boxes"
+	// The canvas viewer sends EventCommentRegion to the frame of a board for
+	// the elements and the picture under a box that a person drew, and the board
+	// answers with EventCommentUnder. The host page, or the canvas viewer in
+	// Play, sends EventCommentSnapshot to a frame, and the frame answers with
+	// EventCommentSnapshotted.
+	EventCommentRegion      = "comment.region"
+	EventCommentUnder       = "comment.under"
+	EventCommentSnapshot    = "comment.snapshot"
+	EventCommentSnapshotted = "comment.snapshotted"
 )
 
 // Error codes of a bridge error frame. A code is also the code of the /v1
@@ -608,7 +617,8 @@ const (
 // has an anchor. A reply has a ParentID and the anchor of its parent. Batch is
 // the submit that sent the comment. Addressed is the version that the answer
 // of the agent names. Orphaned means that the anchor is not in the version
-// that the reader looks at.
+// that the reader looks at. Crop is the small picture of the place of the
+// comment. A reply has no crop.
 type Comment struct {
 	ID             string       `json:"id"`
 	ArtifactID     string       `json:"artifact_id"`
@@ -622,6 +632,7 @@ type Comment struct {
 	Batch          string       `json:"batch,omitempty"`
 	Addressed      int          `json:"addressed,omitempty"`
 	Orphaned       bool         `json:"orphaned"`
+	Crop           *CommentCrop `json:"crop,omitempty"`
 	ConversationID string       `json:"conversation_id,omitempty"`
 	Revision       int64        `json:"revision"`
 	CreatedAt      time.Time    `json:"created_at"`
@@ -641,12 +652,68 @@ type Batch struct {
 }
 
 // CommentNewArgs is the body of the POST that adds a comment to the comments
-// route of the host. ParentID makes a reply.
+// route of the host. ParentID makes a reply. Snapshot is a copy of the DOM of
+// the page at the comment, for the crop of the comment. A reply has none.
 type CommentNewArgs struct {
-	Version  int    `json:"version"`
-	Anchor   Anchor `json:"anchor"`
-	Text     string `json:"text"`
-	ParentID string `json:"parent_id,omitempty"`
+	Version  int          `json:"version"`
+	Anchor   Anchor       `json:"anchor"`
+	Text     string       `json:"text"`
+	ParentID string       `json:"parent_id,omitempty"`
+	Snapshot *DOMSnapshot `json:"snapshot,omitempty"`
+}
+
+// MaxSnapshotBytes is the most bytes of the HTML of a DOMSnapshot.
+const MaxSnapshotBytes = 2 << 20
+
+// DOMSnapshot is a copy of the DOM of a page, or of a board, as it was on the
+// screen at a comment. Board is the path of that board. Viewport is the size of
+// the page frame. The data is private: the host keeps it only until it makes
+// the crop, and a Comment never holds it.
+type DOMSnapshot struct {
+	HTML     string `json:"html"`
+	Board    string `json:"board,omitempty"`
+	Viewport Size   `json:"viewport"`
+}
+
+// Check verifies the args of a new comment: the anchor of a comment that is not
+// a reply, then its snapshot. Errors: the errors of Anchor.Check, an
+// *InvalidError for a snapshot on a reply, and a *BridgeError with CodeTooLarge
+// for a snapshot over MaxSnapshotBytes.
+func (a CommentNewArgs) Check() error {
+	if a.ParentID != "" {
+		if a.Snapshot != nil {
+			return Invalid("snapshot", "a reply has no snapshot")
+		}
+		return nil
+	}
+	if err := a.Anchor.Check(); err != nil {
+		return err
+	}
+	if a.Snapshot != nil && len(a.Snapshot.HTML) > MaxSnapshotBytes {
+		return &BridgeError{Code: CodeTooLarge, Message: "the snapshot is over 2 MiB", Details: map[string]any{"what": "snapshot", "limit": MaxSnapshotBytes}}
+	}
+	return nil
+}
+
+// CropState says where the crop of a comment stands.
+type CropState string
+
+const (
+	// CropQueued: the crop waits for a render.
+	CropQueued CropState = "queued"
+	// CropReady: the crop is an image.
+	CropReady CropState = "ready"
+	// CropNone: the comment has no crop. Reason says why.
+	CropNone CropState = "none"
+)
+
+// CommentCrop is the crop of a comment: a small picture of its place with the
+// mark of the anchor on it. W and H are the size of the picture.
+type CommentCrop struct {
+	State  CropState `json:"state"`
+	Reason string    `json:"reason,omitempty"`
+	W      int       `json:"w,omitempty"`
+	H      int       `json:"h,omitempty"`
 }
 
 // CommentEditArgs is the body of the POST that changes the text of a pending
@@ -675,9 +742,13 @@ type CommentChange struct {
 type AnchorKind string
 
 const (
+	AnchorPoint   AnchorKind = "point"
+	AnchorRegion  AnchorKind = "region"
+	AnchorCanvas  AnchorKind = "canvas"
 	AnchorText    AnchorKind = "text"
 	AnchorBlock   AnchorKind = "block"
 	AnchorElement AnchorKind = "element"
+	AnchorBoard   AnchorKind = "board"
 )
 
 // Box is a rectangle in pixels of the document of a page, or of a board of a
@@ -687,6 +758,41 @@ type Box struct {
 	Y float64 `json:"y"`
 	W float64 `json:"w"`
 	H float64 `json:"h"`
+}
+
+// Size is a size in pixels.
+type Size struct {
+	W int `json:"w"`
+	H int `json:"h"`
+}
+
+// Point is a position in pixels.
+type Point struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+// ImagePoint is a pixel of a picture. Path is the path of the picture in the
+// bundle, from its root. Src is the URL of a picture that is not in the bundle.
+// Natural is the size that the browser gives the picture: it follows the EXIF
+// orientation and the density of srcset. X and Y are pixels in that size. FX
+// and FY are the same pixel as a fraction from 0 to 1.
+type ImagePoint struct {
+	Path    string  `json:"path,omitempty"`
+	Src     string  `json:"src,omitempty"`
+	Natural Size    `json:"natural"`
+	X       int     `json:"x"`
+	Y       int     `json:"y"`
+	FX      float64 `json:"fx"`
+	FY      float64 `json:"fy"`
+}
+
+// ImageBox is a region on a picture. Box is in natural pixels.
+type ImageBox struct {
+	Path    string `json:"path,omitempty"`
+	Src     string `json:"src,omitempty"`
+	Natural Size   `json:"natural"`
+	Box     Box    `json:"box"`
 }
 
 // ElementAnchor points at an element of a page. OID is its data-oid, ID is
@@ -707,30 +813,77 @@ type ElementAnchor struct {
 // Block set with no Quote means the whole block. Quote with Block set
 // searches that block only. Element points at an element of a page. A text
 // anchor can also have the Element of the block that holds the quote. Board
-// is the board of a canvas.
+// is the board of a canvas. Point is a pixel of a picture; the anchor also has
+// the Element of the picture. Region is a box in the pixels of the page or of
+// the board. It has Image when it is on a picture, and Under, the top elements
+// that are fully in it (at most 8). Canvas is a position on the empty surface
+// of a canvas, and Near is its nearest board. Viewport is the size of the page
+// frame at the comment. The size of a board is in the canvas.
 type Anchor struct {
-	Block   string         `json:"block,omitempty"`
-	Quote   string         `json:"quote,omitempty"`
-	Prefix  string         `json:"prefix,omitempty"`
-	Suffix  string         `json:"suffix,omitempty"`
-	Board   string         `json:"board,omitempty"`
-	Element *ElementAnchor `json:"element,omitempty"`
+	Block    string          `json:"block,omitempty"`
+	Quote    string          `json:"quote,omitempty"`
+	Prefix   string          `json:"prefix,omitempty"`
+	Suffix   string          `json:"suffix,omitempty"`
+	Board    string          `json:"board,omitempty"`
+	Element  *ElementAnchor  `json:"element,omitempty"`
+	Point    *ImagePoint     `json:"point,omitempty"`
+	Region   *Box            `json:"region,omitempty"`
+	Image    *ImageBox       `json:"image,omitempty"`
+	Under    []ElementAnchor `json:"under,omitempty"`
+	Canvas   *Point          `json:"canvas,omitempty"`
+	Near     string          `json:"near,omitempty"`
+	Viewport *Size           `json:"viewport,omitempty"`
 }
 
-// Kind gives the kind of the place that a points at: a quote is text, then an
-// element, else a block.
+// Kind gives the kind of the place that a points at: a pixel, a region, a
+// canvas position, a quote, an element, a board with no block, else a block.
 func (a Anchor) Kind() AnchorKind {
 	switch {
+	case a.Point != nil:
+		return AnchorPoint
+	case a.Region != nil:
+		return AnchorRegion
+	case a.Canvas != nil:
+		return AnchorCanvas
 	case a.Quote != "":
 		return AnchorText
 	case a.Element != nil:
 		return AnchorElement
+	case a.Board != "" && a.Block == "":
+		return AnchorBoard
 	}
 	return AnchorBlock
 }
 
 // Empty reports whether a points at nothing.
-func (a Anchor) Empty() bool { return a.Block == "" && a.Quote == "" && a.Element == nil }
+func (a Anchor) Empty() bool {
+	return a.Block == "" && a.Quote == "" && a.Element == nil && a.Point == nil &&
+		a.Region == nil && a.Canvas == nil && a.Kind() != AnchorBoard
+}
+
+// Check verifies the fields of the kind of a. Errors: an *InvalidError for a
+// pixel outside its picture, a region with no area, a canvas position that has
+// an element or a region, or more than 8 elements under a region.
+func (a Anchor) Check() error {
+	if a.Canvas != nil && (a.Element != nil || a.Region != nil) {
+		return Invalid("anchor.canvas", "a canvas position has no element and no region")
+	}
+	switch {
+	case a.Point != nil:
+		n := a.Point.Natural
+		if n.W <= 0 || n.H <= 0 || a.Point.X < 0 || a.Point.Y < 0 || a.Point.X >= n.W || a.Point.Y >= n.H {
+			return Invalid("anchor.point", "the pixel is outside the picture")
+		}
+	case a.Region != nil:
+		if a.Region.W <= 0 || a.Region.H <= 0 {
+			return Invalid("anchor.region", "the region has no area")
+		}
+	}
+	if len(a.Under) > 8 {
+		return Invalid("anchor.under", "at most 8 elements")
+	}
+	return nil
+}
 
 // anchorBlock is one top-level element fence of a doc.
 type anchorBlock struct {

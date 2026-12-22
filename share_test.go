@@ -188,18 +188,25 @@ func TestServeHostShareConfig(t *testing.T) {
 
 // TestServeHostComments: the config has comments with the id of the artifact in place of {id}
 // and the version of the open page, and the CSP connect-src has the route and its folder, for
-// the children of the route. With no route, the config has no comments and the CSP has no
-// source for it.
+// the children of the route. The crop route is in the config, and its folder is in img-src.
+// With no route, the config has no comments and the CSP has no source for it.
 func TestServeHostComments(t *testing.T) {
 	t.Parallel()
 	h, _ := bundleHost(t, map[string]string{"index.html": "<!doctype html><html><body>plain</body></html>"}, artifacts.HostOptions{})
 	token := tokenOf(t, h, artifacts.ViewerOwner)
-	cfg, w := servedConfig(t, h, token, artifacts.HostPageOptions{Comments: &artifacts.HostComments{URL: "/v1/artifacts/{id}/comments", Version: 4}})
+	cfg, w := servedConfig(t, h, token, artifacts.HostPageOptions{Comments: &artifacts.HostComments{
+		URL:     "/v1/artifacts/{id}/comments",
+		Version: 4,
+		Crop:    "/artifacts/tok/comments/{comment}/crop.png",
+	}})
 	if cfg.Comments == nil || cfg.Comments.URL != "/v1/artifacts/art_1/comments" || cfg.Comments.Version != 4 {
 		t.Fatalf("comments = %+v", cfg.Comments)
 	}
-	if raw := pageConfig(t, w); !bytes.Contains(raw, []byte(`"comments":{"url":"/v1/artifacts/art_1/comments","version":4}`)) {
+	if raw := pageConfig(t, w); !bytes.Contains(raw, []byte(`"comments":{"url":"/v1/artifacts/art_1/comments","version":4,"crop":"/artifacts/tok/comments/{comment}/crop.png"}`)) {
 		t.Errorf("the page has no comments route: %s", raw)
+	}
+	if img := cspDirective(w.Header().Get("Content-Security-Policy"), "img-src"); img != "data: http://example.com/_t/ http://example.com/artifacts/tok/comments/" {
+		t.Errorf("img-src = %q", img)
 	}
 	const route = "http://example.com/v1/artifacts/art_1/comments"
 	if connect := cspDirective(w.Header().Get("Content-Security-Policy"), "connect-src"); connect != "http://example.com/bridge http://example.com/bridge/confirm "+route+" "+route+"/" {
@@ -223,9 +230,11 @@ func TestServeHostComments(t *testing.T) {
 	for _, o := range []artifacts.HostPageOptions{{}, {Comments: &artifacts.HostComments{}}} {
 		cfg, w = servedConfig(t, h, token, o)
 		raw := pageConfig(t, w)
-		connect := cspDirective(w.Header().Get("Content-Security-Policy"), "connect-src")
-		if cfg.Comments != nil || bytes.Contains(raw, []byte(`"comments"`)) || strings.Contains(connect, "comments") || connect != "http://example.com/bridge http://example.com/bridge/confirm" {
-			t.Errorf("no comments route: %+v, config %s, connect-src %q", cfg.Comments, raw, connect)
+		csp := w.Header().Get("Content-Security-Policy")
+		connect := cspDirective(csp, "connect-src")
+		if cfg.Comments != nil || bytes.Contains(raw, []byte(`"comments"`)) || strings.Contains(connect, "comments") || connect != "http://example.com/bridge http://example.com/bridge/confirm" ||
+			strings.Contains(cspDirective(csp, "img-src"), "comments") {
+			t.Errorf("no comments route: %+v, config %s, csp %q", cfg.Comments, raw, csp)
 		}
 	}
 }

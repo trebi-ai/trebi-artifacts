@@ -1,0 +1,8 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "event",
+  "name": "comment.snapshotted",
+  "data": {
+    "html": "<!doctype html><html lang=\"en\"><body><button aria-expanded=\"true\">Account</button><ul><li>Profile</li><li>Sign out</li></ul></body></html>"
+  }
+}

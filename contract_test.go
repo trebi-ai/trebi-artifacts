@@ -105,8 +105,8 @@ func TestContractFixtures(t *testing.T) {
 			v = &ConfirmCall{}
 		case base == "bridge-confirm-denied.json":
 			v = &ConfirmDenied{}
-		// The comments decode into their type: the states, the batch and the anchors.
-		case base == "response.comments.list.json":
+		// The comments decode into their type: the states, the batch, the anchors and the crops.
+		case base == "response.comments.list.json", base == "response.comments.list.crop.json":
 			v = &struct {
 				V      string             `json:"v"`
 				Type   string             `json:"type"`
@@ -164,17 +164,6 @@ func TestContractFixtures(t *testing.T) {
 				if err := json.Unmarshal(e.Data, &d); err != nil || (d.Target == "" && d.Board == "") {
 					t.Errorf("%s: data = %v, %v", p, d, err)
 				}
-			case EventCommentPick:
-				var d struct {
-					Anchor Anchor `json:"anchor"`
-				}
-				want := AnchorElement
-				if strings.HasSuffix(p, "comment.pick.text.json") {
-					want = AnchorText
-				}
-				if err := json.Unmarshal(e.Data, &d); err != nil || d.Anchor.Kind() != want {
-					t.Errorf("%s: anchor = %+v, %v", p, d.Anchor, err)
-				}
 			case EventCommentPins:
 				var d struct {
 					Pins []struct {
@@ -183,6 +172,29 @@ func TestContractFixtures(t *testing.T) {
 					} `json:"pins"`
 				}
 				if err := json.Unmarshal(e.Data, &d); err != nil || len(d.Pins) == 0 {
+					t.Errorf("%s: data = %v, %v", p, d, err)
+				}
+			case EventCommentRegion:
+				var d struct {
+					Box Box `json:"box"`
+				}
+				if err := decodeStrict(e.Data, &d); err != nil || d.Box.W <= 0 || d.Box.H <= 0 {
+					t.Errorf("%s: data = %v, %v", p, d, err)
+				}
+			case EventCommentUnder:
+				var d struct {
+					Under []ElementAnchor `json:"under"`
+					Image *ImageBox       `json:"image"`
+				}
+				if err := decodeStrict(e.Data, &d); err != nil || len(d.Under) == 0 || d.Image == nil {
+					t.Errorf("%s: data = %v, %v", p, d, err)
+				}
+			case EventCommentSnapshotted:
+				var d struct {
+					HTML    string `json:"html"`
+					Skipped string `json:"skipped"`
+				}
+				if err := decodeStrict(e.Data, &d); err != nil || d.HTML == "" {
 					t.Errorf("%s: data = %v, %v", p, d, err)
 				}
 			}
@@ -210,5 +222,58 @@ func TestContractFixtures(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// decodeStrict decodes JSON and refuses a field that the type does not have.
+func decodeStrict(raw []byte, v any) error {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	return dec.Decode(v)
+}
+
+// TestCommentPickFixtures: the data of each event.comment.pick*.json decodes into an anchor
+// with unknown fields refused, the anchor passes Check, and its kind is the one in the name
+// of the file.
+func TestCommentPickFixtures(t *testing.T) {
+	t.Parallel()
+	files, err := fs.ReadDir(contract.FS(), ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		name := f.Name()
+		if !strings.HasPrefix(name, "event.comment.pick") || !strings.HasSuffix(name, ".json") {
+			continue
+		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			raw, err := fs.ReadFile(contract.FS(), name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var e Event
+			if err := decodeStrict(raw, &e); err != nil {
+				t.Fatal(err)
+			}
+			var d struct {
+				Anchor Anchor `json:"anchor"`
+				Live   bool   `json:"live"`
+			}
+			if err := decodeStrict(e.Data, &d); err != nil {
+				t.Fatal(err)
+			}
+			// The fixture with no kind in its name is the pick of an element.
+			want := string(AnchorElement)
+			if name != "event.comment.pick.json" {
+				want = strings.TrimSuffix(strings.TrimPrefix(name, "event.comment.pick."), ".json")
+			}
+			if got := d.Anchor.Kind(); string(got) != want {
+				t.Errorf("Kind() = %s, want %s", got, want)
+			}
+			if err := d.Anchor.Check(); err != nil {
+				t.Errorf("Check() = %v", err)
+			}
+		})
 	}
 }
