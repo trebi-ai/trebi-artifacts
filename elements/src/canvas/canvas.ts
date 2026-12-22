@@ -837,7 +837,11 @@ export class CanvasViewer {
 
 	#loadPins(): Promise<Pins> {
 		this.#chunk ??= import("./pins").then(
-			(m) => new m.Pins(this.#host, this.#bridge as CanvasHost),
+			(m) =>
+				new m.Pins(this.#host, this.#bridge as CanvasHost, {
+					camera: () => this.#camera,
+					doc: () => this.#docOf(),
+				}),
 		);
 		return this.#chunk;
 	}

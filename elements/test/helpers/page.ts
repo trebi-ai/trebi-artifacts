@@ -90,10 +90,13 @@ export function once(el: EventTarget, name: string): Promise<void> {
 }
 
 /** Polls until the check returns a value that is not false, null or undefined. */
-export async function until<T>(check: () => T | false | null | undefined, ms = 5000): Promise<T> {
+export async function until<T>(
+	check: () => T | false | null | undefined | Promise<T | false | null | undefined>,
+	ms = 5000,
+): Promise<T> {
 	const end = Date.now() + ms;
 	for (;;) {
-		const v = check();
+		const v = await check();
 		if (v) return v;
 		if (Date.now() > end) throw new Error("until: timeout");
 		await wait(20);

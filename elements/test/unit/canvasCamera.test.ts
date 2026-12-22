@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { nearestBoard, regionBoard, toCanvas } from "../../src/canvas/anchors";
 import {
 	boardOfUrl,
 	boardOrder,
@@ -129,6 +130,51 @@ describe("canvas camera", () => {
 		const wide = noteRect(plan.notes?.row1 as NonNullable<CanvasDoc["notes"]>[string]);
 		expect(wide.w).toBe(3120);
 		expect(hiddenLabels(plan, 0.09, [wide])).toContain("Architecture.dc.html");
+	});
+});
+
+describe("the anchors of comment mode", () => {
+	const doc: CanvasDoc = {
+		boards: {
+			"welcome.html": { x: 0, y: 0, w: 400, h: 300 },
+			"signup.html": { x: 600, y: 100, w: 400, h: 300 },
+		},
+	};
+
+	it("toCanvas gives the world point of a screen point: the corner of a rect comes back at each zoom", () => {
+		const r = { x: 120, y: -40, w: 300, h: 200 };
+		for (const zoom of [0.25, 1, 4]) {
+			const c = { x: 37, y: -12, zoom };
+			const at = toCanvas(c, toScreen(c, r));
+			expect(at.x, String(zoom)).toBeCloseTo(r.x);
+			expect(at.y, String(zoom)).toBeCloseTo(r.y);
+		}
+	});
+
+	it("nearestBoard gives the board with the shortest distance to the point, and null with no board", () => {
+		expect(nearestBoard(doc, { x: 200, y: 150 })).toBe("welcome.html");
+		expect(nearestBoard(doc, { x: 450, y: 150 })).toBe("welcome.html");
+		expect(nearestBoard(doc, { x: 550, y: 150 })).toBe("signup.html");
+		expect(nearestBoard({ boards: {} }, { x: 0, y: 0 })).toBeNull();
+	});
+
+	it("regionBoard gives the board with the largest overlap, with the region in its pixels and clamped to it, and null with no overlap", () => {
+		expect(regionBoard(doc, { x: 250, y: 50, w: 500, h: 100 })).toEqual({
+			board: "welcome.html",
+			box: { x: 250, y: 50, w: 150, h: 100 },
+		});
+		// The larger part is on the second board: the region is in its pixels, clamped to it.
+		expect(regionBoard(doc, { x: 300, y: 50, w: 500, h: 400 })).toEqual({
+			board: "signup.html",
+			box: { x: 0, y: 0, w: 200, h: 300 },
+		});
+		// Over the top left corner of the canvas: the box starts at the corner of the board.
+		expect(regionBoard(doc, { x: -50, y: -50, w: 200, h: 100 })).toEqual({
+			board: "welcome.html",
+			box: { x: 0, y: 0, w: 150, h: 50 },
+		});
+		expect(regionBoard(doc, { x: 450, y: 400, w: 100, h: 100 })).toBeNull();
+		expect(regionBoard({ boards: {} }, { x: 0, y: 0, w: 100, h: 100 })).toBeNull();
 	});
 });
 
