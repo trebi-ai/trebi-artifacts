@@ -5,7 +5,7 @@ The page-host core of [Trebi](https://github.com/trebi-ai/trebi) artifacts, as a
 - `protocol.go` holds the wire types of `trebi-artifact/1`.
 - `contract/` holds the fixtures and `CONTRACT.md` of the bridge.
 - The Go files at the root hold the page host core: `Check` validates a bundle, `NewHost` serves its pages through sandboxed content links and the bridge routes, and `dirstore` keeps the versions in a folder.
-- The CLI `trebi-artifacts` in `cli/` and `cmd/trebi-artifacts/`: `check <dir>`, `build <dir> --portable -o <out>`, `export <dir>`, `render <dir>`, and `serve <dir>`.
+- The CLI `trebi-artifacts` in `cli/` and `cmd/trebi-artifacts/`: `check <dir>`, `build <dir> --portable -o <out>`, `export <dir>`, `render <dir>`, `serve <dir>`, and `inspect <dir>`.
 - `elements/` holds the page library: the runtime `trebi.js`, the `t-*` web components, the public host page (`host.html` with its module `host.js`), the React pack, the canvas and doc viewers, and the committed packs `elements@1`, `react@1`, and `ssr@1`.
 
 A page loads the runtime from the host that serves it:
@@ -69,6 +69,8 @@ go run ./cmd/trebi-artifacts serve ./my-page [--addr 127.0.0.1:0] [--open]
 `export` writes a doc, a page, or a canvas as a file: `--format md|html|docx|pdf|png` with `-o <file>`. A doc gives md, docx, html, or a PDF; a page gives a PDF, a PNG, or one portable HTML file (a zip when a part cannot be inline); a canvas gives a PDF with one page for each board, a PNG for each board in a zip, or a portable HTML zip. A report is filled with its data file first. `--board` takes one board of a canvas. `pdf` and `png` use headless Chrome or Chromium of the machine; a machine with no browser gets an error that names it. `render` fills the report of a folder and prints its subject and its Markdown; `--data` gives other data, and `-o <file>` writes the Markdown to a file.
 
 `serve` runs a host of one folder on a local address, with a random key and the isolation rule above, and prints its URL. It polls the folder every 500 ms and sends `event: files` with the names of the files that changed on `/_reload`, so the host page loads a plain page again at the same scroll and a canvas adds its new boards in place. `--open` opens the browser.
+
+`inspect <dir>` serves the folder in the same way and opens its page with Chrome or Chromium of the machine at three sizes: phone, tablet, and desktop. It prints each fault (sideways scroll, small touch targets, accessibility faults, and errors of the page) and exits 1 when it finds one. `--shots <dir>` writes one screenshot for each size. The package `chrome` has the same check as `Browser.Inspect`.
 
 ## Bars and chart images
 
