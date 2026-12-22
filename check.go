@@ -243,7 +243,8 @@ func Check(ctx context.Context, fsys fs.FS, o CheckOptions) (Report, error) {
 		}
 	}
 	slices.Sort(rep.Uses)
-	if len(rep.Uses) > 0 {
+	// An app with no entry has only its views, which need its host.
+	if len(rep.Uses) > 0 || entry == "" {
 		rep.Tier = TierC
 	} else if kind == KindDoc || kind == KindCanvas || (m != nil && m.Report != nil) || IsJSXEntry(entry) || loadsRuntime(files) {
 		rep.Tier = TierB

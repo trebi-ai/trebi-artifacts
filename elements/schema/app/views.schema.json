@@ -1,0 +1,493 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://catalog.trebi.ai/schema/app/views.schema.json",
+	"title": "views",
+	"description": "The views of an app description. x-field-types lists the field types that a key takes.",
+	"type": "array",
+	"items": {
+		"oneOf": [
+			{
+				"$ref": "#/$defs/list"
+			},
+			{
+				"$ref": "#/$defs/gallery"
+			},
+			{
+				"$ref": "#/$defs/calendar"
+			},
+			{
+				"$ref": "#/$defs/board"
+			},
+			{
+				"$ref": "#/$defs/chart"
+			},
+			{
+				"$ref": "#/$defs/form"
+			},
+			{
+				"$ref": "#/$defs/custom"
+			}
+		]
+	},
+	"$defs": {
+		"list": {
+			"title": "list",
+			"x-element": "t-list",
+			"description": "A list of records. With columns, a table.",
+			"type": "object",
+			"properties": {
+				"type": {
+					"const": "list"
+				},
+				"name": {
+					"type": "string",
+					"minLength": 1,
+					"description": "The name in the navigation."
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[a-z0-9][a-z0-9_-]*$",
+					"description": "The place in the address. Default: the name in lower case with -."
+				},
+				"icon": {
+					"type": "string",
+					"description": "An icon of the kit."
+				},
+				"record": {
+					"type": "string",
+					"minLength": 1,
+					"description": "The record type."
+				},
+				"sort": {
+					"type": "string",
+					"description": "The fields of the order, with commas. A leading - sorts down."
+				},
+				"group": {
+					"type": "string",
+					"description": "The field that groups the rows. Not with columns."
+				},
+				"columns": {
+					"type": "array",
+					"items": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "object",
+								"properties": {
+									"field": {
+										"type": "string"
+									},
+									"label": {
+										"type": "string"
+									},
+									"format": {
+										"type": "string"
+									},
+									"priority": {
+										"enum": [1, 2, 3]
+									},
+									"align": {
+										"enum": ["start", "center", "end"]
+									}
+								},
+								"required": ["field"],
+								"additionalProperties": false
+							}
+						]
+					},
+					"description": "The columns of a table."
+				},
+				"where": {
+					"type": "object",
+					"description": "Field to a value, a list of values, or {gte, lt}."
+				}
+			},
+			"required": ["type", "name", "record"],
+			"additionalProperties": false,
+			"examples": [
+				{
+					"type": "list",
+					"name": "History",
+					"record": "service",
+					"sort": "-done_on"
+				}
+			]
+		},
+		"gallery": {
+			"title": "gallery",
+			"x-element": "t-cards",
+			"description": "Records as cards with a picture.",
+			"type": "object",
+			"properties": {
+				"type": {
+					"const": "gallery"
+				},
+				"name": {
+					"type": "string",
+					"minLength": 1,
+					"description": "The name in the navigation."
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[a-z0-9][a-z0-9_-]*$",
+					"description": "The place in the address. Default: the name in lower case with -."
+				},
+				"icon": {
+					"type": "string",
+					"description": "An icon of the kit."
+				},
+				"record": {
+					"type": "string",
+					"minLength": 1,
+					"description": "The record type."
+				},
+				"image": {
+					"type": "string",
+					"description": "The field of the picture.",
+					"x-field-types": ["image"]
+				},
+				"sort": {
+					"type": "string",
+					"description": "The fields of the order, with commas. A leading - sorts down."
+				},
+				"where": {
+					"type": "object",
+					"description": "Field to a value, a list of values, or {gte, lt}."
+				}
+			},
+			"required": ["type", "name", "record"],
+			"additionalProperties": false,
+			"examples": [
+				{
+					"type": "gallery",
+					"name": "Cars",
+					"record": "car",
+					"image": "photo"
+				}
+			]
+		},
+		"calendar": {
+			"title": "calendar",
+			"x-element": "t-calendar",
+			"description": "Records by date.",
+			"type": "object",
+			"properties": {
+				"type": {
+					"const": "calendar"
+				},
+				"name": {
+					"type": "string",
+					"minLength": 1,
+					"description": "The name in the navigation."
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[a-z0-9][a-z0-9_-]*$",
+					"description": "The place in the address. Default: the name in lower case with -."
+				},
+				"icon": {
+					"type": "string",
+					"description": "An icon of the kit."
+				},
+				"record": {
+					"type": "string",
+					"minLength": 1,
+					"description": "The record type."
+				},
+				"date": {
+					"type": "string",
+					"description": "The field of the day.",
+					"x-field-types": ["date", "datetime"]
+				},
+				"end": {
+					"type": "string",
+					"description": "The field of the last day.",
+					"x-field-types": ["date", "datetime"]
+				},
+				"where": {
+					"type": "object",
+					"description": "Field to a value, a list of values, or {gte, lt}."
+				}
+			},
+			"required": ["type", "name", "record", "date"],
+			"additionalProperties": false,
+			"examples": [
+				{
+					"type": "calendar",
+					"name": "Schedule",
+					"record": "service",
+					"date": "done_on"
+				}
+			]
+		},
+		"board": {
+			"title": "board",
+			"x-element": "t-board",
+			"description": "Records by state, with drag.",
+			"type": "object",
+			"properties": {
+				"type": {
+					"const": "board"
+				},
+				"name": {
+					"type": "string",
+					"minLength": 1,
+					"description": "The name in the navigation."
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[a-z0-9][a-z0-9_-]*$",
+					"description": "The place in the address. Default: the name in lower case with -."
+				},
+				"icon": {
+					"type": "string",
+					"description": "An icon of the kit."
+				},
+				"record": {
+					"type": "string",
+					"minLength": 1,
+					"description": "The record type."
+				},
+				"column": {
+					"type": "string",
+					"description": "The choice field of the columns.",
+					"x-field-types": ["choice"]
+				},
+				"sort": {
+					"type": "string",
+					"description": "The fields of the order, with commas. A leading - sorts down."
+				},
+				"where": {
+					"type": "object",
+					"description": "Field to a value, a list of values, or {gte, lt}."
+				}
+			},
+			"required": ["type", "name", "record", "column"],
+			"additionalProperties": false,
+			"examples": [
+				{
+					"type": "board",
+					"name": "Status",
+					"record": "service",
+					"column": "status"
+				}
+			]
+		},
+		"chart": {
+			"title": "chart",
+			"x-element": "t-chart",
+			"description": "A chart of records, with number tiles.",
+			"type": "object",
+			"properties": {
+				"type": {
+					"const": "chart"
+				},
+				"name": {
+					"type": "string",
+					"minLength": 1,
+					"description": "The name in the navigation."
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[a-z0-9][a-z0-9_-]*$",
+					"description": "The place in the address. Default: the name in lower case with -."
+				},
+				"icon": {
+					"type": "string",
+					"description": "An icon of the kit."
+				},
+				"record": {
+					"type": "string",
+					"minLength": 1,
+					"description": "The record type."
+				},
+				"x": {
+					"type": "string",
+					"description": "A field, or <date field>:day|week|month|year.",
+					"pattern": "^[a-z0-9_]+(:(day|week|month|year))?$"
+				},
+				"y": {
+					"type": "string",
+					"description": "count(), or sum, avg, min, or max of a field.",
+					"x-field-types": ["number", "money", "duration"],
+					"pattern": "^(count(\\(\\))?|(sum|avg|min|max)\\([a-z0-9_]+\\))$"
+				},
+				"series": {
+					"type": "string",
+					"description": "The field that splits the colors."
+				},
+				"mark": {
+					"enum": ["bar", "line", "area", "point"],
+					"description": "Default bar, and line for a date x with no unit of time."
+				},
+				"kpis": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"label": {
+								"type": "string"
+							},
+							"value": {
+								"type": "string",
+								"description": "count() or sum(field)."
+							},
+							"value-of": {
+								"enum": ["newest", "total"]
+							},
+							"trend": {
+								"type": "string"
+							},
+							"format": {
+								"type": "string"
+							},
+							"unit": {
+								"type": "string"
+							},
+							"where": {
+								"type": "object",
+								"description": "Field to a value, a list of values, or {gte, lt}."
+							}
+						},
+						"required": ["value"],
+						"additionalProperties": false
+					},
+					"description": "Number tiles above the chart."
+				},
+				"where": {
+					"type": "object",
+					"description": "Field to a value, a list of values, or {gte, lt}."
+				}
+			},
+			"required": ["type", "name", "record", "x", "y"],
+			"additionalProperties": false,
+			"examples": [
+				{
+					"type": "chart",
+					"name": "Spend",
+					"record": "service",
+					"x": "done_on:month",
+					"y": "sum(cost)"
+				}
+			]
+		},
+		"form": {
+			"title": "form",
+			"x-element": "t-record-form",
+			"description": "A form that adds one record.",
+			"type": "object",
+			"properties": {
+				"type": {
+					"const": "form"
+				},
+				"name": {
+					"type": "string",
+					"minLength": 1,
+					"description": "The name in the navigation."
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[a-z0-9][a-z0-9_-]*$",
+					"description": "The place in the address. Default: the name in lower case with -."
+				},
+				"icon": {
+					"type": "string",
+					"description": "An icon of the kit."
+				},
+				"record": {
+					"type": "string",
+					"minLength": 1,
+					"description": "The record type."
+				},
+				"fields": {
+					"type": "array",
+					"items": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "object",
+								"properties": {
+									"name": {
+										"type": "string"
+									},
+									"label": {
+										"type": "string"
+									},
+									"hint": {
+										"type": "string"
+									}
+								},
+								"required": ["name"],
+								"additionalProperties": false
+							}
+						]
+					},
+					"description": "The fields of the form, in order."
+				}
+			},
+			"required": ["type", "name", "record"],
+			"additionalProperties": false,
+			"examples": [
+				{
+					"type": "form",
+					"name": "New service",
+					"record": "service"
+				}
+			]
+		},
+		"custom": {
+			"title": "custom",
+			"x-element": "",
+			"description": "A part of the app itself. The shell sets records and view on it.",
+			"type": "object",
+			"properties": {
+				"type": {
+					"const": "custom"
+				},
+				"name": {
+					"type": "string",
+					"minLength": 1,
+					"description": "The name in the navigation."
+				},
+				"id": {
+					"type": "string",
+					"pattern": "^[a-z0-9][a-z0-9_-]*$",
+					"description": "The place in the address. Default: the name in lower case with -."
+				},
+				"icon": {
+					"type": "string",
+					"description": "An icon of the kit."
+				},
+				"element": {
+					"type": "string",
+					"pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)+$",
+					"description": "The tag that the module defines."
+				},
+				"module": {
+					"type": "string",
+					"pattern": "^(?![a-zA-Z][a-zA-Z0-9+.-]*:|//|/)",
+					"description": "The relative path of the script in the app."
+				},
+				"record": {
+					"type": "string",
+					"minLength": 1,
+					"description": "The record type."
+				}
+			},
+			"required": ["type", "name", "element", "module"],
+			"additionalProperties": false,
+			"examples": [
+				{
+					"type": "custom",
+					"name": "Map",
+					"element": "car-map",
+					"module": "map.js"
+				}
+			]
+		}
+	}
+}

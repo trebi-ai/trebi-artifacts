@@ -520,3 +520,16 @@ func TestCheckBundleDir(t *testing.T) {
 		t.Fatalf("report %+v", rep)
 	}
 }
+
+func TestCheckAppViewsNoEntry(t *testing.T) {
+	t.Parallel()
+	fsys := fstest.MapFS{ManifestPath: {Data: []byte(`{"schema":"trebi-app/1","kind":"app","title":"Notes","views":[{"name":"All","type":"list","record":"note"}]}`)}}
+	rep, err := Check(context.Background(), fsys, CheckOptions{})
+	if err != nil || rep.Entry != "" || rep.Kind != KindApp || rep.Tier != TierC {
+		t.Fatalf("report %+v, %v", rep, err)
+	}
+	var need *NeedsHostError
+	if _, err := BuildPortable(context.Background(), fsys, PortableOptions{Out: t.TempDir()}); !errors.As(err, &need) {
+		t.Errorf("portable: %v, want NeedsHostError", err)
+	}
+}

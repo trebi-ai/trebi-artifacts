@@ -161,6 +161,10 @@
     "records": {
       "description": "The record types of the app and their fields. Trebi makes the tables from them.",
       "type": "object"
+    },
+    "views": {
+      "description": "The screens of the app. With them, the app needs no page. Only Trebi checks each view.",
+      "type": "array"
     }
   },
   "oneOf": [
@@ -174,7 +178,7 @@
             "anyOf": [
               {"required": ["kind"]}, {"required": ["title"]}, {"required": ["description"]}, {"required": ["runtime"]},
               {"required": ["tools"]}, {"required": ["service"]}, {"required": ["data"]}, {"required": ["access"]},
-              {"required": ["skill"]}, {"required": ["secrets"]}, {"required": ["records"]}, {"required": ["design"]}
+              {"required": ["skill"]}, {"required": ["secrets"]}, {"required": ["records"]}, {"required": ["views"]}, {"required": ["design"]}
             ]
           }
         },
@@ -198,7 +202,11 @@
     },
     {
       "description": "An app description. It uses kind, and it has no page-only key.",
-      "required": ["schema", "kind", "title", "entry"],
+      "required": ["schema", "kind", "title"],
+      "anyOf": [
+        {"required": ["entry"]},
+        {"required": ["views"], "properties": {"views": {"minItems": 1}}}
+      ],
       "properties": {
         "schema": {"const": "trebi-app/1"},
         "kind": {"const": "app"},

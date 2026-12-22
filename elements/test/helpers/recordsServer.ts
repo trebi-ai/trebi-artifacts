@@ -51,8 +51,9 @@ export function record(
 	id: string,
 	fields: Record<string, unknown>,
 	revision = 1,
+	types = TYPES,
 ): RecordItem {
-	const info = TYPES.find((t) => t.name === of) as RecordTypeInfo;
+	const info = types.find((t) => t.name === of) as RecordTypeInfo;
 	return {
 		id,
 		type: of,
@@ -80,11 +81,13 @@ export class RecordsServer {
 	refuse: Reply | null = null;
 	#sockets = new Set<FakeSocket>();
 	#seq = 0;
+	#types: RecordTypeInfo[] = TYPES;
 	#real = { fetch: window.fetch, socket: window.WebSocket };
 
 	/** Takes over fetch, the sockets, and the runtime of the page. */
-	static start(records: RecordItem[] = []): RecordsServer {
+	static start(records: RecordItem[] = [], types = TYPES): RecordsServer {
 		const server = new RecordsServer();
+		server.#types = types;
 		for (const r of records) server.#of(r.type).push(r);
 		window.fetch = (input, init) => {
 			const url = new URL(String(input), location.href);
@@ -128,7 +131,7 @@ export class RecordsServer {
 	#answer(url: URL, init?: RequestInit): Reply {
 		const [name, id] = url.pathname.split("/_trebi/records")[1]?.split("/").slice(1) ?? [];
 		const method = init?.method ?? "GET";
-		if (!name) return { status: 200, body: { app_version: 1, types: TYPES } };
+		if (!name) return { status: 200, body: { app_version: 1, types: this.#types } };
 		const all = this.#of(name);
 		const at = all.findIndex((r) => r.id === id);
 		if (method !== "GET") {
@@ -139,11 +142,16 @@ export class RecordsServer {
 				this.refuse = null;
 				return reply;
 			}
+			if (method === "DELETE") {
+				all.splice(at, 1);
+				return { status: 200, body: { id, removed: true } };
+			}
 			const next = record(
 				name,
 				id ?? `rec_new${this.writes.length}`,
 				{ ...all[at]?.fields, ...body.fields },
 				(all[at]?.revision ?? 0) + 1,
+				this.#types,
 			);
 			if (at < 0) all.push(next);
 			else all[at] = next;
@@ -155,7 +163,7 @@ export class RecordsServer {
 		return this.#list(all, url.searchParams);
 	}
 
-	// Only sum, with a month bucket or none, and no filter.
+	// Only count and sum, with a month bucket or none, and no filter.
 	#aggregate(all: RecordItem[], p: URLSearchParams): Reply {
 		this.lists.push(p);
 		const group = p.getAll("group").map((g) => g.split(":"));
@@ -166,7 +174,7 @@ export class RecordsServer {
 			);
 			const g = groups.get(JSON.stringify(key)) ?? { key, values: {} };
 			for (const m of p.getAll("measure"))
-				g.values[m] = (g.values[m] ?? 0) + Number(r.fields[m.slice(4, -1)]);
+				g.values[m] = (g.values[m] ?? 0) + (m === "count" ? 1 : Number(r.fields[m.slice(4, -1)]));
 			groups.set(JSON.stringify(key), g);
 		}
 		return { status: 200, body: { groups: [...groups.values()], truncated: false } };

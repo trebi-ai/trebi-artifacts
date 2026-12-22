@@ -27,6 +27,8 @@ textarea { font: inherit; color: inherit; background: var(--t-background); borde
 @media ${TOUCH} {
 	button, input, select, textarea { min-height: 44px; min-width: 44px; }
 	input, select, textarea { font-size: 16px; }
+	/* WebKit gives a native select no min-height, so the part draws the arrow. */
+	select { -webkit-appearance: none; appearance: none; padding-right: 32px; background-image: linear-gradient(45deg, transparent 50%, var(--t-muted-foreground) 50%), linear-gradient(135deg, var(--t-muted-foreground) 50%, transparent 50%); background-position: right 16px center, right 11px center; background-size: 5px 5px; background-repeat: no-repeat; }
 }
 `;
 

@@ -118,7 +118,7 @@ A `request` names a `capability` and a `method`. `args` is the object of the tab
 
 ## App descriptions
 
-An app description is a `trebi.json` with `"schema": "trebi-app/1"` and `"kind": "app"`. It has `title` (1 to 80 characters), `description`, and `entry`, and it can have `icon`, `capabilities` (`connectors`, `ask`, `db`, and `chat` only, where `ask` is `true` or `false` and `chat` is an object; see "App chat"), and the app blocks `runtime`, `tools`, `service`, `data`, `access`, `skill`, `secrets`, `records` (an object of record types; see "App records"), and `design` (the look of the app). It has no `type`, `elements`, `datasets`, `params`, or `report`. The page host core accepts the envelope only: it sets the kind of the bundle to `app` and keeps each app block as it is. Only `trebi` reads the app blocks and checks their rules. A page, a doc, or a canvas that uses an app key, and a manifest with another schema, get 422 `invalid`. The fixtures are `manifest/valid/app-*.json`, `manifest/invalid/app-*.json`, and the bundle of `check/app-bundle/`.
+An app description is a `trebi.json` with `"schema": "trebi-app/1"` and `"kind": "app"`. It has `title` (1 to 80 characters), `description`, and `entry`, and it can have `views` (a list; see "Views page"), `icon`, `capabilities` (`connectors`, `ask`, `db`, and `chat` only, where `ask` is `true` or `false` and `chat` is an object; see "App chat"), and the app blocks `runtime`, `tools`, `service`, `data`, `access`, `skill`, `secrets`, `records` (an object of record types; see "App records"), and `design` (the look of the app). It has no `type`, `elements`, `datasets`, `params`, or `report`. An app with a list of `views` that is not empty needs no `entry`. The report of `Check` then has the entry `""` and the tier `C`. The page host core accepts the envelope only: it sets the kind of the bundle to `app` and keeps each app block as it is. Only `trebi` reads the app blocks and checks their rules. A page, a doc, or a canvas that uses an app key, and a manifest with another schema, get 422 `invalid`. The fixtures are `manifest/valid/app-*.json`, `manifest/invalid/app-*.json`, and the bundle of `check/app-bundle/`.
 
 `design` is an object with four optional fields, for example `{"color": "teal", "icon": "wallet", "short_name": "Money", "theme": "auto"}`. Only `trebi` checks the fields. `color` is a palette name or `#rrggbb` (default `indigo`). `icon` is a glyph name of the icon set or `file:<path>` of an SVG file of the bundle (default `layout-grid`). `short_name` is the name under the Home Screen icon, 1 to 12 characters (default: the title, or its first word, cut at 12). `theme` is `auto`, `light`, or `dark` (default `auto`). The look that shows also uses the setting of a person, which wins field by field. `app-design/accents.json` has the palette: the light and dark colors of each name, and the surfaces that they sit on. `app-design/icons.json` has the icon set: the nodes of each glyph on a 24×24 grid, with stroke 2 and round caps and joins (from Lucide; see `app-design/LICENSE-lucide.txt`). The top-level `icon` is only the tab of the host page. An app address does not read it.
 
@@ -167,6 +167,19 @@ Trebi serves a page of an app at the address of the app, `/apps/<name>/`. The pa
 - A page of an app with `records` has `db` with no declaration. A collection is a record type, a key is a record id, and a `doc` is the `fields` object of the record (`response.db.get.records`). `revision` and `updated_at` are those of the record. `db.put` replaces all fields: an absent field gets no value. `db.list` goes in id order, and `after` is an id. A failed check is `invalid` with the fields `doc.<field>`. The 16 MiB and 10,000-document limits do not apply.\n- The page has no host that shows the confirm dialog. A write that needs the approval of the person gets the error frame `confirm_required`. Its `details` is the `Confirm`. The owner sets the operation to allow on the page of the connection.
 - The page gets no host event: no `theme`, `params` or `access.changed`. The theme follows `prefers-color-scheme`. The events of the page reach nobody.
 - The runtime answers `downloads.save` with a download link. A file over 64 MiB gives `too_large`. Nobody can ask the person, so the fourth save in one minute gives `rate_limited`.
+
+## Views page
+
+`views` shows an app with no page code. Trebi serves the static file `app@1/views.html` of the pack as the page of an app that has `views` and no `entry`. It puts the config at the marker `<!--trebi:app-->`, as one `<script type="application/json" id="trebi-app">` element. The text of the element escapes each `<` as `\u003c`. The config is `{title, icon?, views}`. `views` is the list of the description, and `app@1/schema/views.schema.json` owns its shape. A view has the id of its `id` key, or else its `name` in lower case with `-`. The page reads and writes records through the records routes of the app (see "App records").
+
+| Hash | What it shows |
+|---|---|
+| `#/<view>` | The screen of the view. With no hash, the first view |
+| `#/<view>/<id>` | The record in the detail pane, with Edit and Delete |
+| `#/<view>/new` | The form of a new record in a sheet |
+| `#/<view>/<id>/edit` | The record, with its form in a sheet |
+
+A link to a record of a type that no view shows has the name of the type in place of `<view>`.
 
 ## Page log
 

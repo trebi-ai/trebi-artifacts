@@ -1,0 +1,83 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://catalog.trebi.ai/schema/app/t-record-form.schema.json",
+	"title": "t-record-form",
+	"description": "A form that adds or changes one record. The field types give the inputs.",
+	"type": "object",
+	"properties": {
+		"records": {
+			"type": "string",
+			"description": "The record type."
+		},
+		"record-id": {
+			"type": "string",
+			"description": "The record to change. With none, the form adds one."
+		},
+		"fields": {
+			"type": "string",
+			"description": "The fields of the form, in order.",
+			"contentMediaType": "application/json",
+			"contentSchema": {
+				"type": "array",
+				"items": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "object",
+							"properties": {
+								"name": {
+									"type": "string"
+								},
+								"label": {
+									"type": "string"
+								},
+								"hint": {
+									"type": "string"
+								}
+							},
+							"required": ["name"],
+							"additionalProperties": false
+						}
+					]
+				}
+			}
+		},
+		"values": {
+			"type": "string",
+			"description": "Start values by field name.",
+			"contentMediaType": "application/json",
+			"contentSchema": {
+				"type": "object"
+			}
+		},
+		"submit-label": {
+			"type": "string",
+			"description": "The text of the save button. Default Save."
+		},
+		"readonly": {
+			"type": "string",
+			"description": "Present: nothing changes."
+		},
+		"ai": {
+			"type": "string",
+			"description": "Present: marks the start values as made by the AI."
+		}
+	},
+	"additionalProperties": false,
+	"required": ["records"],
+	"examples": [
+		{
+			"records": "service",
+			"fields": "[\"car\",\"done_on\",{\"name\":\"cost\",\"label\":\"Price\"}]"
+		}
+	],
+	"x-events": {
+		"saved": "{row, op: add or change}",
+		"cancel": "The person pressed Cancel.",
+		"invalid": "{fields}"
+	},
+	"x-slots": [],
+	"x-parts": ["form", "field", "label", "input", "hint", "error", "ai", "actions"]
+}

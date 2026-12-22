@@ -1,7 +1,7 @@
 import { page, userEvent } from "@vitest/browser/context";
-import axe from "axe-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../../src/app/index";
+import { probe } from "../../src/app/probe";
 import type { TChat } from "../../src/app/t-chat";
 import type { ChatFrame, ChatTool } from "../../src/runtime/protocol";
 import { FakeSource, fakeChat } from "../helpers/chat";
@@ -229,10 +229,8 @@ describe("t-chat", () => {
 		for (const theme of ["light", "dark"]) {
 			document.documentElement.dataset.theme = theme;
 			document.body.style.background = "var(--t-background)";
-			const { violations } = await axe.run(el);
-			expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual(
-				[],
-			);
+			const { findings } = await probe({ targets: false, axe: true });
+			expect(findings.filter((f) => f.kind === "axe")).toEqual([]);
 		}
 		document.body.style.background = "";
 	});

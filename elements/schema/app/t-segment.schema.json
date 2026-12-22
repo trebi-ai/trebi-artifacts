@@ -1,0 +1,54 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://catalog.trebi.ai/schema/app/t-segment.schema.json",
+	"title": "t-segment",
+	"description": "A switch between a few values.",
+	"type": "object",
+	"properties": {
+		"items": {
+			"type": "string",
+			"description": "The choices.",
+			"contentMediaType": "application/json",
+			"contentSchema": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"properties": {
+						"value": {
+							"type": "string"
+						},
+						"label": {
+							"type": "string"
+						},
+						"icon": {
+							"type": "string"
+						}
+					},
+					"required": ["value", "label"],
+					"additionalProperties": false
+				}
+			}
+		},
+		"value": {
+			"type": "string",
+			"description": "The value that is on."
+		},
+		"label": {
+			"type": "string",
+			"description": "The name of the switch for a screen reader."
+		}
+	},
+	"additionalProperties": false,
+	"examples": [
+		{
+			"items": "[{\"value\":\"open\",\"label\":\"Open\"},{\"value\":\"done\",\"label\":\"Done\"}]",
+			"value": "open",
+			"label": "State"
+		}
+	],
+	"x-events": {
+		"change": "{value}"
+	},
+	"x-slots": [],
+	"x-parts": ["group", "item"]
+}

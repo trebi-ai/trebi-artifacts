@@ -107,6 +107,8 @@ func BuildPortable(ctx context.Context, fsys fs.FS, o PortableOptions) (Portable
 		m, _ = ParseManifest(raw) // Check read it already
 	}
 	switch {
+	case rep.Entry == "":
+		return Portable{Report: rep}, &NeedsHostError{Uses: []string{"views"}}
 	case m != nil && m.Report != nil:
 		return buildReport(ctx, fsys, files, *m.Report, rep, o)
 	case rep.Kind == KindDoc || rep.Kind == KindMarkdown:

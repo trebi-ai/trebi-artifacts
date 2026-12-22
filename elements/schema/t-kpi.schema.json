@@ -82,7 +82,9 @@
 			"label": "Spent this year"
 		}
 	],
-	"x-events": ["draw"],
+	"x-events": {
+		"draw": "The number is on the screen."
+	},
 	"x-slots": [],
 	"x-parts": [
 		"content",

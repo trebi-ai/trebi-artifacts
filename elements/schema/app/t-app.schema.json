@@ -1,0 +1,59 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://catalog.trebi.ai/schema/app/t-app.schema.json",
+	"title": "t-app",
+	"description": "The app shell: the navigation for three screen sizes, the header, and the detail pane. A hash #/<view>/<id> names the place.",
+	"type": "object",
+	"properties": {
+		"title": {
+			"type": "string",
+			"description": "The name of the app."
+		},
+		"icon": {
+			"type": "string",
+			"description": "An icon name of the kit, before the name."
+		},
+		"nav": {
+			"type": "string",
+			"description": "The views of the navigation.",
+			"contentMediaType": "application/json",
+			"contentSchema": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"properties": {
+						"id": {
+							"type": "string"
+						},
+						"label": {
+							"type": "string"
+						},
+						"icon": {
+							"type": "string"
+						}
+					},
+					"required": ["id", "label"],
+					"additionalProperties": false
+				}
+			}
+		},
+		"theme": {
+			"type": "string",
+			"description": "The theme with no stored choice of the person.",
+			"enum": ["auto", "light", "dark"]
+		}
+	},
+	"additionalProperties": false,
+	"examples": [
+		{
+			"title": "Car care",
+			"nav": "[{\"id\":\"history\",\"label\":\"History\",\"icon\":\"list\"}]"
+		}
+	],
+	"x-events": {
+		"route": "{view, id?, mode?, query}",
+		"theme": "{mode}"
+	},
+	"x-slots": ["", "actions", "detail"],
+	"x-parts": ["skip", "nav", "nav-item", "header", "main", "detail", "back"]
+}
