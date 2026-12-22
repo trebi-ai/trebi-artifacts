@@ -132,7 +132,7 @@
 #tray .crop img { display: block; max-width: 100%; max-height: 94px; }
 #tray .cropnote { margin: 4px 0 0; font-size: 11px; color: var(--t-muted, color-mix(in srgb, CanvasText 62%, Canvas)); }
 /* The hint of comment mode, over the bottom of the stage. It takes no pointer. */
-#comment-hint { position: absolute; left: 50%; bottom: 16px; z-index: 2; transform: translateX(-50%); max-width: calc(100% - 24px); padding: 4px 14px; border-radius: 999px; background: var(--t-foreground, CanvasText); color: var(--t-background, Canvas); font-size: 12px; text-align: center; pointer-events: none; }
+#comment-hint { position: absolute; left: 50%; bottom: 16px; z-index: 2; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); padding: 4px 14px; border-radius: 999px; background: var(--t-foreground, CanvasText); color: var(--t-background, Canvas); font-size: 12px; text-align: center; pointer-events: none; }
 #comment-hint[hidden] { display: none; }
 /* The crop at full size. Escape and a click on the backdrop close the dialog. */
 #crop-view { padding: 0; border: 0; background: transparent; }
