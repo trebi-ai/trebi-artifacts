@@ -1,5 +1,6 @@
 import { KitElement, TOUCH } from "./base";
 import { icon } from "./icons";
+import { pageActions } from "./page-actions";
 import { parseRoute, type Route, routeHref } from "./router";
 import { DESKTOP_MIN, PHONE_MAX, TABS_HEIGHT } from "./sizes";
 import type { TSheet } from "./t-sheet";
@@ -90,6 +91,7 @@ export class TApp extends KitElement {
 	readonly #phone = matchMedia(`(max-width: ${PHONE_MAX}px)`);
 	readonly #light = matchMedia("(prefers-color-scheme: light)");
 	#listen: AbortController | null = null;
+	#undefine: (() => void) | null = null;
 	#route: Route = parseRoute("");
 
 	constructor() {
@@ -160,10 +162,12 @@ export class TApp extends KitElement {
 		this.#renderTheme();
 		this.#renderNav();
 		this.#syncDetail();
+		this.#undefine = pageActions(this);
 	}
 
 	disconnectedCallback(): void {
 		this.#listen?.abort();
+		this.#undefine?.();
 	}
 
 	attributeChangedCallback(name: string): void {
@@ -177,13 +181,14 @@ export class TApp extends KitElement {
 		this.#renderNav();
 	}
 
-	#views(): Item[] {
+	/** The views of the navigation. */
+	get views(): Item[] {
 		return this.json<Item[]>("nav", []);
 	}
 
 	#read(): Route {
 		const route = parseRoute(location.hash);
-		route.view ||= this.#views()[0]?.id ?? "";
+		route.view ||= this.views[0]?.id ?? "";
 		return route;
 	}
 
@@ -216,7 +221,7 @@ export class TApp extends KitElement {
 	}
 
 	#renderNav(): void {
-		const views = this.#views();
+		const views = this.views;
 		const over = this.#phone.matches && views.length > MAX_TABS;
 		const shown = over ? views.slice(0, MAX_TABS - 1) : views;
 		const name = this.getAttribute("icon");
@@ -248,7 +253,7 @@ export class TApp extends KitElement {
 		const more = this.#items.querySelector("button");
 		if (this.#more.querySelector("[aria-current]")) more?.setAttribute("aria-current", "true");
 		else more?.removeAttribute("aria-current");
-		const label = this.#views().find((v) => v.id === view)?.label;
+		const label = this.views.find((v) => v.id === view)?.label;
 		this.#heading.textContent = label ?? this.title;
 		document.title = [label, this.title].filter(Boolean).join(" · ");
 	}
