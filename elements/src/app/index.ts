@@ -4,12 +4,17 @@ import "@trebi/elements";
 import { define } from "../elements/define";
 import { TAction } from "./t-action";
 import { TApp } from "./t-app";
+import { TCards } from "./t-cards";
 import { TEmpty } from "./t-empty";
+import { TList } from "./t-list";
+import { TRecord } from "./t-record";
+import { TRecordForm } from "./t-record-form";
 import { TSegment } from "./t-segment";
 import { TSheet } from "./t-sheet";
 import { TToast } from "./t-toast";
 
-export { TAction, TApp, TEmpty, TSegment, TSheet, TToast };
+export { fieldLabel, fieldText } from "./format";
+export { TAction, TApp, TCards, TEmpty, TList, TRecord, TRecordForm, TSegment, TSheet, TToast };
 
 // The shell uses a t-sheet, so the sheet registers first.
 if (typeof customElements !== "undefined") {
@@ -19,4 +24,8 @@ if (typeof customElements !== "undefined") {
 	define("t-segment", TSegment);
 	define("t-action", TAction);
 	define("t-app", TApp);
+	define("t-list", TList);
+	define("t-cards", TCards);
+	define("t-record", TRecord);
+	define("t-record-form", TRecordForm);
 }

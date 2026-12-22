@@ -54,7 +54,15 @@ function cellText(v: Row[string], col: Column): string {
  * The property `selected` is the row that the person picked. The event `select` has it.
  */
 export class TTable extends TElement {
-	static observedAttributes = ["data", "columns", "page-size", "search", "sort"];
+	static observedAttributes = [
+		"data",
+		"records",
+		"where",
+		"columns",
+		"page-size",
+		"search",
+		"sort",
+	];
 
 	#rows: Row[] = [];
 	#columns: Column[] = [];

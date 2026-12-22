@@ -21,6 +21,8 @@ export type RowsQuery = {
 	aggregates?: Aggregate[];
 	limit?: number;
 	offset?: number;
+	/** A text term over the text fields. Only the records of an app use it. */
+	search?: string;
 };
 
 export type RowSet = {
