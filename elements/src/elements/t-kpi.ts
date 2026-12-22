@@ -49,6 +49,8 @@ const text = (v: number | null, format: string) =>
 export class TKpi extends TElement implements Snapshottable {
 	static observedAttributes = [
 		"data",
+		"records",
+		"where",
 		"value",
 		"format",
 		"label",

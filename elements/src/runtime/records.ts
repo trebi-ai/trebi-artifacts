@@ -55,6 +55,8 @@ export interface LiveOptions {
 	/** The record types to watch. The default is all. */
 	records?: string[];
 	onChange(f: LiveFrame): void;
+	/** The first frame of each socket. It names the version of the app. */
+	onHello?(f: LiveFrame): void;
 	/** The kept changes do not reach back far enough: read the records again. */
 	onResync?(seq: number): void;
 }
@@ -162,6 +164,7 @@ export function live(base: string, opts: LiveOptions): LiveHandle {
 				tries = 0;
 				// A later hello is ahead of the changes that the server replays next.
 				after ??= f.seq;
+				opts.onHello?.(f);
 				return;
 			}
 			after = f.seq;

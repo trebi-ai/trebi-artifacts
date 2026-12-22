@@ -1,5 +1,7 @@
+import type { RecordsStore } from "../data/records";
 import { DataRegistry } from "../data/registry";
 import type { DataSource } from "../data/store";
+import type { RowSet, RowsQuery, Where } from "../data/types";
 
 export type State = "loading" | "empty" | "error" | "offline" | "ready";
 
@@ -36,11 +38,67 @@ export const messageOf = (err: unknown): string =>
 /** The part of the page that the element is in: the document or a shadow root. */
 type Scope = Document | ShadowRoot;
 
+/** The records code of an app page. A lazy chunk: only a page that uses records loads it. */
+export const loadRecords = () => import("../data/records");
+
+/** Stands for a RecordsStore until its chunk is there. */
+class LazyRecords extends EventTarget implements DataSource {
+	readonly server = { sort: true, search: true };
+	#store: Promise<RecordsStore> | null = null;
+
+	constructor(
+		private readonly from: { ownerDocument: Document },
+		readonly name: string,
+		private readonly where?: Where,
+	) {
+		super();
+	}
+
+	async query(q?: RowsQuery): Promise<RowSet> {
+		this.#store ??= loadRecords().then(({ RecordsStore }) => {
+			const store = RecordsStore.of(this.from, this.name, this.where);
+			store.addEventListener("change", () => this.dispatchEvent(new Event("change")));
+			return store;
+		});
+		return (await this.#store).query(q);
+	}
+
+	// A t-param does not filter records.
+	setFilter(): void {}
+	filters(): [] {
+		return [];
+	}
+}
+
+// Keyed by the runtime, which is one for each document.
+const records = new WeakMap<object, Map<string, DataSource>>();
+
+function recordsSource(doc: Document, type: string, where?: Where): DataSource {
+	const owner = doc.defaultView?.trebi ?? doc;
+	let sources = records.get(owner);
+	if (!sources) {
+		sources = new Map();
+		records.set(owner, sources);
+	}
+	const key = JSON.stringify([type, where]);
+	let source = sources.get(key);
+	if (!source) {
+		source = new LazyRecords({ ownerDocument: doc }, type, where);
+		sources.set(key, source);
+	}
+	return source;
+}
+
 /**
- * The source that a name points to. A t-dataset or a t-query of the page with that name wins.
- * Else the name is a dataset of the page.
+ * The source that a name points to. With `record`, it is the records of that type. Else a
+ * t-dataset or a t-query of the page with that name wins, and then a dataset of the page.
  */
-export function resolveSource(from: Element, name: string): DataSource {
+export function resolveSource(
+	from: Element,
+	name: string,
+	record?: { type: string; where?: Where },
+): DataSource {
+	if (record) return recordsSource(from.ownerDocument, record.type, record.where);
 	const root = from.getRootNode() as Scope;
 	const q = `[name="${name.replace(/["\\]/g, "\\$&")}"]`;
 	const named = root.querySelector?.(`t-dataset${q}, t-query${q}`) as
@@ -159,8 +217,15 @@ export abstract class TElement extends HTMLElement {
 
 	/** The source of the data attribute. The element follows its changes. */
 	protected sourceOf(name: string | null): DataSource {
-		if (!name) throw new Error("Set the data attribute to the name of a dataset or a query");
-		const s = resolveSource(this, name);
+		const type = this.getAttribute("records");
+		if (!type && !name)
+			throw new Error("Set the data attribute to the name of a dataset or a query");
+		const where = this.getAttribute("where");
+		const s = resolveSource(
+			this,
+			name ?? "",
+			type ? { type, where: where ? (JSON.parse(where) as Where) : undefined } : undefined,
+		);
 		this.follow(s);
 		return s;
 	}

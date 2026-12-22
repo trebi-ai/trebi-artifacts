@@ -13,7 +13,8 @@ import { TQuery } from "./elements/t-query";
 import { TTable } from "./elements/t-table";
 
 export { formatValue } from "./chart/format";
-export { resolveSource, TElement } from "./elements/base";
+export type { RecordChange, RecordRow } from "./data/records";
+export { loadRecords, resolveSource, type State, TElement } from "./elements/base";
 export { TONES, type Tone, toneOf } from "./elements/tone";
 export { installDefaults } from "./runtime/theme";
 export * from "./runtime/trebi";
