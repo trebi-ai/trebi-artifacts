@@ -44,7 +44,8 @@ const AppSchema = "trebi-app/1"
 // use them yet. Icon is the path of the picture of the tab of the host page.
 // With the schema AppSchema, the manifest is an app description: Kind, Title,
 // and Description name it, and Runtime, Tools, Service, Data, Access, Skill,
-// Secrets, Records, Views, and Design stay raw. Only trebi reads the app
+// Secrets, Records, Views, Design, Schedules, Reminders,
+// and On stay raw. Only trebi reads the app
 // blocks. An app with views needs no entry: Trebi then shows the views page.
 type Manifest struct {
 	Schema       string                     `json:"schema,omitempty"`
@@ -69,17 +70,20 @@ type Manifest struct {
 	Secrets      json.RawMessage            `json:"secrets,omitempty"`
 	Records      json.RawMessage            `json:"records,omitempty"`
 	Views        json.RawMessage            `json:"views,omitempty"`
+	Schedules    json.RawMessage            `json:"schedules,omitempty"`
+	Reminders    json.RawMessage            `json:"reminders,omitempty"`
+	On           json.RawMessage            `json:"on,omitempty"`
 }
 
 // appKeys are the keys that only an app description uses.
 //
 //nolint:gochecknoglobals // static table, never mutated
-var appKeys = []string{"kind", "title", "description", "design", "runtime", "tools", "service", "data", "access", "skill", "secrets", "records", "views"}
+var appKeys = []string{"kind", "title", "description", "design", "runtime", "tools", "service", "data", "access", "skill", "secrets", "records", "views", "schedules", "reminders", "on"}
 
 // appCapabilityKeys are the capabilities that an app description can declare.
 //
 //nolint:gochecknoglobals // static table, never mutated
-var appCapabilityKeys = []string{"connectors", "ask", "db", "chat"}
+var appCapabilityKeys = []string{"connectors", "ask", "db", "chat", "notify"}
 
 // pageKeys are the keys of a page manifest that an app description refuses.
 // The value is the message of the field error.
@@ -101,7 +105,7 @@ var iconRE = regexp.MustCompile(`\.(png|svg|ico|webp)$`)
 // capabilityKeys is the set of keys that a manifest can use under capabilities.
 //
 //nolint:gochecknoglobals // static table, never mutated
-var capabilityKeys = []string{"data", "connectors", "db", "ask", "downloads", "assets", "comments", "user", "window", "files", "room", "speech", "chat"}
+var capabilityKeys = []string{"data", "connectors", "db", "ask", "downloads", "assets", "comments", "user", "window", "files", "room", "speech", "chat", "notify"}
 
 // ParseManifest reads and checks a trebi.json. A missing type means app. An
 // app description (schema trebi-app/1) sets Type to app and keeps its app
@@ -192,8 +196,8 @@ func ParseManifest(data []byte) (*Manifest, []FieldError) {
 		}
 	}
 	for key := range m.Capabilities {
-		// Only an app has a chat.
-		if !slices.Contains(capabilityKeys, key) || (!app && key == string(CapChat)) {
+		// Only an app has a chat and notices.
+		if !slices.Contains(capabilityKeys, key) || (!app && (key == string(CapChat) || key == "notify")) {
 			errs = append(errs, FieldError{Field: "manifest.capabilities." + key, Message: "unknown capability"})
 			continue
 		}

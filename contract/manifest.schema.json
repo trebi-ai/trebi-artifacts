@@ -47,7 +47,7 @@
       "description": "The powers that the page asks for. An app description can ask for connectors, ask, db, and chat only.",
       "type": "object",
       "propertyNames": {
-        "enum": ["data", "connectors", "db", "ask", "downloads", "assets", "comments", "user", "window", "files", "room", "speech", "chat"]
+        "enum": ["data", "connectors", "db", "ask", "downloads", "assets", "comments", "user", "window", "files", "room", "speech", "chat", "notify"]
       }
     },
     "datasets": {
@@ -167,6 +167,18 @@
     "views": {
       "description": "The screens of the app. With them, the app needs no page. Only Trebi checks each view.",
       "type": "array"
+    },
+    "schedules": {
+      "description": "The times when Trebi runs a tool or a route of the app. Only Trebi checks each one.",
+      "type": "array"
+    },
+    "reminders": {
+      "description": "The notices on record dates. Only Trebi checks each one.",
+      "type": "array"
+    },
+    "on": {
+      "description": "The events that call a tool or a route of the app. Only Trebi checks each one.",
+      "type": "array"
     }
   },
   "oneOf": [
@@ -174,13 +186,13 @@
       "description": "A page, a doc, or a canvas. It has no schema and no app key.",
       "allOf": [
         {"not": {"required": ["schema"]}},
-        {"properties": {"capabilities": {"properties": {"chat": false}}}},
+        {"properties": {"capabilities": {"properties": {"chat": false, "notify": false}}}},
         {
           "not": {
             "anyOf": [
               {"required": ["kind"]}, {"required": ["title"]}, {"required": ["description"]}, {"required": ["runtime"]},
               {"required": ["tools"]}, {"required": ["service"]}, {"required": ["data"]}, {"required": ["access"]},
-              {"required": ["skill"]}, {"required": ["secrets"]}, {"required": ["records"]}, {"required": ["views"]}, {"required": ["design"]}
+              {"required": ["skill"]}, {"required": ["secrets"]}, {"required": ["records"]}, {"required": ["views"]}, {"required": ["design"]}, {"required": ["schedules"]}, {"required": ["reminders"]}, {"required": ["on"]}
             ]
           }
         },
@@ -213,8 +225,8 @@
         "schema": {"const": "trebi-app/1"},
         "kind": {"const": "app"},
         "capabilities": {
-          "propertyNames": {"enum": ["connectors", "ask", "db", "chat"]},
-          "properties": {"ask": {"type": "boolean"}, "chat": {"type": "object"}}
+          "propertyNames": {"enum": ["connectors", "ask", "db", "chat", "notify"]},
+          "properties": {"ask": {"type": "boolean"}, "chat": {"type": "object"}, "notify": {"type": "object"}}
         }
       },
       "not": {

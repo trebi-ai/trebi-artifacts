@@ -1,0 +1,12 @@
+{
+  "schema": "trebi-app/1",
+  "kind": "app",
+  "title": "Car care",
+  "views": [{"name": "Service", "type": "list", "record": "service"}],
+  "records": {"service": {"fields": {"next": {"type": "date"}}}},
+  "tools": [{"name": "report", "script": "report", "description": "Make the report", "effect": "read"}],
+  "schedules": [{"name": "weekly", "when": "each monday at 08:00", "tool": "report"}],
+  "reminders": [{"record": "service", "field": "next", "to": ["owner"]}],
+  "on": [{"event": "mail.received", "tool": "report"}],
+  "capabilities": {"notify": {"to": ["owner"]}}
+}
