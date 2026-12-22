@@ -44,10 +44,14 @@ const canvasPage = {
 	files: {
 		"canvas.json": JSON.stringify({
 			v: 3,
-			boards: { "a.html": { x: 0, y: 0, w: 200, h: 100 } },
-			order: ["a.html"],
+			boards: {
+				"a.html": { x: 0, y: 0, w: 200, h: 100 },
+				"b.html": { x: 300, y: 0, w: 200, h: 100 },
+			},
+			order: ["a.html", "b.html"],
 		}),
 		"a.html": "<!doctype html><body>a</body>",
+		"b.html": "<!doctype html><body>b</body>",
 	},
 };
 
@@ -763,6 +767,72 @@ describe("comment mode of the host page", () => {
 		} finally {
 			await page.viewport(414, 896);
 		}
+	});
+
+	it("in Play the arrows move between the boards: after a click on Play, after Save, and after Cancel. In the composer they stay in the text", async () => {
+		const { comments: route } = comments();
+		const ready = {
+			v: "trebi-artifact/1",
+			type: "ready",
+			artifact: { id: "art_1", version: 3, title: "Test", type: "canvas" },
+			capabilities: [],
+			viewer: { kind: "owner", id: "owner" },
+		};
+		const h = await open(canvasPage, { comments: route, type: "canvas", ready });
+		await settled(h);
+		const shown = () => new URL(h.win.location.href).searchParams.get("board");
+		const arrow = async (key: string, board: string) => {
+			await userEvent.keyboard(`{${key}}`);
+			await until(() => shown() === board);
+		};
+		const play = h.doc.getElementById("play") as HTMLButtonElement;
+		await until(() => !play.disabled);
+		h.win.focus();
+		play.click();
+		await until(() => shown() === "a.html");
+		await arrow("ArrowRight", "b.html");
+		await arrow("ArrowLeft", "a.html");
+		await modeOn(h, () => emptyText(h) === "No pending comments");
+		for (const [end, key, board] of [
+			["save", "ArrowRight", "b.html"],
+			["cancel", "ArrowLeft", "a.html"],
+		] as const) {
+			const before = shown();
+			pageWin(h).postMessage({ cmd: "pick", anchor: { board: before } }, "*");
+			await until(() => field(h, "composer") !== null);
+			type(h, "composer", "Too wide.");
+			await userEvent.keyboard(`{${key}}`);
+			await wait(150);
+			expect(shown()).toBe(before);
+			action(h, end)?.click();
+			await until(() => field(h, "composer") === null);
+			await arrow(key, board);
+		}
+	});
+
+	it("the box of a reply is in the card of its thread, Ctrl+Enter saves it, and the reply of an agent has its own look", async () => {
+		const { key, comments: route } = comments();
+		await seed(key, list);
+		const h = await open({ html: plainPage }, { comments: route });
+		await modeOn(h, () => cards(h).length === 1);
+		tab(h, "open")?.click();
+		await until(() => cards(h).length === 2);
+		action(h, "reply", "c13")?.click();
+		await until(() => field(h, "composer") !== null);
+		const box = field(h, "composer") as HTMLTextAreaElement;
+		expect(box.closest('[data-key="thread:c13"]')).not.toBeNull();
+		expect(h.doc.activeElement).toBe(box);
+		// An empty text saves nothing.
+		await userEvent.keyboard("{Control>}{Enter}{/Control}");
+		expect(field(h, "composer")).toBe(box);
+		await userEvent.keyboard("Thanks.{Control>}{Enter}{/Control}");
+		await until(() => tray(h).querySelectorAll('[data-key="thread:c13"] .reply').length === 2);
+		expect(field(h, "composer")).toBeNull();
+		expect((await calls(key)).at(-1)?.body).toMatchObject({ text: "Thanks.", parent_id: "c13" });
+		const [agent, person] = [...tray(h).querySelectorAll('[data-key="thread:c13"] .reply')].map(
+			(r) => h.win.getComputedStyle(r).backgroundColor,
+		);
+		expect(agent).not.toBe(person);
 	});
 
 	it("the hint of comment mode says how to point, and the pick of a page with scripts sends a copy of its DOM with the comment", async () => {

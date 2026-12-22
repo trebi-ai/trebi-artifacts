@@ -76,7 +76,7 @@ addEventListener("message", (ev) => {
 		const loupe = document.querySelector("t-comment-loupe");
 		parent.postMessage({ state: {
 			clicks: window.__clicks,
-			cursor: document.documentElement.style.cursor,
+			cursor: getComputedStyle(document.querySelector("button")).cursor,
 			outline: [...document.querySelectorAll("[style*=outline]")].map((e) => e.tagName),
 			pins: [...(host?.shadowRoot?.querySelectorAll(".pin") ?? [])].map((b) => [b.getAttribute("aria-label"), b.textContent, b.style.top, b.style.left, getComputedStyle(b).position, b.style.right || getComputedStyle(b).right]),
 		tags: [...(host?.shadowRoot?.querySelectorAll(".from") ?? [])].map((t) => [t.className, t.textContent, t.style.top]),
@@ -171,7 +171,7 @@ async function open(on = true): Promise<Window> {
 	await loaded;
 	const win = frame.contentWindow as Window;
 	host(win, "comment.mode", { on });
-	await shown(win, (s) => s.cursor === (on ? "crosshair" : ""));
+	await shown(win, (s) => s.cursor === (on ? "crosshair" : "default"));
 	return win;
 }
 
@@ -293,7 +293,7 @@ describe("the picker of comment mode", () => {
 			{ got: "comment.key", data: { key: "Escape" } },
 		]);
 		host(win, "comment.mode", { on: false });
-		await shown(win, (s) => s.cursor === "");
+		await shown(win, (s) => s.cursor === "default");
 		expect(await quiet(win, () => win.postMessage({ cmd: "key", key: "Escape" }, "*"))).toEqual([]);
 	});
 

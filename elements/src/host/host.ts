@@ -652,6 +652,8 @@ function onPageEvent(f: EventFrame): void {
 			const board = isRecord(f.data) && typeof f.data.board === "string" ? f.data.board : "";
 			const cur = boardOfAddress();
 			openBoard = isBoardPath(board) ? board : undefined;
+			// The arrows need the focus in the frame. A control of the tray keeps its focus.
+			if (document.activeElement === document.body || document.activeElement === play) focusBoard();
 			if (canvas && openBoard !== undefined && cur !== board) address(board, cur !== null);
 			return;
 		}
@@ -1138,6 +1140,7 @@ function setComment(on: boolean): void {
 	commentBtn.setAttribute("aria-pressed", String(on));
 	commentHint.hidden = !on || cfg.type === "doc";
 	post(event("comment.mode", { on }));
+	focusBoard();
 	if (on) {
 		openTray();
 		return;
@@ -1148,6 +1151,11 @@ function setComment(on: boolean): void {
 	snapshotWaiter = null;
 	tray.hidden = true;
 	tray.replaceChildren();
+}
+
+/** In Play, gives the focus to the board, so that the arrows move between the boards. */
+function focusBoard(): void {
+	if (openBoard !== undefined) frame.focus();
 }
 
 function openComposer(c: Composer): void {
@@ -1164,6 +1172,7 @@ function commentKey(key: "c" | "Escape"): void {
 	}
 	if (key === "Escape" && composer) {
 		composer = null;
+		focusBoard();
 		void renderTray();
 		return;
 	}
@@ -1237,8 +1246,10 @@ tray.addEventListener("click", async (ev) => {
 		freezeAt(t.root.addressed);
 		return;
 	}
-	if (act === "cancel") composer = null;
-	else if (act === "edit" && t)
+	if (act === "cancel") {
+		composer = null;
+		focusBoard();
+	} else if (act === "edit" && t)
 		composer = { label: "Edit comment", anchor: t.root.anchor, edit: id, text: t.root.text };
 	else if (act === "reply" && t)
 		composer = {
@@ -1271,6 +1282,7 @@ tray.addEventListener("click", async (ev) => {
 			else if (act === "resolve") await resolveThread(comments, id);
 			else if (act === "submit") await submitComments(comments, text);
 			if (act === "save") composer = null;
+			if (act === "save" || act === "submit") focusBoard();
 			await refreshComments();
 		} catch (err) {
 			showBanner(messageOf(err));

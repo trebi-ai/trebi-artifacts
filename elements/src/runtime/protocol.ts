@@ -444,7 +444,7 @@ export interface BatchDelivery {
 
 export type DeliveryState = "queued" | "sending" | "delivered";
 
-/** One submit of the pending comments of a version. `comments` lists their ids. `delivery` says how the batch goes to the agent. */
+/** One submit of the pending comments of an artifact. `version` is the version that the page showed. `comments` lists their ids. `delivery` says how the batch goes to the agent. */
 export interface Batch {
 	id: string;
 	artifact_id: string;
@@ -476,7 +476,7 @@ export interface CommentEditArgs {
 	text: string;
 }
 
-/** The body of the POST that sends the pending comments of a version as one batch. */
+/** The body of the POST that sends all pending comments of the artifact as one batch. `version` is the version that the page shows. */
 export interface CommentSubmitArgs {
 	version: number;
 	note: string;

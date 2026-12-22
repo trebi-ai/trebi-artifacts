@@ -114,6 +114,10 @@
 	#tray .text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 	#tray .reply { margin-top: 6px; padding-left: 8px; border-left: 2px solid var(--t-border-strong, color-mix(in srgb, CanvasText 25%, transparent)); }
 	#tray .who { margin-bottom: 2px; font-size: 11px; color: var(--t-muted, color-mix(in srgb, CanvasText 62%, Canvas)); }
+	#tray .reply.agent { padding: 5px 8px; border-left-color: var(--t-primary, LinkText); border-radius: 0 6px 6px 0; background: color-mix(in srgb, var(--t-primary, LinkText) 14%, transparent); }
+	#tray .reply.agent .who { color: inherit; font-weight: 600; }
+	#tray .thread > .composer { margin-top: 6px; padding: 0; border: 0; }
+	#tray .thread > .composer > .head { display: none; }
 	#tray .acts { display: flex; justify-content: flex-end; gap: 4px; margin-top: 6px; }
 	#tray .field { box-sizing: border-box; width: 100%; min-height: 52px; resize: vertical; margin: 4px 0; padding: 6px 8px; font: inherit; color: inherit; background: var(--t-panel, Canvas); border: 1px solid var(--t-border, color-mix(in srgb, CanvasText 15%, transparent)); border-radius: 6px; }
 	#tray .foot { display: grid; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--t-border, color-mix(in srgb, CanvasText 15%, transparent)); }

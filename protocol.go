@@ -737,8 +737,8 @@ type Comment struct {
 	UpdatedAt      time.Time    `json:"updated_at"`
 }
 
-// Batch is one submit of the pending comments of a version. Comments lists
-// the ids of the comments. Note is the text that goes with them. Delivery
+// Batch is one submit of the pending comments of an artifact. Version is the
+// version that the page showed. Comments lists the ids of the comments. Note is the text that goes with them. Delivery
 // says how the batch goes to the agent.
 type Batch struct {
 	ID         string         `json:"id"`
@@ -848,8 +848,8 @@ type CommentEditArgs struct {
 	Text string `json:"text"`
 }
 
-// CommentSubmitArgs is the body of the POST that sends the pending comments of
-// a version as one batch.
+// CommentSubmitArgs is the body of the POST that sends all pending comments
+// of the artifact as one batch. Version is the version that the page shows.
 type CommentSubmitArgs struct {
 	Version int    `json:"version"`
 	Note    string `json:"note"`

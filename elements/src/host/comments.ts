@@ -223,6 +223,6 @@ export const anchored = (
 	args: CommentsAnchoredArgs,
 ): Promise<{ changed: number }> => post(cfg, "/anchored", args);
 
-/** Sends the pending comments of the open version as one batch, with a note. */
+/** Sends all pending comments of the artifact as one batch, with the open version and a note. */
 export const submit = (cfg: CommentsConfig, note: string): Promise<Batch> =>
 	post(cfg, "/submit", { version: cfg.version, note });

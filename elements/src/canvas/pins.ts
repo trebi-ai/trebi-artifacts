@@ -23,7 +23,8 @@ const STYLE = `
 .rb { position: absolute; z-index: 3; box-sizing: border-box; border: calc(2px * var(--inv)) dashed var(--t-wait, #e9a21a); border-radius: calc(4px * var(--inv)); background: color-mix(in oklch, var(--t-wait, #e9a21a) 12%, transparent); pointer-events: none; }
 .ht { position: absolute; left: 50%; bottom: 12px; z-index: 2; transform: translateX(-50%); padding: 3px 10px; border-radius: 999px; background: var(--t-foreground); color: var(--t-background); font-size: 12px; white-space: nowrap; pointer-events: none; }
 .ht[hidden] { display: none; }
-:host([data-comment]) .lb { pointer-events: auto; cursor: pointer; }
+:host([data-comment]) .lb { pointer-events: auto; }
+:host([data-comment]) .vp { cursor: crosshair; }
 .pt { position: absolute; z-index: 2; transform: translate(-50%, 0); margin-top: calc(11px * var(--inv)); padding: calc(1px * var(--inv)) calc(5px * var(--inv)); border-radius: calc(999px * var(--inv)); background: var(--t-panel); color: var(--t-foreground); font: 600 calc(10px * var(--inv))/1.3 var(--t-font-sans); white-space: nowrap; pointer-events: none; }
 `;
 
@@ -104,7 +105,8 @@ export class Pins {
 		this.#hint.hidden = true;
 		this.#vp.append(this.#hint);
 		// A new frame gets the pins of its board, and a new frame of Play gets the mode.
-		host.addEventListener("load", (e) => this.#loaded(e.target), true);
+		// A load event does not leave the shadow tree.
+		this.#root.addEventListener("load", (e) => this.#loaded(e.target), true);
 		// In comment mode the capture takes the pointer of the surface before the viewer pans with
 		// it. The listener is on the root of the shadow tree: there the target is the node of the
 		// tree, and the capture comes before the handlers of the viewer.

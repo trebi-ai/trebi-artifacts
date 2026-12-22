@@ -43,7 +43,6 @@ let layer: ShadowRoot | null = null;
 let css: HTMLStyleElement | null = null;
 let pins: Pin[] = [];
 let outlined: { el: HTMLElement; outline: string; offset: string } | null = null;
-let cursor = "";
 /** The gesture of the pointer: where it went down and on which element, and the box of the region while it drags. */
 let down: { at: [number, number]; on: Element } | null = null;
 let box: HTMLElement | null = null;
@@ -344,13 +343,14 @@ function setPins(list: Pin[]): void {
 function mode(next: boolean): void {
 	on = next;
 	outline(null);
-	const style = document.documentElement.style;
 	if (next) {
-		cursor = style.cursor;
-		style.cursor = "crosshair";
 		if (!layer) {
 			const host = document.createElement("t-comment-pins");
 			host.setAttribute("data-comment-ui", "");
+			// A child of the host is in the document, so its style sets the cursor of each element of the page.
+			const cursor = document.createElement("style");
+			cursor.textContent = "* { cursor: crosshair !important; }";
+			host.append(cursor);
 			document.body.append(host);
 			const root = host.attachShadow({ mode: "open" });
 			css = document.createElement("style");
@@ -361,7 +361,6 @@ function mode(next: boolean): void {
 		draw();
 		return;
 	}
-	style.cursor = cursor;
 	loupe?.hide();
 	box?.remove();
 	box = null;
