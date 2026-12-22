@@ -66,6 +66,8 @@ export class TSheet extends KitElement {
 
 		close.addEventListener("click", () => this.close("button"));
 		this.#dialog.addEventListener("cancel", (e) => {
+			// A form in the sheet also sends cancel. The page decides what that does.
+			if (e.target !== this.#dialog) return;
 			e.preventDefault();
 			this.close("escape");
 		});
