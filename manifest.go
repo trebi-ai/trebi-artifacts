@@ -44,13 +44,14 @@ const AppSchema = "trebi-app/1"
 // use them yet. Icon is the path of the picture of the tab of the host page.
 // With the schema AppSchema, the manifest is an app description: Kind, Title,
 // and Description name it, and Runtime, Tools, Service, Data, Access, Skill,
-// Secrets, and Records stay raw. Only trebi reads the app blocks.
+// Secrets, Records, and Design stay raw. Only trebi reads the app blocks.
 type Manifest struct {
 	Schema       string                     `json:"schema,omitempty"`
 	Type         Kind                       `json:"type"`
 	Kind         Kind                       `json:"kind,omitempty"`
 	Title        string                     `json:"title,omitempty"`
 	Description  string                     `json:"description,omitempty"`
+	Design       json.RawMessage            `json:"design,omitempty"`
 	Entry        string                     `json:"entry"`
 	Elements     string                     `json:"elements,omitempty"`
 	Capabilities map[string]json.RawMessage `json:"capabilities,omitempty"`
@@ -71,7 +72,7 @@ type Manifest struct {
 // appKeys are the keys that only an app description uses.
 //
 //nolint:gochecknoglobals // static table, never mutated
-var appKeys = []string{"kind", "title", "description", "runtime", "tools", "service", "data", "access", "skill", "secrets", "records"}
+var appKeys = []string{"kind", "title", "description", "design", "runtime", "tools", "service", "data", "access", "skill", "secrets", "records"}
 
 // appCapabilityKeys are the capabilities that an app description can declare.
 //

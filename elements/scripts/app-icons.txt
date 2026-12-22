@@ -1,0 +1,167 @@
+# <lucide name> | <label> | <search words>
+activity|Activity|health pulse monitor
+alarm-clock|Alarm clock|time wake reminder
+anchor|Anchor|boat sea marine
+apple|Apple|food fruit diet
+armchair|Armchair|furniture home living
+award|Award|prize medal goal
+baby|Baby|child family care
+backpack|Backpack|school travel bag
+banknote|Money bill|cash payment finance
+bath|Bath|bathroom home water
+battery-charging|Charging|power energy electric
+bed|Bed|sleep home hotel
+bell|Bell|alert reminder notify
+bike|Bicycle|cycle sport transport
+bird|Bird|pet animal nature
+book|Book|read library
+book-open|Open book|read study learn
+bookmark|Bookmark|save favorite link
+bot|Robot|assistant automation ai
+boxes|Boxes|inventory stock warehouse
+brain|Brain|mind idea learn
+briefcase|Briefcase|work job business
+brush|Brush|paint art clean
+building|Building|company office
+building-2|Office tower|company business property
+bus|Bus|transport travel
+cake|Cake|birthday party food
+calculator|Calculator|math budget count
+calendar|Calendar|date schedule event
+calendar-check|Booked date|appointment schedule done
+camera|Camera|photo picture
+car|Car|vehicle auto drive
+carrot|Carrot|vegetable food garden
+cat|Cat|pet animal
+chart-column|Column chart|report stats analytics
+chart-line|Line chart|trend stats growth
+chart-pie|Pie chart|share stats report
+chef-hat|Chef hat|cook recipe kitchen
+clipboard-check|Checklist done|inspection task
+clock|Clock|time hours schedule
+cloud-rain|Rain|weather forecast
+coffee|Coffee|drink cafe break
+cog|Gear|settings machine
+coins|Coins|money savings cash
+compass|Compass|direction explore travel
+cooking-pot|Cooking pot|recipe meal kitchen
+credit-card|Credit card|payment bank
+database|Database|data storage records
+dog|Dog|pet animal
+dollar-sign|Dollar|money price finance
+door-open|Open door|room entry access
+droplet|Drop|water liquid
+dumbbell|Dumbbell|gym fitness workout
+factory|Factory|industry production plant
+file-text|Document|file paper text
+film|Film|movie video cinema
+fish|Fish|animal fishing aquarium
+flag|Flag|goal milestone mark
+flame|Flame|fire heat streak
+flask-conical|Flask|science lab experiment
+flower|Flower|garden plant bloom
+folder|Folder|files group project
+footprints|Footprints|walk steps trail
+fuel|Fuel pump|gas car energy
+gamepad-2|Game controller|play video games
+gem|Gem|jewel value diamond
+gift|Gift|present birthday
+globe|Globe|world web language
+graduation-cap|Graduation cap|school study course
+guitar|Guitar|music instrument
+hammer|Hammer|repair build tools
+hand-coins|Giving money|donation loan payment
+handshake|Handshake|deal partner client
+headphones|Headphones|music audio support
+heart|Heart|health love favorite
+heart-pulse|Heart rate|health medical vital
+hotel|Hotel|stay travel lodging
+house|House|home property
+inbox|Inbox|messages incoming
+key|Key|access password rent
+lamp|Lamp|light furniture home
+landmark|Bank|finance government institution
+laptop|Laptop|computer work device
+layout-grid|Grid|app dashboard default
+leaf|Leaf|garden plant nature eco
+library|Library|books shelf collection
+lightbulb|Light bulb|idea energy power
+list-todo|To-do list|tasks checklist
+lock|Lock|secure private
+luggage|Luggage|trip travel suitcase
+mail|Envelope|email message
+map|Map|place location travel
+map-pin|Map pin|place location address
+medal|Medal|award rank sport
+message-circle|Chat|message talk
+moon|Moon|night sleep
+mountain|Mountain|hike outdoor nature
+music|Music|song audio
+notebook-pen|Notebook|notes journal write
+package|Package|parcel delivery shipping
+paint-roller|Paint roller|renovation decorate wall
+palette|Palette|art color design
+party-popper|Party|celebration event
+paw-print|Paw|pet animal vet
+pencil|Pencil|edit write draft
+phone|Phone|call contact
+piggy-bank|Piggy bank|savings money budget
+pill|Pill|medicine health drug
+pizza|Pizza|food meal order
+plane|Plane|flight travel trip
+plug|Plug|electric power connection
+receipt|Receipt|bill expense invoice
+recycle|Recycle|waste eco trash
+refrigerator|Refrigerator|kitchen pantry food
+repeat|Repeat|habit cycle recurring
+rocket|Rocket|launch startup goal
+salad|Salad|healthy food diet
+scale|Scales|law balance weight
+school|School|education class
+scissors|Scissors|cut salon sewing
+shield|Shield|security insurance protect
+shield-check|Protected|security warranty safe
+ship|Ship|boat cargo sea
+shirt|Shirt|clothes wardrobe laundry
+shopping-bag|Shopping bag|shop buy retail
+shopping-basket|Basket|groceries shop
+shopping-cart|Shopping cart|shop buy store
+shovel|Shovel|garden dig
+smartphone|Smartphone|mobile phone device
+smile|Smile|happy mood feeling
+snowflake|Snowflake|cold winter freezer
+sofa|Sofa|furniture living room
+sprout|Sprout|seedling garden grow
+star|Star|favorite rating
+stethoscope|Stethoscope|doctor medical clinic
+store|Storefront|shop business market
+sun|Sun|weather day solar
+tag|Tag|label price category
+target|Target|goal aim focus
+tent|Tent|camping outdoor
+thermometer|Thermometer|temperature health weather
+ticket|Ticket|event support pass
+timer|Timer|stopwatch time countdown
+tractor|Tractor|farm agriculture
+train-front|Train|rail transport travel
+trash-2|Trash can|waste delete bin
+tree-deciduous|Tree|garden nature park
+tree-palm|Palm tree|beach vacation
+trophy|Trophy|win competition award
+truck|Truck|delivery shipping transport
+tv|Television|screen show watch
+umbrella|Umbrella|insurance rain
+user|Person|profile account
+users|People|team group family
+utensils|Cutlery|food meal restaurant
+video|Video camera|record meeting
+wallet|Wallet|money budget expense
+warehouse|Warehouse|storage stock logistics
+washing-machine|Washing machine|laundry home appliance
+watch|Watch|time wearable
+waves|Waves|water swim pool
+wheat|Wheat|grain farm food
+wifi|Wi-Fi|network internet
+wine|Wine|drink cellar
+wrench|Wrench|repair maintenance tools
+zap|Lightning|energy electric fast

@@ -6,6 +6,8 @@ import (
 	"io/fs"
 	"path"
 	"reflect"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -312,5 +314,59 @@ func TestCommentPickFixtures(t *testing.T) {
 				t.Errorf("Check() = %v", err)
 			}
 		})
+	}
+}
+
+func TestAppDesignFiles(t *testing.T) {
+	t.Parallel()
+	read := func(name string, v any) {
+		raw, err := fs.ReadFile(contract.FS(), "app-design/"+name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(raw, v); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	var icons struct {
+		Glyphs []struct {
+			Name  string               `json:"name"`
+			Label string               `json:"label"`
+			Nodes [][2]json.RawMessage `json:"nodes"`
+		} `json:"glyphs"`
+	}
+	read("icons.json", &icons)
+	kebab := regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+	kinds := []string{"path", "circle", "rect", "line", "polyline", "polygon", "ellipse"}
+	seen := map[string]bool{}
+	for _, g := range icons.Glyphs {
+		if !kebab.MatchString(g.Name) || seen[g.Name] || g.Label == "" || len(g.Nodes) == 0 {
+			t.Errorf("glyph %q: bad or repeated name, no label, or no node", g.Name)
+		}
+		seen[g.Name] = true
+		for _, n := range g.Nodes {
+			var kind string
+			if err := json.Unmarshal(n[0], &kind); err != nil || !slices.Contains(kinds, kind) {
+				t.Errorf("glyph %q: node kind %s", g.Name, n[0])
+			}
+		}
+	}
+	if !seen["layout-grid"] {
+		t.Error("no default glyph layout-grid")
+	}
+	var accents struct {
+		Default string `json:"default"`
+		Names   []struct {
+			Name string `json:"name"`
+		} `json:"names"`
+	}
+	read("accents.json", &accents)
+	var names []string
+	for _, a := range accents.Names {
+		names = append(names, a.Name)
+	}
+	want := strings.Fields("indigo blue sky teal green lime amber orange red rose pink purple slate")
+	if !slices.Equal(names, want) || !slices.Contains(names, accents.Default) {
+		t.Errorf("accents %v with default %q", names, accents.Default)
 	}
 }

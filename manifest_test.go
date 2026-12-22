@@ -213,11 +213,19 @@ func TestParseManifestAppRecords(t *testing.T) {
 	}
 }
 
+func TestParseManifestAppDesign(t *testing.T) {
+	t.Parallel()
+	m, errs := ParseManifest([]byte(`{"schema":"trebi-app/1","kind":"app","title":"Notes","entry":"index.html","design":{"color":"teal"}}`))
+	if len(errs) > 0 || string(m.Design) != `{"color":"teal"}` {
+		t.Errorf("a design block: %v", errs)
+	}
+}
+
 func TestParseManifestPageRefusesAppKeys(t *testing.T) {
 	t.Parallel()
 	values := map[string]string{
 		"runtime": `{}`, "service": `{}`, "data": `{}`, "tools": `[]`, "secrets": `[]`,
-		"kind": `"app"`, "title": `"Notes"`, "description": `"One sentence."`, "access": `"local"`, "skill": `"skill/"`, "records": `{}`,
+		"kind": `"app"`, "title": `"Notes"`, "description": `"One sentence."`, "access": `"local"`, "skill": `"skill/"`, "records": `{}`, "design": `{}`,
 	}
 	for key, value := range values {
 		_, errs := ParseManifest([]byte(`{"entry":"index.html","` + key + `":` + value + `}`))
