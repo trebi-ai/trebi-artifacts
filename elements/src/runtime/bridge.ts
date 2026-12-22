@@ -332,7 +332,7 @@ function text(v: unknown): string {
  * The failure of a call that got no frame. The code and the message come from the error
  * envelope. With no envelope, the status gives the code, as in the host page.
  */
-function failure(status: number, body: unknown): ErrorBody {
+export function failure(status: number, body: unknown): ErrorBody {
 	const e = isRecord(body) && isRecord(body.error) ? body.error : {};
 	const code =
 		text(e.code) ||
@@ -486,7 +486,7 @@ class FetchTransport implements Transport {
 const APP_PAGE = /^\/apps\/[a-z0-9][a-z0-9-]*\//;
 
 /** The base path of a page of an app, or null for any other page. */
-function appBase(): string | null {
+export function appBase(): string | null {
 	if (typeof location === "undefined") return null;
 	return APP_PAGE.exec(location.pathname)?.[0] ?? null;
 }

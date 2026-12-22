@@ -152,6 +152,10 @@
       "description": "The names of the secrets that the tools and the service of the app read.",
       "type": "array",
       "items": {"type": "string"}
+    },
+    "records": {
+      "description": "The record types of the app and their fields. Trebi makes the tables from them.",
+      "type": "object"
     }
   },
   "oneOf": [
@@ -164,7 +168,7 @@
             "anyOf": [
               {"required": ["kind"]}, {"required": ["title"]}, {"required": ["description"]}, {"required": ["runtime"]},
               {"required": ["tools"]}, {"required": ["service"]}, {"required": ["data"]}, {"required": ["access"]},
-              {"required": ["skill"]}, {"required": ["secrets"]}
+              {"required": ["skill"]}, {"required": ["secrets"]}, {"required": ["records"]}
             ]
           }
         },

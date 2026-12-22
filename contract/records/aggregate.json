@@ -1,0 +1,14 @@
+{
+  "groups": [
+    {
+      "key": {
+        "done_on": "2026-11"
+      },
+      "values": {
+        "sum(cost)": 640,
+        "count": 2
+      }
+    }
+  ],
+  "truncated": false
+}

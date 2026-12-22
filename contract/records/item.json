@@ -1,0 +1,17 @@
+{
+  "id": "rec_01jfx4m2k8q3w7v5d2n6c9b1aa",
+  "type": "service",
+  "revision": 2,
+  "created_at": "2026-12-20T10:00:00.000Z",
+  "updated_at": "2026-12-20T10:05:00.000Z",
+  "title": "Oil",
+  "fields": {
+    "car": "rec_01jfx3a7p9s2t4v6x8z0b1c3d5",
+    "kind": "Oil",
+    "done_on": "2026-12-20",
+    "cost": 320,
+    "odometer_km": 45200,
+    "receipt": null,
+    "next_due": "2027-06-20"
+  }
+}

@@ -37,6 +37,8 @@ export const ERROR_CODES = [
 	"conflict",
 	"revoked",
 	"not_picked",
+	"in_use",
+	"needs_approval",
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -606,4 +608,83 @@ export function decode(msg: unknown): Inbound | null {
 		default:
 			return null;
 	}
+}
+
+// The records of an app. See "App records" in contract/CONTRACT.md.
+
+export interface RecordItem {
+	id: string;
+	type: string;
+	revision: number;
+	created_at: string;
+	updated_at: string;
+	title: string;
+	fields: Record<string, unknown>;
+}
+
+export interface RecordPage {
+	items: RecordItem[];
+	next_cursor?: string;
+	total?: number;
+}
+
+export interface RecordWrite {
+	fields: Record<string, unknown>;
+	id?: string;
+	if_revision?: number;
+}
+
+export interface RecordRemoved {
+	id: string;
+	removed: boolean;
+}
+
+export interface RecordFieldInfo {
+	name: string;
+	label: string;
+	type: string;
+	required: boolean;
+	unit?: string;
+	currency?: string;
+	options?: string[];
+	to?: string;
+	on_remove?: string;
+	max?: number;
+	min?: number;
+	decimals?: number;
+}
+
+export interface RecordTypeInfo {
+	name: string;
+	label: string;
+	title: string;
+	sort: string;
+	count: number;
+	fields: RecordFieldInfo[];
+}
+
+export interface RecordTypes {
+	app_version: number;
+	types: RecordTypeInfo[];
+}
+
+export interface RecordGroup {
+	key: Record<string, unknown>;
+	values: Record<string, unknown>;
+}
+
+export interface RecordAggregate {
+	groups: RecordGroup[];
+	truncated: boolean;
+}
+
+export interface LiveFrame {
+	v: typeof PROTOCOL;
+	type: "hello" | "change" | "resync";
+	app_version?: number;
+	seq: number;
+	record?: string;
+	id?: string;
+	action?: "added" | "changed" | "removed";
+	revision?: number;
 }

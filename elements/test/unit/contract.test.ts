@@ -10,6 +10,7 @@ import {
 	encodeEvent,
 	encodeHello,
 	PROTOCOL,
+	type RecordPage,
 } from "../../src/runtime/protocol";
 
 const dir = path.resolve(import.meta.dirname, "../../../contract");
@@ -128,6 +129,21 @@ describe("trebi-artifact/1 fixtures", () => {
 			expect(got?.type, name).toBe(f.type);
 			expect(got, name).toEqual(f);
 		}
+	});
+
+	it("reads each record fixture", () => {
+		const records = readdirSync(path.join(dir, "records")).map((f) => f.slice(0, -".json".length));
+		expect(records.length).toBeGreaterThan(0);
+		for (const name of records) {
+			expect(() => fixture(`records/${name}`), name).not.toThrow();
+		}
+		for (const name of records.filter((n) => n.startsWith("live."))) {
+			expect(fixture(`records/${name}`).v, name).toBe(PROTOCOL);
+		}
+		const page = fixture("records/page") as unknown as RecordPage;
+		expect(page.items[0]).toEqual(fixture("records/item"));
+		const db = fixture("response.db.get.records") as { result: { record: { doc: unknown } } };
+		expect(db.result.record.doc).toEqual(page.items[0]?.fields);
 	});
 
 	it("decodes ready with the declared capabilities", () => {

@@ -1,0 +1,14 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "error",
+  "id": "d1",
+  "error": {
+    "code": "in_use",
+    "message": "other records name this record",
+    "details": {
+      "type": "service",
+      "field": "car",
+      "count": 3
+    }
+  }
+}

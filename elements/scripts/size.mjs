@@ -73,6 +73,8 @@ const dataChunks = {
 	// The comment mode of the canvas viewer: the pins, the probes and the regions. Only a comment
 	// event loads it.
 	"chunks/pins-": 5 * 1024,
+	// The records and the live socket of an app page. Only a call of them loads it.
+	"chunks/records-": 8 * 1024,
 };
 
 // The files that DuckDB loads from assets/. The limits are gzip sizes in bytes.
