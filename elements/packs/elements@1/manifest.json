@@ -1,7 +1,7 @@
 {
 	"lib": "elements",
 	"major": "1",
-	"version": "1.28.0",
+	"version": "1.29.0",
 	"files": {
 		"assets/apple-touch-icon.png": {
 			"sha256": "fd3109714bf71bc8ef3d4c913de41059a1dd1bcd4077a24daf2eef9432f7a5dc",
@@ -264,9 +264,9 @@
 			"size": 1304,
 			"immutable": true
 		},
-		"chunks/tray-Cx6hdliD.js": {
-			"sha256": "ab9bb6342a3e74f91b4a0e4d846855a21cf66905801a47edf4d235141c26129c",
-			"size": 5181,
+		"chunks/tray-g3CaGT5u.js": {
+			"sha256": "5df6d17e59ea51c6cc2e81c71e7fb2b3f2a95eda96e2b3b72267dc4acb55f312",
+			"size": 5683,
 			"immutable": true
 		},
 		"chunks/versions-DpqSsdhT.js": {
@@ -285,15 +285,15 @@
 			"immutable": false
 		},
 		"host.html": {
-			"sha256": "8abce0b56ac8c4dcd3e9f8f98d5f687b4f6d74f225b29e3230d01e48151dc50a",
-			"size": 19163,
+			"sha256": "6b914d68de436cfada198331d1eb5e14c0bd81123d400519810e33d53f06e48e",
+			"size": 19583,
 			"immutable": false
 		},
 		"host.js": {
-			"sha256": "12b44610d0c4061cbaee384b4c9eb73a5b7c53d4fd1fd4e8faf99c594c2d509c",
-			"size": 11076,
+			"sha256": "7999fcbdf254f88aa79dbc3e07f54a02805f101c2bf58f8448cd3b581617d930",
+			"size": 11210,
 			"immutable": false,
-			"raw_sha256": "66ae89e7d2b6d2c3592f95487b227c6229b89d59f71f10c0b788cc1a892161bf",
+			"raw_sha256": "32c1c0a2146e41dcca76d6d0b7b2d7dad37aaac3732fae1eadc07dd4fcdd4a95",
 			"encoding": "gzip"
 		},
 		"index.js": {
