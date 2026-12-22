@@ -1,7 +1,10 @@
 // The input of each field type of a record form.
+import { appBase, failure } from "../runtime/bridge";
 import type { RecordFieldInfo, RecordItem } from "../runtime/protocol";
 import type { RecordsClient } from "../runtime/records";
-import { fieldLabel, fieldText } from "./format";
+import { TOUCH } from "./base";
+import { fileLink, fileName, imageButton } from "./files";
+import { fieldLabel } from "./format";
 
 /** One input. `read` gives the value to write, null for none. It throws the text of a fault. */
 export type Control = {
@@ -13,6 +16,8 @@ export type Control = {
 
 export type ControlContext = {
 	id: string;
+	/** The record type of the form. */
+	type: string;
 	disabled: boolean;
 	client(type: string): RecordsClient;
 };
@@ -21,6 +26,18 @@ export type ControlContext = {
 const LINKS = 200;
 const FOUND = 50;
 const UNITS = { minutes: 60, hours: 3600, days: 86400 } as const;
+const IMAGES = "image/jpeg,image/png,image/webp,image/gif";
+/** What the file picker takes for each kind of `accept`. */
+const KINDS: Record<string, string> = {
+	image: IMAGES,
+	pdf: "application/pdf",
+	text: ".txt,.md",
+	csv: ".csv",
+	json: ".json",
+	zip: ".zip",
+	audio: "audio/*",
+	video: "video/*",
+};
 const EVERY = { DAILY: "days", WEEKLY: "weeks", MONTHLY: "months", YEARLY: "years" } as const;
 
 const el = <K extends keyof HTMLElementTagNameMap>(
@@ -331,6 +348,93 @@ function tags(f: RecordFieldInfo, value: unknown, ctx: ControlContext): Control 
 	};
 }
 
+/** Sends the file itself. The reply has the path that the record keeps. */
+async function send(type: string, field: string, file: File): Promise<string> {
+	const query = new URLSearchParams({ type, field });
+	const res = await fetch(`${appBase() ?? ""}_trebi/files?${query}`, {
+		method: "POST",
+		headers: { "X-Trebi-File-Name": encodeURIComponent(file.name) },
+		body: file,
+	});
+	const reply = await res.json().catch(() => null);
+	if (!res.ok || !reply?.path) throw new Error(failure(res.status, reply).message);
+	return reply.path;
+}
+
+/** An image or a file field. It uploads at the pick, and its value is the stored path. */
+function upload(f: RecordFieldInfo, value: unknown, ctx: ControlContext): Control {
+	const image = f.type === "image";
+	let path = typeof value === "string" ? value : "";
+	let name = fileName(path);
+	let busy = false;
+	const box = el("div", { className: "stack", id: ctx.id, tabIndex: -1 });
+	box.setAttribute("role", "group");
+	const shown = el("div");
+	const input = el("input", {
+		type: "file",
+		hidden: true,
+		accept: image ? IMAGES : (f.accept ?? []).map((k) => KINDS[k]).join(),
+	});
+	if (image) input.setAttribute("capture", "environment");
+	const verb = image && matchMedia(TOUCH).matches ? "Take" : "Choose";
+	const pick = el("button", {
+		type: "button",
+		textContent: image ? `${verb} a photo` : "Choose a file",
+	});
+	const remove = el("button", { type: "button", textContent: "Remove" });
+	const progress = el("progress", { hidden: true });
+	progress.setAttribute("aria-label", "Upload");
+	const error = el("span", { className: "error" });
+	error.setAttribute("role", "alert");
+	const draw = () => {
+		shown.replaceChildren(
+			!path ? "" : image ? imageButton(path, fieldLabel(f)) : fileLink(path, name),
+		);
+		if (!path && ctx.disabled) shown.textContent = "—";
+		remove.hidden = !path;
+	};
+	const changed = () => {
+		draw();
+		box.dispatchEvent(new Event("input", { bubbles: true }));
+	};
+	pick.addEventListener("click", () => input.click());
+	remove.addEventListener("click", () => {
+		path = "";
+		changed();
+		pick.focus();
+	});
+	input.addEventListener("change", async () => {
+		const file = input.files?.[0];
+		// The same file can be picked again after a fault.
+		input.value = "";
+		if (!file) return;
+		busy = pick.disabled = true;
+		progress.hidden = false;
+		error.textContent = "";
+		try {
+			path = await send(ctx.type, f.name, file);
+			name = file.name;
+			changed();
+		} catch (err) {
+			error.textContent = (err as Error).message;
+		} finally {
+			busy = pick.disabled = false;
+			progress.hidden = true;
+		}
+	});
+	draw();
+	box.append(shown);
+	if (!ctx.disabled) box.append(row(pick, remove), input, progress, error);
+	return {
+		node: box,
+		input: box,
+		read() {
+			if (busy) throw "Wait for the upload to end";
+			return path || null;
+		},
+	};
+}
+
 /** The input of a field with its start value. */
 export function control(f: RecordFieldInfo, value: unknown, ctx: ControlContext): Control {
 	switch (f.type) {
@@ -380,11 +484,8 @@ export function control(f: RecordFieldInfo, value: unknown, ctx: ControlContext)
 			};
 		}
 		case "image":
-		case "file": {
-			// Upload comes later. The form shows the file only.
-			const name = el("output", { id: ctx.id, textContent: fieldText(value, f) });
-			return { node: name, input: name, read: () => value ?? null };
-		}
+		case "file":
+			return upload(f, value, ctx);
 		default: {
 			const input = el("input", { type: "text", id: ctx.id, readOnly: ctx.disabled });
 			input.autocomplete = "off";

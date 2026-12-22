@@ -2,6 +2,7 @@
 import { loadRecords, type RecordRow } from "@trebi/elements";
 import type { Where } from "../data/types";
 import type { RecordTypeInfo } from "../runtime/protocol";
+import { fileValue } from "./files";
 import { RecordsElement, type Titles } from "./records-element";
 
 /** A row as the part draws it. */
@@ -14,6 +15,8 @@ export type Item = {
 	image?: string;
 	group?: string;
 	href?: string;
+	/** The nodes of the image and file fields that the part reads. */
+	files?: HTMLElement[];
 };
 
 const STYLE = `
@@ -115,13 +118,22 @@ export abstract class RecordsList extends RecordsElement {
 	}
 
 	#item(type: RecordTypeInfo, titles: Titles, row: RecordRow): Item {
-		const text = (name: string) => this.text(type, titles, row, name);
+		const files = this.fields().flatMap((name) => {
+			const field = type.fields.find((f) => f.name === name);
+			return (field && fileValue(field, row[name], row.title)) || [];
+		});
+		// A file shows as its picture or link, not as text.
+		const text = (name: string) => {
+			const kind = type.fields.find((f) => f.name === name)?.type;
+			return kind === "image" || kind === "file" ? "" : this.text(type, titles, row, name);
+		};
 		const titleField = this.getAttribute("title-field");
 		return {
 			...this.item(row, text),
 			key: row.id,
 			title: (titleField && text(titleField)) || row.title,
 			href: this.link(row.id),
+			files,
 		};
 	}
 

@@ -1,7 +1,8 @@
 import { loadRecords, type RecordChange, type RecordRow } from "@trebi/elements";
 import type { RecordFieldInfo, RecordTypeInfo } from "../runtime/protocol";
 import { TOUCH } from "./base";
-import { fieldLabel, fieldText, fileSrc } from "./format";
+import { fileLink, imageButton } from "./files";
+import { fieldLabel, fieldText } from "./format";
 import { RecordsElement, type Titles } from "./records-element";
 
 const STYLE = `
@@ -13,7 +14,8 @@ const STYLE = `
 }
 [part="label"] { font-size: 12px; color: var(--t-muted-foreground); }
 [part="value"] { margin: 2px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-img { display: block; max-width: 100%; max-height: 320px; border-radius: var(--t-radius); }
+.thumb { padding: 0; border: 0; background: none; border-radius: var(--t-radius); overflow: hidden; cursor: pointer; }
+img { display: block; max-width: 100%; max-height: 256px; }
 a { color: var(--t-primary); }
 @media ${TOUCH} {
 	a { display: inline-block; min-width: 44px; min-height: 44px; padding: 12px 0; margin: -12px 0; }
@@ -105,13 +107,8 @@ export class TRecord extends RecordsElement {
 			a.textContent = titles.get(String(value)) ?? String(value);
 			return a;
 		}
-		if (value && f.type === "image") {
-			const img = document.createElement("img");
-			img.alt = fieldLabel(f);
-			img.src = fileSrc(String(value));
-			img.addEventListener("error", () => img.replaceWith(fieldText(value, f)));
-			return img;
-		}
+		if (value && f.type === "image") return imageButton(String(value), fieldLabel(f));
+		if (value && f.type === "file") return fileLink(String(value));
 		return fieldText(value, f);
 	}
 }

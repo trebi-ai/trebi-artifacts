@@ -34,8 +34,15 @@ describe("t-record", () => {
 		// The image has no file here, so read it before its error.
 		await once(el, "load");
 		expect(el.shadowRoot?.querySelector("img")?.getAttribute("src")).toBe(
-			"_trebi/files/files/thing/pump.jpg",
+			"_trebi/files/files/thing/pump.jpg?thumb=256",
 		);
+		el.shadowRoot?.querySelector<HTMLButtonElement>("button.thumb")?.click();
+		const sheet = document.querySelector("t-sheet[open]") as HTMLElement;
+		expect(sheet.querySelector("img")?.getAttribute("src")).toBe(
+			"_trebi/files/files/thing/pump.jpg?thumb=1024",
+		);
+		sheet.shadowRoot?.querySelector<HTMLButtonElement>("[part=close]")?.click();
+		expect(document.querySelector("t-sheet")).toBeNull();
 		const values = [...(el.shadowRoot?.querySelectorAll("[part=value]") ?? [])].map((v) =>
 			v.textContent?.replace(/\u00a0/g, " "),
 		);

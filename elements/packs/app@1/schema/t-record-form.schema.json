@@ -2,7 +2,7 @@
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "https://catalog.trebi.ai/schema/app/t-record-form.schema.json",
 	"title": "t-record-form",
-	"description": "A form that adds or changes one record. The field types give the inputs.",
+	"description": "A form that adds or changes one record. The field types give the inputs. An image field takes a photo, and a file field takes a file: each uploads at the pick.",
 	"type": "object",
 	"properties": {
 		"records": {

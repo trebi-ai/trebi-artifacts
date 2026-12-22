@@ -1,10 +1,11 @@
 // The records of an app page for the elements: one live connection for each page, and each
 // record type as a source of rows. A lazy chunk.
-import { bucketOf } from "../chart/time";
+import { bucketRows } from "../chart/time";
 import { BridgeError } from "../runtime/bridge";
 import type { LiveFrame, RecordFieldInfo, RecordItem, RecordTypeInfo } from "../runtime/protocol";
 import type { LiveHandle, RecordFilter, RecordQuery, RecordsClient } from "../runtime/records";
 import type { Trebi } from "../runtime/trebi";
+import type { RecordsCopy } from "./copy";
 import { TooManyRecords } from "./errors";
 import { aggName } from "./expr";
 import { andWhere, applyQuery, outputColumns } from "./query";
@@ -12,6 +13,7 @@ import { Schema } from "./schema";
 import type { DataSource } from "./store";
 import type { Aggregate, Column, Row, RowSet, RowsQuery, Where } from "./types";
 
+export { fileValue } from "../app/files";
 export { fieldLabel, fieldText } from "../app/format";
 
 export type RecordRow = Row & { id: string; revision: number; title: string };
@@ -38,6 +40,8 @@ const GROUPS = 1000;
 const MAX_ROWS = 10_000;
 /** The ids of one request for titles. It keeps the address short. */
 const TITLES = 100;
+/** A larger type has a fast copy. */
+const LARGE = 25_000;
 
 /** A field error names the field alone, without the `fields.` of the route. */
 function plain(err: unknown): never {
@@ -223,6 +227,7 @@ export class RecordsStore extends EventTarget implements DataSource {
 	readonly server = { sort: true, search: true } as const;
 	/** Where each list query stopped. */
 	readonly #kept = new Map<string, Kept>();
+	#copy: Promise<RecordsCopy> | null = null;
 
 	constructor(
 		private readonly hub: RecordsHub,
@@ -234,6 +239,7 @@ export class RecordsStore extends EventTarget implements DataSource {
 			const { type, action } = (e as CustomEvent<RecordChange>).detail;
 			if (action !== "reload" && type !== name) return;
 			this.#kept.clear();
+			this.#copy = null;
 			this.dispatchEvent(new Event("change"));
 		});
 	}
@@ -263,7 +269,8 @@ export class RecordsStore extends EventTarget implements DataSource {
 			{ name: "created_at", type: "timestamp" },
 			{ name: "updated_at", type: "timestamp" },
 		]);
-		const where = filtersOf(andWhere(this.where, q.where));
+		const both = andWhere(this.where, q.where);
+		const where = filtersOf(both);
 		const base: RecordQuery = { where: where ?? [], q: q.search };
 		const done = (rows: Row[], total: number | undefined, out: Column[]): RowSet => ({
 			columns: out,
@@ -273,28 +280,31 @@ export class RecordsStore extends EventTarget implements DataSource {
 			asOf: new Date().toISOString(),
 		});
 
-		if (!q.aggregates?.length && !q.groupBy?.length) {
+		const grouped = !!q.aggregates?.length || !!q.groupBy?.length;
+		// The route buckets in its own time zone, so only a plain date goes to it.
+		const singles =
+			!grouped ||
+			!onRoute(q) ||
+			Object.keys(q.buckets ?? {}).some(
+				(f) => !type.fields.some((c) => c.name === f && c.type === "date"),
+			);
+		if (q.copy && singles && where && type.count > LARGE) {
+			this.#copy ??= import("./copy").then((m) => new m.RecordsCopy(type));
+			const copy = await (await this.#copy).query({ ...q, where: both }, columns);
+			if (copy) return copy;
+		}
+
+		if (!grouped) {
 			if (!where) return done([], 0, columns);
 			const sort = q.orderBy?.slice(0, 3);
 			const { rows, total } = await this.#list({ ...base, sort }, q.offset ?? 0, q.limit);
 			return done(rows, total, columns);
 		}
 		const out = outputColumns(q, schema);
-		const buckets = Object.entries(q.buckets ?? {});
-		// The route buckets in its own time zone, so only a plain date goes to it.
-		const dates = buckets.every(([f]) =>
-			type.fields.some((c) => c.name === f && c.type === "date"),
-		);
-		if (!where || !onRoute(q) || !dates) {
+		if (!where || singles) {
 			const read = where ? await this.#list(base, 0) : { rows: [], more: false };
 			if (read.more) throw new TooManyRecords();
-			const all = buckets.length
-				? read.rows.map((row) => {
-						const out: Row = { ...row };
-						for (const [f, unit] of buckets) out[f] = bucketOf(out[f], unit);
-						return out;
-					})
-				: read.rows;
+			const all = bucketRows(read.rows, q.buckets);
 			const r = applyQuery(all, { ...q, where: undefined }, schema);
 			return done(r.rows, r.total, out);
 		}

@@ -359,7 +359,7 @@ class R {
   base;
   #e = null;
   #t() {
-    return this.#e ??= import("./hyparquet-CmTdrH6E.js").then((e) => new e.HyparquetReader(this.base)), this.#e;
+    return this.#e ??= import("./hyparquet-bkZ-6zQv.js").then((e) => new e.HyparquetReader(this.base)), this.#e;
   }
   async index(e) {
     return (await this.#t()).index(e);

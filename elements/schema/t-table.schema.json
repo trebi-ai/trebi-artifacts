@@ -2,7 +2,7 @@
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "https://catalog.trebi.ai/schema/t-table.schema.json",
 	"title": "t-table",
-	"description": "The attributes of t-table: a table of a dataset, a query, the records of a type, or a route of an app. Set one of data, records, or src. The events are select {row}, and open {row, key} when the table has a key.",
+	"description": "The attributes of t-table: a table of a dataset, a query, the records of a type, or a route of an app. Set one of data, records, or src. A picture opens large at a tap, and a file shows as a link. Above 25,000 records it reads the fast copy and shows the time of its data. The events are select {row}, and open {row, key} when the table has a key.",
 	"type": "object",
 	"additionalProperties": false,
 	"anyOf": [

@@ -15,7 +15,7 @@ import type { DataSource } from "../data/store";
 import type { Row, RowSet, Where } from "../data/types";
 import type { DataReader } from "../runtime/capabilities";
 import type { BlockImage } from "../runtime/protocol";
-import { allRows, resolveSource } from "./base";
+import { allRows, dataTime, resolveSource } from "./base";
 import { type Snapshottable, settled } from "./snapshot";
 
 type ChartInstance = Awaited<ReturnType<typeof initChart>>;
@@ -26,6 +26,8 @@ const DEFAULT_HEIGHT = "280px";
 const STYLE = `
 :host { display: block; min-width: 0; color: var(--t-foreground); font-family: var(--t-font-sans); }
 [part="frame"] { position: relative; width: 100%; }
+[part="time"] { padding-top: 6px; font-size: 12px; color: var(--t-muted-foreground); }
+[part="time"]:empty { display: none; }
 [part="chart"] { position: absolute; inset: 0; }
 [part="state"] { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; text-align: center; font-size: 13px; color: var(--t-muted-foreground); }
 :host([data-state="loading"]) [part="state"],
@@ -73,6 +75,8 @@ export class TChart extends HTMLElement implements Snapshottable {
 	readonly #frame: HTMLElement;
 	readonly #canvas: HTMLElement;
 	readonly #state: HTMLElement;
+	/** The time of the rows of a fast copy. */
+	readonly #time: HTMLElement;
 	#chart: ChartInstance | null = null;
 	#spec: ChartSpec | null = null;
 	#rows: RowSet | null = null;
@@ -103,7 +107,9 @@ export class TChart extends HTMLElement implements Snapshottable {
 		this.#state = document.createElement("div");
 		this.#state.setAttribute("part", "state");
 		this.#frame.append(this.#canvas, this.#state);
-		root.append(style, this.#frame);
+		this.#time = document.createElement("div");
+		this.#time.setAttribute("part", "time");
+		root.append(style, this.#frame, this.#time);
 		this.#applyHeight();
 	}
 
@@ -225,6 +231,7 @@ export class TChart extends HTMLElement implements Snapshottable {
 	async #run(): Promise<void> {
 		const gen = ++this.#gen;
 		this.#rows = null;
+		this.#time.textContent = "";
 		try {
 			this.#spec = this.#readSpec();
 			if (!this.#spec && !this.#rawOnly()) {
@@ -237,6 +244,7 @@ export class TChart extends HTMLElement implements Snapshottable {
 				const rows = await this.#fetch(this.#spec);
 				if (gen !== this.#gen) return;
 				this.#rows = rows;
+				this.#time.textContent = dataTime(rows);
 				if (rows.rows.length === 0) {
 					this.#show("empty", "No data");
 					return;
@@ -271,7 +279,7 @@ export class TChart extends HTMLElement implements Snapshottable {
 		if (type) {
 			const source = resolveSource(this, type, { type, where });
 			this.#follow(source);
-			return allRows(await source.query(queryFor(spec, true)));
+			return allRows(await source.query({ ...queryFor(spec, true), copy: true }));
 		}
 		const name = this.getAttribute("data") ?? spec.data;
 		if (!name) throw new Error("The chart has no data: set the data attribute or data in the spec");

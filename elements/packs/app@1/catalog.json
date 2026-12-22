@@ -145,7 +145,7 @@
 		{
 			"tag": "t-cards",
 			"pack": "app@1",
-			"summary": "A grid of records as cards.",
+			"summary": "A grid of records as cards. A picture opens large at a tap. A file shows as a link.",
 			"attributes": {
 				"records": "The record type.",
 				"where": "The filter of the records.",
@@ -236,7 +236,7 @@
 		{
 			"tag": "t-list",
 			"pack": "app@1",
-			"summary": "A list of records, or of the items that the page gives.",
+			"summary": "A list of records, or of the items that the page gives. A picture opens large at a tap. A file shows as a link.",
 			"attributes": {
 				"records": "The record type.",
 				"where": "The filter of the records.",
@@ -279,7 +279,7 @@
 		{
 			"tag": "t-record-form",
 			"pack": "app@1",
-			"summary": "A form that adds or changes one record. The field types give the inputs.",
+			"summary": "A form that adds or changes one record. The field types give the inputs. An image field takes a photo, and a file field takes a file: each uploads at the pick.",
 			"attributes": {
 				"records": "The record type.",
 				"record-id": "The record to change. With none, the form adds one.",
@@ -314,7 +314,7 @@
 		{
 			"tag": "t-record",
 			"pack": "app@1",
-			"summary": "The fields of one record.",
+			"summary": "The fields of one record. A picture shows small and opens large at a tap. A file shows as a link.",
 			"attributes": {
 				"records": "The record type.",
 				"record-id": "The id of the record.",
@@ -406,7 +406,7 @@
 		{
 			"tag": "t-table",
 			"pack": "elements@1",
-			"summary": "The attributes of t-table: a table of a dataset, a query, the records of a type, or a route of an app. Set one of data, records, or src. The events are select {row}, and open {row, key} when the table has a key.",
+			"summary": "The attributes of t-table: a table of a dataset, a query, the records of a type, or a route of an app. Set one of data, records, or src. A picture opens large at a tap, and a file shows as a link. Above 25,000 records it reads the fast copy and shows the time of its data. The events are select {row}, and open {row, key} when the table has a key.",
 			"attributes": {
 				"data": "The name of a dataset or a query.",
 				"records": "The name of a record type of the app.",
@@ -450,7 +450,7 @@
 		{
 			"tag": "t-chart",
 			"pack": "elements@1",
-			"summary": "A chart of a dataset or of the records of an app. The spec is trebi-chart/1.",
+			"summary": "A chart of a dataset or of the records of an app. The spec is trebi-chart/1. Single rows of more than 25,000 records come from the fast copy, with the time of its data.",
 			"attributes": {
 				"data": "The name of a dataset or a query.",
 				"records": "The record type of an app. The rows are its records.",
@@ -469,7 +469,8 @@
 				"chart",
 				"state",
 				"skeleton",
-				"message"
+				"message",
+				"time"
 			],
 			"example": {
 				"records": "service",

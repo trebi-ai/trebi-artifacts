@@ -50,6 +50,23 @@
           "type": "text",
           "required": false,
           "max": 1000
+        },
+        {
+          "name": "photo",
+          "label": "Photo",
+          "type": "image",
+          "required": false,
+          "max_mb": 10
+        },
+        {
+          "name": "receipt",
+          "label": "Receipt",
+          "type": "file",
+          "required": false,
+          "accept": [
+            "image",
+            "pdf"
+          ]
         }
       ]
     }

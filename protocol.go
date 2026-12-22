@@ -1348,7 +1348,7 @@ type RecordTypeInfo struct {
 }
 
 // RecordFieldInfo is one field of a record type. Max is the rune limit of a text, or the
-// highest number.
+// highest number. MaxMB is the upload limit of an image or a file, and Accept the kinds of a file.
 type RecordFieldInfo struct {
 	Name     string   `json:"name"`
 	Label    string   `json:"label"`
@@ -1362,6 +1362,8 @@ type RecordFieldInfo struct {
 	Max      *float64 `json:"max,omitempty"`
 	Min      *float64 `json:"min,omitempty"`
 	Decimals *int     `json:"decimals,omitempty"`
+	MaxMB    int      `json:"max_mb,omitempty"`
+	Accept   []string `json:"accept,omitempty"`
 }
 
 // RecordAggregate is the answer of an aggregate query.

@@ -764,7 +764,7 @@ class qt {
   records(t) {
     const e = w();
     if (!e) return null;
-    const r = async () => (await import("./records-BWQYvFhr.js")).recordsClient(e, t);
+    const r = async () => (await import("./records-y2o9dxEs.js")).recordsClient(e, t);
     return {
       list: async (n) => (await r()).list(n),
       get: async (n) => (await r()).get(n),
@@ -777,13 +777,13 @@ class qt {
   async recordTypes() {
     const t = w();
     if (!t) throw new p("unavailable", "only an app page has records");
-    return (await import("./records-BWQYvFhr.js")).recordTypes(t);
+    return (await import("./records-y2o9dxEs.js")).recordTypes(t);
   }
   live(t) {
     const e = w();
     if (!e) return null;
     let r = !1, n;
-    return import("./records-BWQYvFhr.js").then((i) => {
+    return import("./records-y2o9dxEs.js").then((i) => {
       r || (n = i.live(e, t));
     }), {
       close() {
@@ -819,8 +819,8 @@ class qt {
   }
 }
 const St = {
-  index: async (s) => (await import("./registry-B2c84JKF.js").then((t) => t.r)).DataRegistry.of().data.index(s),
-  rows: async (s, t) => (await import("./registry-B2c84JKF.js").then((e) => e.r)).DataRegistry.of().data.rows(s, t)
+  index: async (s) => (await import("./registry-CERLozQD.js").then((t) => t.r)).DataRegistry.of().data.index(s),
+  rows: async (s, t) => (await import("./registry-CERLozQD.js").then((e) => e.r)).DataRegistry.of().data.rows(s, t)
 };
 function At(s = window, t = {}) {
   if (s.trebi) return s.trebi;
@@ -842,6 +842,7 @@ export {
   p as a,
   xt as b,
   H as c,
+  w as d,
   x as f,
   At as i,
   vt as l
