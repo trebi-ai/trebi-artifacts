@@ -75,6 +75,40 @@ describe("threads of the review", () => {
 			[{ element: { tag: "img" } }, "Element · img"],
 			[{ quote: "Welcome to Acme" }, "Text · “Welcome to Acme”"],
 			[{ quote: "grows 12%", element: { tag: "p" } }, "Text · “grows 12%”"],
+			[
+				{
+					point: {
+						path: "img/hero.png",
+						natural: { w: 1200, h: 800 },
+						x: 412,
+						y: 96,
+						fx: 0.34,
+						fy: 0.12,
+					},
+					element: { path: "body/main/img", tag: "img" },
+				},
+				"Image · hero.png · 412, 96 px",
+			],
+			[
+				{
+					point: {
+						src: "https://example.com/a/hero.avif?x=1",
+						natural: { w: 1, h: 1 },
+						x: 0,
+						y: 0,
+						fx: 0,
+						fy: 0,
+					},
+				},
+				"Image · hero.avif?x=1 · 0, 0 px",
+			],
+			[{ region: { x: 18, y: 332, w: 524.4, h: 54 } }, "Region · 524 × 54"],
+			[{ canvas: { x: 1840, y: 220 }, near: "welcome.html" }, "Canvas · near welcome.html"],
+			[{ canvas: { x: 1840, y: 220 } }, "Canvas · near no board"],
+			[{ board: "welcome.html" }, "Board · welcome.html"],
+			// A block of a board is a block, and a quote with a board is text.
+			[{ board: "welcome.html", block: "revenue" }, "Block · revenue"],
+			[{ board: "welcome.html", quote: "grows 12%" }, "Text · “grows 12%”"],
 			[{ block: "revenue" }, "Block · revenue"],
 			[{}, "Comment"],
 		];

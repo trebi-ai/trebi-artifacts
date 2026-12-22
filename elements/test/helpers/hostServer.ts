@@ -40,7 +40,7 @@ interface HostTestConfig {
 	latest_url?: string;
 	snapshot?: string;
 	session?: { url: string };
-	comments?: { url: string; version: number };
+	comments?: { url: string; version: number; crop?: string };
 	export?: { url: string; formats: string[] };
 	share?: { url: string; version: number; scopes: unknown[] };
 }
@@ -48,6 +48,8 @@ interface HostTestConfig {
 /** Mirrors artifacts.hostCSP with absolute routes. */
 function hostCSP(cfg: HostTestConfig): string {
 	const connect = [cfg.bridge ?? "", `${cfg.bridge ?? ""}/confirm`];
+	// The folder of the crops, up to {comment}.
+	const images = [cfg.comments?.crop?.split("{comment}")[0] ?? ""];
 	if (cfg.reload) connect.push(cfg.reload);
 	if (cfg.export) connect.push(cfg.export.url);
 	if (cfg.share) connect.push(cfg.share.url, `${cfg.share.url}/`);
@@ -60,7 +62,7 @@ function hostCSP(cfg: HostTestConfig): string {
 		`style-src ${cfg.pack}/_t/ 'unsafe-inline'`,
 		`connect-src ${connect.join(" ")}`,
 		`frame-src ${cfg.pack}/a/${cfg.cap}/`,
-		`img-src data: ${cfg.pack}/_t/`,
+		`img-src data: ${cfg.pack}/_t/ ${images.join(" ")}`,
 		"base-uri 'none'",
 		"form-action 'none'",
 	].join("; ");

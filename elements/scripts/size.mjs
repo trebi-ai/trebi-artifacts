@@ -63,10 +63,14 @@ const dataChunks = {
 	"chunks/session-": 3 * 1024,
 	// The tray of the review. Only comment mode loads it.
 	"chunks/tray-": 8 * 1024,
-	// The picker of comment mode of a page and of a board. Only a comment event loads it.
-	"chunks/pick-": 4 * 1024,
-	// The comment mode of the canvas viewer: the pins and the probes. Only a comment event loads it.
-	"chunks/pins-": 3 * 1024,
+	// The picker of comment mode of a page and of a board: the picks, the loupe and the math of
+	// the pictures. Only a comment event loads it.
+	"chunks/pick-": 6 * 1024,
+	// The copy of the DOM of a page for the crop of a comment. Only comment.snapshot loads it.
+	"chunks/snapshot-": 2 * 1024,
+	// The comment mode of the canvas viewer: the pins, the probes and the regions. Only a comment
+	// event loads it.
+	"chunks/pins-": 5 * 1024,
 };
 
 // The files that DuckDB loads from assets/. The limits are gzip sizes in bytes.

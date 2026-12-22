@@ -2,6 +2,7 @@ import {
 	type Anchor,
 	type Change,
 	type CommentRecord,
+	type DOMSnapshot,
 	type ErrorFrame,
 	type EventFrame,
 	type Pin,
@@ -72,6 +73,8 @@ type Signal = "load" | "hello" | "ready" | "timeout";
 
 const MAX_DOWNLOAD = 64 * 1024 * 1024;
 const HELLO_TIMEOUT_MS = 10_000;
+/** How long the host waits for the copy of the DOM of a page. Then the comment has no snapshot. */
+const SNAPSHOT_WAIT_MS = 2000;
 
 function isRecord(v: unknown): v is Record<string, unknown> {
 	return typeof v === "object" && v !== null;
@@ -95,11 +98,42 @@ const updatedClose = document.getElementById("updated-close") as HTMLButtonEleme
 let frame = document.getElementById("page") as HTMLIFrameElement;
 const commentBtn = document.getElementById("comment") as HTMLButtonElement;
 const tray = document.getElementById("tray") as HTMLElement;
+const commentHint = document.getElementById("comment-hint") as HTMLElement;
+const cropDialog = document.getElementById("crop-view") as HTMLDialogElement;
+const cropImg = document.getElementById("crop-view-img") as HTMLImageElement;
 if (cfg.comments) commentBtn.hidden = false;
 
 /** Comment mode: the frame takes picks and the tray shows the review. On, each new frame gets the mode and the pins after its load. */
 let commentOn = false;
 let commentPins: Pin[] = [];
+
+/** The answer of the frame to comment.snapshot. A page with scripts sends a copy of its DOM for the crop of a comment. */
+let snapshotWaiter: ((s: DOMSnapshot | undefined) => void) | null = null;
+
+/** Asks the frame for a copy of its DOM, and waits for it at most SNAPSHOT_WAIT_MS. */
+function askSnapshot(): Promise<DOMSnapshot | undefined> {
+	return new Promise((resolve) => {
+		snapshotWaiter = resolve;
+		post(event("comment.snapshot"));
+		setTimeout(() => {
+			if (snapshotWaiter !== resolve) return;
+			snapshotWaiter = null;
+			resolve(undefined);
+		}, SNAPSHOT_WAIT_MS);
+	});
+}
+
+/** Shows a crop of a comment at its full size in the dialog of the host. */
+function showCrop(src: string, alt: string): void {
+	cropImg.src = src;
+	cropImg.alt = alt;
+	cropDialog.showModal();
+}
+
+// Escape closes the dialog. A click on the backdrop closes it too.
+cropDialog.addEventListener("click", (ev) => {
+	if (ev.target === cropDialog) cropDialog.close();
+});
 
 const canvas = cfg.type === "canvas";
 if (canvas) play.hidden = false;
@@ -657,9 +691,26 @@ function onPageEvent(f: EventFrame): void {
 			return;
 		}
 		case "comment.pick": {
-			// The frame takes a click or a selection as a place for a comment.
-			const a = isRecord(f.data) && isRecord(f.data.anchor) ? (f.data.anchor as Anchor) : undefined;
-			if (a && commentOn) openComposer({ label: anchorLabel(a), anchor: a });
+			// The frame takes a click or a drag as a place for a comment. A canvas in Play sends the copy of the DOM with the pick. A page with scripts sends it when the host asks.
+			const d = isRecord(f.data) ? f.data : {};
+			const a = isRecord(d.anchor) ? (d.anchor as Anchor) : undefined;
+			if (!a || !commentOn) return;
+			const snapshot = isRecord(d.snapshot) ? (d.snapshot as unknown as DOMSnapshot) : undefined;
+			const copy = d.live === true && !snapshot ? askSnapshot() : Promise.resolve(snapshot);
+			void copy.then((s) => {
+				if (commentOn) openComposer({ label: anchorLabel(a), anchor: a, snapshot: s });
+			});
+			return;
+		}
+		case "comment.snapshotted": {
+			// The copy of the DOM of the frame. A snapshot that the page skipped adds none.
+			const html = isRecord(f.data) && typeof f.data.html === "string" ? f.data.html : undefined;
+			snapshotWaiter?.(
+				html === undefined
+					? undefined
+					: { html, viewport: { w: frame.clientWidth, h: frame.clientHeight } },
+			);
+			snapshotWaiter = null;
 			return;
 		}
 		case "comment.key": {
@@ -978,6 +1029,7 @@ async function renderTray(): Promise<void> {
 		pending: commentList.filter((c) => c.state === "pending").length,
 		composer,
 		focus: focusId,
+		crop: cfg.comments?.crop,
 	});
 	focusId = null;
 }
@@ -1012,6 +1064,7 @@ function setComment(on: boolean): void {
 	if (on === commentOn || (on && !cfg.comments)) return;
 	commentOn = on;
 	commentBtn.setAttribute("aria-pressed", String(on));
+	commentHint.hidden = !on || cfg.type === "doc";
 	post(event("comment.mode", { on }));
 	if (on) {
 		openTray();
@@ -1020,6 +1073,7 @@ function setComment(on: boolean): void {
 	commentStream?.close();
 	commentStream = null;
 	composer = null;
+	snapshotWaiter = null;
 	tray.hidden = true;
 	tray.replaceChildren();
 }
@@ -1096,7 +1150,11 @@ tray.addEventListener("click", async (ev) => {
 			anchor: t.root.anchor,
 			parent: id,
 		};
-	else {
+	else if (act === "crop") {
+		const img = b.querySelector("img");
+		if (img) showCrop(img.src, img.alt);
+		return;
+	} else {
 		const text =
 			tray
 				.querySelector<HTMLTextAreaElement>(
@@ -1107,7 +1165,12 @@ tray.addEventListener("click", async (ev) => {
 		try {
 			if (act === "save" && composer?.edit) await editComment(comments, composer.edit, text);
 			else if (act === "save" && composer)
-				await addComment(comments, { anchor: composer.anchor, text, parent_id: composer.parent });
+				await addComment(comments, {
+					anchor: composer.anchor,
+					text,
+					parent_id: composer.parent,
+					snapshot: composer.snapshot,
+				});
 			else if (act === "delete") await removeComment(comments, id);
 			else if (act === "resolve") await resolveThread(comments, id);
 			else if (act === "submit") await submitComments(comments, text);
@@ -1121,7 +1184,15 @@ tray.addEventListener("click", async (ev) => {
 });
 
 document.addEventListener("keydown", (ev) => {
-	if (ev.defaultPrevented || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey || confirmEl.open)
+	if (
+		ev.defaultPrevented ||
+		ev.repeat ||
+		ev.ctrlKey ||
+		ev.metaKey ||
+		ev.altKey ||
+		confirmEl.open ||
+		cropDialog.open
+	)
 		return;
 	const field = (ev.target as HTMLElement | null)?.closest(
 		"input, textarea, select, [contenteditable]",
@@ -1143,6 +1214,7 @@ if (cfg.comments && new URL(location.href).searchParams.get("comment") === "1") 
 	history.replaceState(null, "", u.pathname + u.search + u.hash);
 	commentOn = true;
 	commentBtn.setAttribute("aria-pressed", "true");
+	commentHint.hidden = cfg.type === "doc";
 	openTray();
 }
 

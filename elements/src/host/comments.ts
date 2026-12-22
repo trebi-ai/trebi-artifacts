@@ -13,6 +13,8 @@ export interface CommentsConfig {
 	url: string;
 	/** The number of the open page. 0 is a state in progress. */
 	version: number;
+	/** The URL of the crop of a comment, with `{comment}` in its place. Absent means no thumbnails. */
+	crop?: string;
 }
 
 /** A tab of the tray. */
@@ -31,10 +33,18 @@ export function tabOf(state: CommentState): Tab {
 	return state === "pending" ? "pending" : state === "resolved" ? "resolved" : "open";
 }
 
-/** The words of the place of an anchor: "Element · button “Get started”", "Text · “Welcome to Acme”", "Block · revenue". */
+/** The words of the place of an anchor, with its kind first: "Element · button “Get started”", "Text · “Welcome to Acme”", "Block · revenue", "Image · hero.png · 412, 96 px", "Region · 524 × 54", "Canvas · near welcome.html", "Board · welcome.html". */
 export function anchorLabel(a: Anchor): string {
+	if (a.point) {
+		const src = a.point.src ?? "";
+		const file = (a.point.path ?? (src.startsWith("data:") ? "" : src)).split("/").pop();
+		return `Image · ${file || "picture"} · ${a.point.x}, ${a.point.y} px`;
+	}
+	if (a.region) return `Region · ${Math.round(a.region.w)} × ${Math.round(a.region.h)}`;
+	if (a.canvas) return `Canvas · near ${a.near ?? "no board"}`;
 	if (a.quote) return `Text · “${a.quote}”`;
 	if (a.element) return `Element · ${a.element.tag}${a.element.text ? ` “${a.element.text}”` : ""}`;
+	if (a.board && !a.block) return `Board · ${a.board}`;
 	if (a.block) return `Block · ${a.block}`;
 	return "Comment";
 }

@@ -43,6 +43,15 @@ function sessions(): AgentSession[] {
 	];
 }
 const NO_LINK: SessionLink = { state: "none" };
+/** The crops of the comments route of a test, by the kind of the anchor: a PNG with the mark of the kind. The daemon makes the real ones with Chrome. */
+const CROPS: Record<string, string> = {
+	point:
+		"iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAIAAABMXPacAAABf0lEQVR42u3c0bHBUBSG0d2pDnSgForQiwaMFx144cF4QubIOcmOk5X5Grj/YuKSJE7nmxILEwAAIAAABACAAAAQAAACAEAAAHTdZnssD0Da9FMzhN1zJcL6uQax5ul3h2tJkzLECtcv3L1QAsAP64+efpgBwHzrNzcI6+caRPfrN59+gAHArOs3MQAA4J/XrzcI6+ca9Akw8/rvBgAArGz90QYAAPz56bfyVBxe/rlvAgAAAAAAAAAAAAAAAAAAAAAAAAAAfBvq21C/BwAA4DdhAABcF8TAlXFfur8O14amAVz2AWBBAO4PyAdwh0w+gHvE8gHcJZkP4D7hfAB3yucDeFZEs/+2Ph5PgIHD01LavMzHVfgByfOC5ngH1DBM99et5Ryw2AAAAAAAAAAAAAAAAFD9mzAAAQAgAAAEAIAAABAAAAIAQAAACAAAAQAgAAAEAIAAAABgBQAABACAAAAQAAACAEAAAAgAAAEAIAAABACAAAAQAAACAEAAeukBIwVoxhEvwuAAAAAASUVORK5CYII=",
+	region:
+		"iVBORw0KGgoAAAANSUhEUgAAAKAAAAA8CAIAAABuCSZCAAAA50lEQVR42u3dsQ3EIBAEQCqhdecUZtGFnTlAIjIycJ7XhpfAJM9Kf5/OIzWpJTcxs++MWwg+052T3QM4PnAtGXDw0I0O7AoAC2ABLFO+SAOO/g5+Hkyi6BDAAlgAiy5avumirxmfife13XnT3w4MGDBgwIABr3DeAV004GXPO6aLBrw68Mt3MGDAgAEDBgx4ThcNePV3sC5a0QEYMGDAgAED1kUD1kUDVnQABgwYMGDAumjAumjAig7AgAGLHR1iR4fY0SF+AC6ABTBgwHZ0yM93dIiiQwALYAEs/S7aP0lFnUluIfbMDVk8tyo4J0b1AAAAAElFTkSuQmCC",
+	board:
+		"iVBORw0KGgoAAAANSUhEUgAAAKAAAABkCAIAAACO1KzYAAABAElEQVR42u3csQ2AIBRFUcaxMLF3KSdwF4ezgxgaEzvdwMLqg+fmLQCnJaRhnK3jJVcA2AAbYANsgA2wAQZsgA2wBQC+1XWAAQuwAAuwAAuwAAMWYPUFvG45zkq9rNQLMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgyYLmDAgAEDBgwYMGDAgAEDBgwYMGDA/wSWLxwEWIAFWIAFGLAAC7AAKwDwtOzt7uVc+TjbHWDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDjgksz2YFWIAFWIAFGLAAC7AAC7C+9gD15FXohXtzWQAAAABJRU5ErkJggg==",
+};
 /** A link to a session that ended: s3 before its end. */
 const BROKEN: SessionLink = {
 	state: "broken",
@@ -428,6 +437,15 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 				),
 			);
 			return;
+		}
+		// The crop of a comment: a PNG by the kind of its anchor.
+		const crop = /^\/([^/]+)\/crop\.png$/.exec(route);
+		if (crop && req.method === "GET") {
+			const anchor = list().find((x) => x.id === crop[1])?.anchor;
+			const kind = anchor?.region ? "region" : anchor?.board ? "board" : "point";
+			return send(res, 200, Buffer.from(CROPS[kind] as string, "base64"), {
+				"Content-Type": "image/png",
+			});
 		}
 		const chunks: Buffer[] = [];
 		req.on("data", (c: Buffer) => chunks.push(c));

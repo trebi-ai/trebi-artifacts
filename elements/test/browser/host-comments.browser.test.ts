@@ -19,12 +19,12 @@ afterEach(() => {
 	for (const f of frames.splice(0)) f.remove();
 });
 
-/** The script of an artifact page of the test: it posts each event of the host to top, posts a pick, and presses a key. */
+/** The script of an artifact page of the test: it posts each event of the host to top, posts a pick (with the data of the command, else the anchor), and presses a key. */
 const PROBE = `<script>
 addEventListener("message", (ev) => {
 	const d = ev.data;
 	if (d?.v === "trebi-artifact/1" && d.type === "event") top.postMessage({ host: d.name, data: d.data }, "*");
-	if (d?.cmd === "pick") parent.postMessage({ v: "trebi-artifact/1", type: "event", name: "comment.pick", data: { anchor: d.anchor } }, "*");
+	if (d?.cmd === "pick") parent.postMessage({ v: "trebi-artifact/1", type: "event", name: "comment.pick", data: d.data ?? { anchor: d.anchor } }, "*");
 	if (d?.cmd === "key") {
 		const el = d.vp ? document.querySelector("#canvas").shadowRoot.querySelector(".vp") : document.body;
 		el.dispatchEvent(new KeyboardEvent("keydown", { key: d.key, bubbles: true, cancelable: true, composed: true }));
@@ -73,10 +73,11 @@ async function open(
 	return { ...h, reload: id };
 }
 
-/** A comments route of a test on a new key, and the key. */
-function comments(): { key: string; comments: { url: string; version: number } } {
+/** A comments route of a test on a new key, its crop route, and the key. */
+function comments(): { key: string; comments: { url: string; version: number; crop: string } } {
 	const key = `k${Math.random().toString(36).slice(2, 8)}`;
-	return { key, comments: { url: `${origin}/__comments/${key}`, version: 3 } };
+	const url = `${origin}/__comments/${key}`;
+	return { key, comments: { url, version: 3, crop: `${url}/{comment}/crop.png` } };
 }
 
 /** Sets the list of the route of a key. */
@@ -470,6 +471,148 @@ describe("comment mode of the host page", () => {
 		expect(h.doc.activeElement).toBe(tab(h, "open"));
 		await userEvent.keyboard("{ArrowLeft}");
 		await until(() => tab(h, "pending")?.getAttribute("aria-selected") === "true");
+	});
+
+	it("the crop of a comment: ready shows the thumbnail with the address of the crop, queued and none show their text, and a click opens the crop at full size", async () => {
+		const { key, comments: route } = comments();
+		await seed(key, [
+			comment("c21", {
+				anchor: {
+					point: {
+						path: "img/hero.png",
+						natural: { w: 1200, h: 800 },
+						x: 412,
+						y: 96,
+						fx: 0.34,
+						fy: 0.12,
+					},
+				},
+				crop: { state: "ready", w: 128, h: 128 },
+			}),
+			comment("c22", {
+				anchor: { region: { x: 18, y: 332, w: 524, h: 54 } },
+				crop: { state: "queued" },
+			}),
+			comment("c23", {
+				anchor: { canvas: { x: 1840, y: 220 }, near: "welcome.html" },
+				crop: { state: "none", reason: "A canvas position has no crop." },
+			}),
+		]);
+		const h = await open({ html: plainPage }, { comments: route });
+		await modeOn(h, () => tabLabels(h).join() === "Pending 3,Open,Resolved");
+		const thumb = (id: string) =>
+			tray(h).querySelector<HTMLButtonElement>(`[data-act="crop"][data-id="${id}"]`);
+		const img = thumb("c21")?.querySelector("img") as HTMLImageElement;
+		expect(img.src).toBe(`${origin}/__comments/${key}/c21/crop.png`);
+		expect(img.alt).toBe("Crop of comment 1");
+		expect(thumb("c21")?.getAttribute("aria-label")).toBe("Crop of comment 1, at full size");
+		expect(thumb("c22")).toBeNull();
+		expect(thumb("c23")).toBeNull();
+		// The policy of the host page lets the thumbnail load from the folder of the crops.
+		await until(() => img.naturalWidth === 128, 10_000);
+		const note = (id: string) =>
+			tray(h).querySelector(`[data-key="thread:${id}"] .cropnote`)?.textContent;
+		expect(note("c22")).toBe("Crop in the queue");
+		expect(note("c23")).toBe("No crop: A canvas position has no crop.");
+		// A click opens the crop at full size in the dialog of the host. Escape closes the dialog,
+		// and comment mode stays.
+		thumb("c21")?.click();
+		const dialog = h.doc.getElementById("crop-view") as HTMLDialogElement;
+		await until(() => dialog.open);
+		expect(h.doc.getElementById("crop-view-img")?.getAttribute("src")).toBe(img.src);
+		h.win.focus();
+		await userEvent.keyboard("{Escape}");
+		await until(() => !dialog.open);
+		expect(pressed(h)).toBe("true");
+	});
+
+	it("the hint of comment mode says how to point, and the pick of a page with scripts sends a copy of its DOM with the comment", async () => {
+		const { key, comments: route } = comments();
+		const h = await open({ html: plainPage }, { comments: route });
+		const hint = h.doc.getElementById("comment-hint") as HTMLElement;
+		expect(hint.hidden).toBe(true);
+		await modeOn(h, () => emptyText(h) === "No pending comments");
+		expect(hint.hidden).toBe(false);
+		expect(hint.textContent).toBe(
+			"Click an element · click a picture for a pixel · drag for a region · Esc ends",
+		);
+		// The page says that it has a script: the host asks it for a copy of its DOM, and waits for
+		// the answer. The picker of the page gives it.
+		const got = await eventsOf(async () => {
+			pageWin(h).postMessage({ cmd: "pick", data: { anchor: picked, live: true } }, "*");
+			await until(() => field(h, "composer") !== null);
+		});
+		expect(got.filter((g) => g.host === "comment.snapshot")).toEqual([
+			{ host: "comment.snapshot", data: undefined },
+		]);
+		type(h, "composer", "Too close to the form.");
+		action(h, "save")?.click();
+		await until(() => cards(h).length === 1);
+		const call = (await calls(key)).at(-1);
+		if (!call) throw new Error("the comments route got no POST");
+		const snapshot = (
+			call.body as { snapshot: { html: string; viewport: { w: number; h: number } } }
+		).snapshot;
+		expect(snapshot.html.startsWith("<!doctype html>")).toBe(true);
+		expect(snapshot.html).toContain("Onboarding flow");
+		expect(snapshot.viewport.w).toBeGreaterThan(0);
+		expect(snapshot.viewport.h).toBeGreaterThan(0);
+		expect(call).toEqual({
+			method: "POST",
+			route: "",
+			body: { version: 3, anchor: picked, text: "Too close to the form.", snapshot },
+		});
+		await userEvent.keyboard("{Escape}");
+		expect(hint.hidden).toBe(true);
+	});
+
+	it("the tray with the thumbnail of a pixel, of a region and of a board", async () => {
+		const { key, comments: route } = comments();
+		await seed(key, [
+			comment("c21", {
+				anchor: {
+					point: {
+						path: "img/hero.png",
+						natural: { w: 1200, h: 800 },
+						x: 412,
+						y: 96,
+						fx: 0.34,
+						fy: 0.12,
+					},
+				},
+				text: "This circle looks like a logo.",
+				crop: { state: "ready", w: 256, h: 256 },
+			}),
+			comment("c22", {
+				anchor: { board: "welcome.html", region: { x: 18, y: 332, w: 524, h: 54 } },
+				text: "Too much air between the inputs and the buttons.",
+				crop: { state: "ready", w: 1144, h: 204 },
+			}),
+			comment("c23", {
+				anchor: { board: "welcome.html" },
+				text: "The title is too small.",
+				crop: { state: "ready", w: 400, h: 300 },
+			}),
+		]);
+		await page.viewport(1200, 760);
+		try {
+			const h = await open({ html: plainPage }, { comments: route, title: "Onboarding flow" });
+			await modeOn(h, () => tabLabels(h).join() === "Pending 3,Open,Resolved");
+			await until(
+				() =>
+					[...tray(h).querySelectorAll<HTMLImageElement>(".crop img")].every(
+						(i) => i.naturalWidth > 0,
+					),
+				10_000,
+			);
+			await wait(600);
+			await page.screenshot({
+				element: h.frame,
+				path: `__screenshots__/host-comments-crops-${server.config.browser.name}.png`,
+			});
+		} finally {
+			await page.viewport(414, 896);
+		}
 	});
 
 	it("the tray with its three tabs, and a page with its pins in comment mode", async () => {

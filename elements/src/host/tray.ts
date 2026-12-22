@@ -2,7 +2,7 @@
 // chunk: the host page loads it when comment mode starts. It has no DOM at load. It imports
 // no value of the host page, nor of comments.ts, which is part of the host page.
 
-import type { Anchor } from "../runtime/protocol";
+import type { Anchor, CommentRecord, DOMSnapshot } from "../runtime/protocol";
 import type { Tab, Thread } from "./comments";
 import { el } from "./el";
 
@@ -14,6 +14,8 @@ export interface Composer {
 	parent?: string;
 	edit?: string;
 	text?: string;
+	/** A copy of the DOM of the page at the pick, for the crop of the comment. */
+	snapshot?: DOMSnapshot;
 }
 
 /** What the tray shows. The host page keeps the state and renders the tray again after a change. */
@@ -26,6 +28,8 @@ export interface TrayState {
 	composer: Composer | null;
 	/** The thread that a pin named: its card comes into view with a ring. */
 	focus: string | null;
+	/** The URL of the crop of a comment, with `{comment}` in its place. Absent means no thumbnails. */
+	crop?: string;
 }
 
 const TABS: [Tab, string][] = [
@@ -57,8 +61,30 @@ function button(doc: Document, key: string, text: string, cls?: string): HTMLBut
 	return b;
 }
 
-/** A card of a thread: its number (the number of its pin), its place, a tag with its state, its text, its replies, and its actions. */
-function card(doc: Document, t: Thread, n: number): HTMLElement {
+/** The crop of a comment under its text: a thumbnail of a crop that is ready, the text for a crop in the queue, or the reason of no crop. Null when the comment has no crop. */
+function crop(doc: Document, root: CommentRecord, n: number, route?: string): HTMLElement | null {
+	const c = root.crop;
+	if (!c) return null;
+	if (c.state !== "ready" || !route)
+		return el(
+			doc,
+			"p",
+			"cropnote",
+			c.state === "queued" ? "Crop in the queue" : `No crop: ${c.reason || "none"}`,
+		);
+	const b = button(doc, `crop:${root.id}`, "", "crop");
+	b.setAttribute("aria-label", `Crop of comment ${n}, at full size`);
+	const img = doc.createElement("img");
+	img.src = new URL(route.replace("{comment}", encodeURIComponent(root.id)), location.href).href;
+	img.alt = `Crop of comment ${n}`;
+	img.loading = "lazy";
+	if (c.w && c.h) img.style.aspectRatio = `${c.w} / ${c.h}`;
+	b.append(img);
+	return b;
+}
+
+/** A card of a thread: its number (the number of its pin), its place, a tag with its state, its text, its crop, its replies, and its actions. */
+function card(doc: Document, t: Thread, n: number, cropURL?: string): HTMLElement {
 	const { root, replies } = t;
 	const done = root.state === "addressed" || root.state === "resolved";
 	const box = el(doc, "div", "thread");
@@ -72,7 +98,8 @@ function card(doc: Document, t: Thread, n: number): HTMLElement {
 		el(doc, "span", "where", t.label),
 		el(doc, "span", "state", tagOf(root.state, root.addressed)),
 	);
-	box.append(head, el(doc, "p", "text", root.text));
+	const picture = crop(doc, root, n, cropURL);
+	box.append(head, el(doc, "p", "text", root.text), ...(picture ? [picture] : []));
 	for (const r of replies) {
 		const who = [
 			r.author_kind === "agent"
@@ -192,7 +219,7 @@ export function render(root: HTMLElement, s: TrayState): void {
 	const shown = s.threads.map((t, i) => ({ t, n: i + 1 })).filter(({ t }) => t.tab === s.tab);
 	list.append(
 		...(shown.length
-			? shown.map(({ t, n }) => card(doc, t, n))
+			? shown.map(({ t, n }) => card(doc, t, n, s.crop))
 			: [el(doc, "p", "empty", EMPTY[s.tab])]),
 	);
 	const c = composer(doc, s.composer);
