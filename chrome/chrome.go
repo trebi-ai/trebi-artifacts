@@ -1,6 +1,6 @@
 // Package chrome drives a headless Chrome or Chromium of the machine through
-// the DevTools protocol on a pipe. It prints a PDF and takes a PNG of a page
-// that a host serves. It has no store and no accounts.
+// the DevTools protocol on a pipe. It prints a PDF, takes a PNG, and inspects a
+// page that a host serves. It has no store and no accounts.
 package chrome
 
 import (
@@ -163,7 +163,12 @@ func shot(c *conn, s string, o artifacts.ShotOptions) ([]byte, error) {
 		capture["captureBeyondViewport"] = true
 	}
 	capture["clip"] = clip
-	raw, err := c.session(s, "Page.captureScreenshot", capture)
+	return screenshot(c, s, capture)
+}
+
+// screenshot runs Page.captureScreenshot and gives the bytes of the picture.
+func screenshot(c *conn, s string, params map[string]any) ([]byte, error) {
+	raw, err := c.session(s, "Page.captureScreenshot", params)
 	if err != nil {
 		return nil, err
 	}
@@ -177,99 +182,127 @@ func shot(c *conn, s string, o artifacts.ShotOptions) ([]byte, error) {
 }
 
 // render starts the browser, opens one target at url, waits until the page is
-// ready, and runs shot. It stops the browser and removes its profile.
+// ready, and runs shot.
 func (b *Browser) render(ctx context.Context, url string, shot func(*conn, string) ([]byte, error)) ([]byte, error) {
+	in, err := b.start(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer in.close()
+	s, err := in.open(url)
+	if err != nil {
+		return nil, in.browserError(err)
+	}
+	if err := in.waitReady(s, b.wait); err != nil {
+		return nil, in.browserError(err)
+	}
+	body, err := shot(in.c, s)
+	if err != nil {
+		return body, in.browserError(err)
+	}
+	_, _ = in.c.send("Browser.close", nil)
+	return body, nil
+}
+
+// instance is one start of the browser, with its own profile.
+type instance struct {
+	c      *conn
+	stderr bytes.Buffer
+	close  func() // stops the browser and removes its profile
+}
+
+func (b *Browser) start(ctx context.Context) (*instance, error) {
 	dir, err := os.MkdirTemp("", "trebi-chrome-")
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = os.RemoveAll(dir) }()
+	remove := func() { _ = os.RemoveAll(dir) }
 	// Chrome reads commands from fd 3 and writes answers to fd 4.
 	cr, cw, err := os.Pipe()
 	if err != nil {
+		remove()
 		return nil, err
 	}
 	sr, sw, err := os.Pipe()
 	if err != nil {
 		_ = cr.Close()
 		_ = cw.Close()
+		remove()
 		return nil, err
 	}
 	cmd := exec.CommandContext(ctx, b.path, "--headless=new", "--remote-debugging-pipe",
 		"--no-first-run", "--no-default-browser-check", "--user-data-dir="+dir, "about:blank")
 	cmd.ExtraFiles = []*os.File{cr, sw}
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
+	in := &instance{}
+	cmd.Stderr = &in.stderr
 	if err := cmd.Start(); err != nil {
 		_ = cr.Close()
 		_ = cw.Close()
 		_ = sr.Close()
 		_ = sw.Close()
+		remove()
 		return nil, fmt.Errorf("%s did not start: %w", b.path, err)
 	}
 	// The child has its own copies; the parent keeps only its ends.
 	_ = cr.Close()
 	_ = sw.Close()
-	defer func() {
+	in.c = newConn(sr, cw, b.timeout)
+	in.close = func() {
 		_ = cmd.Process.Kill()
 		_, _ = cmd.Process.Wait()
 		_ = sr.Close()
 		_ = cw.Close()
-	}()
-	c := newConn(sr, cw, b.timeout)
-	raw, err := c.send("Target.createTarget", map[string]any{"url": "about:blank"})
+		remove()
+	}
+	return in, nil
+}
+
+// command is one command of a target session.
+type command struct {
+	method string
+	params any
+}
+
+// open makes a new target, runs setup in its session, and goes to url. It
+// gives the session.
+func (in *instance) open(url string, setup ...command) (string, error) {
+	raw, err := in.c.send("Target.createTarget", map[string]any{"url": "about:blank"})
 	if err != nil {
-		return nil, browserError(err, stderr.String())
+		return "", err
 	}
 	var target struct {
 		ID string `json:"targetId"`
 	}
 	if err := json.Unmarshal(raw, &target); err != nil || target.ID == "" {
-		return nil, &Error{Step: "Target.createTarget", Message: "no target"}
+		return "", &Error{Step: "Target.createTarget", Message: "no target"}
 	}
-	raw, err = c.send("Target.attachToTarget", map[string]any{"targetId": target.ID, "flatten": true})
+	raw, err = in.c.send("Target.attachToTarget", map[string]any{"targetId": target.ID, "flatten": true})
 	if err != nil {
-		return nil, browserError(err, stderr.String())
+		return "", err
 	}
 	var attach struct {
 		ID string `json:"sessionId"`
 	}
 	if err := json.Unmarshal(raw, &attach); err != nil || attach.ID == "" {
-		return nil, &Error{Step: "Target.attachToTarget", Message: "no session"}
+		return "", &Error{Step: "Target.attachToTarget", Message: "no session"}
 	}
-	s := attach.ID
-	for _, step := range []struct {
-		method string
-		params any
-	}{
-		{"Page.enable", nil},
-		{"Network.enable", nil},
-		{"Runtime.enable", nil},
-	} {
-		if _, err := c.session(s, step.method, step.params); err != nil {
-			return nil, browserError(err, stderr.String())
+	steps := append([]command{{"Page.enable", nil}, {"Network.enable", nil}, {"Runtime.enable", nil}}, setup...)
+	steps = append(steps, command{"Page.navigate", map[string]any{"url": url}})
+	for _, step := range steps {
+		if _, err := in.c.session(attach.ID, step.method, step.params); err != nil {
+			return "", err
 		}
 	}
-	if _, err := c.session(s, "Page.navigate", map[string]any{"url": url}); err != nil {
-		return nil, browserError(err, stderr.String())
-	}
-	if err := b.waitReady(c, s); err != nil {
-		return nil, browserError(err, stderr.String())
-	}
-	body, err := shot(c, s)
-	if err != nil {
-		return body, browserError(err, stderr.String())
-	}
-	_, _ = c.send("Browser.close", nil)
-	return body, nil
+	return attach.ID, nil
 }
 
 // waitReady waits until the document is complete, then 750 ms with no network
 // request, then, when the page asks for it, for data-print-ready. The whole
-// wait is at most Wait. A headless target that nobody looks at sends no load
+// wait is at most limit. A headless target that nobody looks at sends no load
 // event, so the ready state of the document is the signal.
-func (b *Browser) waitReady(c *conn, s string) error {
-	deadline := time.Now().Add(b.wait)
+func (in *instance) waitReady(s string, limit time.Duration) error {
+	c := in.c
+	deadline := time.Now().Add(limit)
 	for {
 		raw, err := c.session(s, "Runtime.evaluate", map[string]any{
 			"expression": "document.readyState === 'complete'", "returnByValue": true,
@@ -317,7 +350,7 @@ func (b *Browser) waitReady(c *conn, s string) error {
 	if json.Unmarshal(raw, &r) != nil || !r.Result.Value {
 		return nil
 	}
-	deadline = time.Now().Add(b.wait)
+	deadline = time.Now().Add(limit)
 	for {
 		raw, err := c.session(s, "Runtime.evaluate", map[string]any{
 			"expression": "document.documentElement.hasAttribute('data-print-ready')", "returnByValue": true,
@@ -337,10 +370,8 @@ func (b *Browser) waitReady(c *conn, s string) error {
 }
 
 // browserError adds the text of the browser to a protocol error.
-func browserError(err error, stderr string) error {
-	if err == nil {
-		return nil
-	}
+func (in *instance) browserError(err error) error {
+	stderr := in.stderr.String()
 	if stderr == "" {
 		return err
 	}
@@ -361,6 +392,8 @@ type conn struct {
 	mu      sync.Mutex
 	next    int64
 	evs     chan event
+	// sink, when set, gets each event, also one that evs drops.
+	sink func(event)
 }
 
 type event struct {
@@ -427,8 +460,12 @@ func (c *conn) session(session, method string, params any) (json.RawMessage, err
 			return m.Result, nil
 		}
 		if m.Method != "" {
+			ev := event{Session: m.Session, Method: m.Method, Params: m.Params}
+			if c.sink != nil {
+				c.sink(ev)
+			}
 			select {
-			case c.evs <- event{Session: m.Session, Method: m.Method, Params: m.Params}:
+			case c.evs <- ev:
 			default:
 			}
 		}

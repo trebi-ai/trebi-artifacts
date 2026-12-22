@@ -83,7 +83,7 @@ func newApp(o Options) *app {
 }
 
 func (a *app) commands() []*cli.Command {
-	return []*cli.Command{a.checkCommand(), a.buildCommand(), a.exportCommand(), a.renderCommand(), a.serveCommand()}
+	return []*cli.Command{a.checkCommand(), a.buildCommand(), a.exportCommand(), a.renderCommand(), a.serveCommand(), a.inspectCommand()}
 }
 
 // exit is the error of a command that printed its message. The code is the

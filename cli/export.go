@@ -71,6 +71,25 @@ func (a *app) exportCommand() *cli.Command {
 	}
 }
 
+// localHost serves the folder dir on a free port of 127.0.0.1 until stop.
+func localHost(dir string, lib *elements.Library) (h *artifacts.Host, origin string, stop func(), err error) {
+	key := make([]byte, 32)
+	if _, err := rand.Read(key); err != nil {
+		return nil, "", nil, err
+	}
+	h, err = artifacts.NewHost(dirstore.NewBundle(dir, "local"), key, artifacts.HostOptions{Elements: lib})
+	if err != nil {
+		return nil, "", nil, err
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return nil, "", nil, err
+	}
+	srv := &http.Server{Handler: h.Handler()}
+	go func() { _ = srv.Serve(ln) }()
+	return h, "http://" + ln.Addr().String(), func() { _ = srv.Close() }, nil
+}
+
 // exportBundle exports dir in one format. It serves the folder on
 // 127.0.0.1:0 with the same host as serve, so that a render can load the
 // page. A nil Renderer uses Chrome or Chromium.
@@ -90,23 +109,12 @@ func (a *app) exportBundle(ctx context.Context, dir string, format artifacts.Exp
 		}
 		renderer = chrome.New(path, chrome.Options{})
 	}
-	key := make([]byte, 32)
-	if _, err := rand.Read(key); err != nil {
-		return artifacts.ExportFile{}, err
-	}
-	h, err := artifacts.NewHost(dirstore.NewBundle(dir, "local"), key, artifacts.HostOptions{Elements: lib})
+	h, origin, stop, err := localHost(dir, lib)
 	if err != nil {
 		return artifacts.ExportFile{}, err
 	}
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return artifacts.ExportFile{}, err
-	}
-	defer func() { _ = ln.Close() }()
-	srv := &http.Server{Handler: h.Handler()}
-	go func() { _ = srv.Serve(ln) }()
-	defer func() { _ = srv.Close() }()
-	makeURL, err := h.ExportURL(ctx, "local", 1, "http://"+ln.Addr().String())
+	defer stop()
+	makeURL, err := h.ExportURL(ctx, "local", 1, origin)
 	if err != nil {
 		return artifacts.ExportFile{}, err
 	}

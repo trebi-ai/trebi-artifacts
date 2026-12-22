@@ -12,12 +12,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/trebi-ai/trebi-artifacts"
+	"github.com/trebi-ai/trebi-artifacts/elements"
 )
 
 // fakeServer answers the frames of one conn from the other end of two pipes.
@@ -232,5 +235,169 @@ func TestChromeLive(t *testing.T) {
 	w, h = binary.BigEndian.Uint32(png[16:20]), binary.BigEndian.Uint32(png[20:24])
 	if w != 200 || h != 100 {
 		t.Errorf("the clip gives %dx%d, want 200x100", w, h)
+	}
+}
+
+// pageServer serves the pages by path, and the packs under /_t/.
+func pageServer(t *testing.T, pages map[string]string) string {
+	t.Helper()
+	lib, err := elements.New(elements.FS())
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if rest, ok := strings.CutPrefix(r.URL.Path, "/_t/"); ok {
+			key, name, _ := strings.Cut(rest, "/")
+			if lib.Serve(w, r, key, name) != nil {
+				http.NotFound(w, r)
+			}
+			return
+		}
+		body, ok := pages[r.URL.Path]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = io.WriteString(w, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Test</title><style>body{margin:0;background:#fff;color:#000}</style></head><body><main>`+body+`</main></body></html>`)
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL
+}
+
+// liveBrowser gives the path of the browser of a live test.
+func liveBrowser(t *testing.T) string {
+	t.Helper()
+	if os.Getenv("TREBI_CHROME_LIVE") != "1" {
+		t.Skip("set TREBI_CHROME_LIVE=1 to run against a browser")
+	}
+	path, err := FindBrowser()
+	if err != nil {
+		t.Skip("no Chrome or Chromium on this machine")
+	}
+	return path
+}
+
+var sizes = []Viewport{
+	{Name: "phone", Width: 390, Height: 844, Scale: 2, Mobile: true, Touch: true},
+	{Name: "tablet", Width: 820, Height: 1180, Mobile: true, Touch: true},
+	{Name: "desktop", Width: 1280, Height: 800},
+}
+
+// inspect runs Inspect on one page with the probe, in the three sizes.
+func inspect(t *testing.T, body string, o InspectOptions) InspectResult {
+	t.Helper()
+	path := liveBrowser(t)
+	url := pageServer(t, map[string]string{"/": body})
+	o.Viewports, o.Probe = sizes, "/_t/app@1/probe.js"
+	res, err := New(path, Options{}).Inspect(t.Context(), url+"/", o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res
+}
+
+// found gives the viewport and kind of each finding.
+func found(res InspectResult) []string {
+	out := []string{}
+	for _, p := range res.Pages {
+		for _, f := range p.Findings {
+			out = append(out, f.Viewport+" "+f.Kind)
+		}
+	}
+	return out
+}
+
+func TestInspectOverflow(t *testing.T) {
+	res := inspect(t, `<div style="width:700px;height:10px"></div>`, InspectOptions{})
+	if got, want := found(res), []string{"phone overflow"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("findings = %v, want %v: %+v", got, want, res.Pages)
+	}
+	if res.Browser == "" {
+		t.Error("no browser version")
+	}
+}
+
+func TestInspectConsole(t *testing.T) {
+	for name, c := range map[string]struct{ body, kind, text string }{
+		"console.error": {`<script>console.error("x")</script>`, "console", "x"},
+		"uncaught":      {`<script>throw new Error("y")</script>`, "exception", "y"},
+		"failed image":  {`<img alt="none" src="/none.png">`, "console", "404"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			res := inspect(t, c.body, InspectOptions{})
+			want := []string{"phone " + c.kind, "tablet " + c.kind, "desktop " + c.kind}
+			if got := found(res); !reflect.DeepEqual(got, want) {
+				t.Fatalf("findings = %v, want %v: %+v", got, want, res.Pages)
+			}
+			if m := res.Pages[0].Findings[0].Message; !strings.Contains(m, c.text) {
+				t.Errorf("message = %q, want %q in it", m, c.text)
+			}
+		})
+	}
+}
+
+func TestInspectTargets(t *testing.T) {
+	res := inspect(t, `<button style="width:30px;height:30px">A</button>`, InspectOptions{Targets: map[string]bool{"phone": true}})
+	if got, want := found(res), []string{"phone target"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("findings = %v, want %v: %+v", got, want, res.Pages)
+	}
+}
+
+func TestInspectShots(t *testing.T) {
+	res := inspect(t, `ok`, InspectOptions{Routes: []string{"", "/b"}, Shot: "/b"})
+	got := []string{}
+	for _, p := range res.Pages {
+		if p.PNG != nil {
+			got = append(got, fmt.Sprintf("%s %s %dx%d", p.Viewport, p.Route, binary.BigEndian.Uint32(p.PNG[16:20]), binary.BigEndian.Uint32(p.PNG[20:24])))
+		}
+	}
+	want := []string{"phone /b 780x1688", "tablet /b 820x1180", "desktop /b 1280x800"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("shots = %v, want %v", got, want)
+	}
+}
+
+func TestInspectThemes(t *testing.T) {
+	res := inspect(t, `<script>if (matchMedia("(prefers-color-scheme: light)").matches) console.error("light")</script>`, InspectOptions{Themes: []string{"dark", "light"}})
+	got := []string{}
+	for _, p := range res.Pages {
+		for _, f := range p.Findings {
+			got = append(got, f.Viewport+" "+f.Theme)
+		}
+	}
+	if want := []string{"phone light", "tablet light", "desktop light"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("findings = %v, want %v", got, want)
+	}
+}
+
+// TestInspectOneBrowser counts the starts with a script in place of the browser.
+func TestInspectOneBrowser(t *testing.T) {
+	path := liveBrowser(t)
+	dir := t.TempDir()
+	count, script := filepath.Join(dir, "count"), filepath.Join(dir, "browser")
+	if err := os.WriteFile(script, []byte(fmt.Sprintf("#!/bin/sh\necho x >> '%s'\nexec '%s' \"$@\"\n", count, path)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	url := pageServer(t, map[string]string{"/": "ok"})
+	res, err := New(script, Options{}).Inspect(t.Context(), url+"/", InspectOptions{Viewports: sizes, Routes: []string{"", "/b"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(count)
+	if err != nil || string(raw) != "x\n" || len(res.Pages) != 6 {
+		t.Errorf("starts = %q, pages = %d, %v", raw, len(res.Pages), err)
+	}
+}
+
+func TestInspectNoProbe(t *testing.T) {
+	path := liveBrowser(t)
+	url := pageServer(t, map[string]string{"/": "ok"})
+	res, err := New(path, Options{}).Inspect(t.Context(), url+"/", InspectOptions{Viewports: sizes[2:], Probe: "/_t/app@1/none.js"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := found(res), []string{"desktop probe"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("findings = %v, want %v: %+v", got, want, res.Pages)
 	}
 }
