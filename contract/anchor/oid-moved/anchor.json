@@ -1,0 +1,14 @@
+{
+  "element": {
+    "oid": "cta-start",
+    "path": "main > section > button",
+    "tag": "button",
+    "text": "Get started",
+    "box": {
+      "x": 32,
+      "y": 418,
+      "w": 148,
+      "h": 44
+    }
+  }
+}

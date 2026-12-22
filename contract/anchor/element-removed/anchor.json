@@ -1,0 +1,8 @@
+{
+  "element": {
+    "oid": "cta-start",
+    "path": "main > button",
+    "tag": "button",
+    "text": "Get started"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "status": "same",
+  "anchor": {
+    "element": {
+      "path": "footer > button",
+      "tag": "button",
+      "text": "Get started"
+    }
+  },
+  "check": "source"
+}

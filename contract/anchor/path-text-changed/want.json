@@ -1,0 +1,15 @@
+{
+  "version": 2,
+  "status": "changed",
+  "anchor": {
+    "element": {
+      "path": "main > button",
+      "tag": "button",
+      "text": "Start now"
+    }
+  },
+  "changes": [
+    "text"
+  ],
+  "check": "source"
+}

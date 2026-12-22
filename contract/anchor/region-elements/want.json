@@ -1,0 +1,27 @@
+{
+  "version": 2,
+  "status": "changed",
+  "anchor": {
+    "region": {
+      "x": 0,
+      "y": 0,
+      "w": 200,
+      "h": 40
+    },
+    "under": [
+      {
+        "oid": "one",
+        "path": "main > button",
+        "tag": "button",
+        "text": "One"
+      },
+      {
+        "oid": "two",
+        "path": "main > button:nth-of-type(2)",
+        "tag": "button",
+        "text": "Two"
+      }
+    ]
+  },
+  "check": "source"
+}

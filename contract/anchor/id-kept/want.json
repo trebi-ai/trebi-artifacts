@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "status": "same",
+  "anchor": {
+    "element": {
+      "id": "signup",
+      "path": "form > button",
+      "tag": "button",
+      "text": "Sign up"
+    }
+  },
+  "check": "source"
+}

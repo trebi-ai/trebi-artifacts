@@ -1,0 +1,17 @@
+{
+  "point": {
+    "path": "img/a.png",
+    "natural": {
+      "w": 2,
+      "h": 2
+    },
+    "x": 1,
+    "y": 0,
+    "fx": 0.5,
+    "fy": 0
+  },
+  "element": {
+    "path": "main > img",
+    "tag": "img"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "element": {
+    "id": "signup",
+    "path": "main > button",
+    "tag": "button",
+    "text": "Sign up"
+  }
+}

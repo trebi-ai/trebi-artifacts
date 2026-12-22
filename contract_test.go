@@ -122,6 +122,11 @@ func TestContractFixtures(t *testing.T) {
 			v = &HostSessionList{}
 		case strings.HasPrefix(base, "host-session.set."):
 			v = &HostSessionSet{}
+		// The cases of the match of an anchor: its anchor and the match that it wants.
+		case strings.HasPrefix(p, "anchor/") && base == "anchor.json":
+			v = &Anchor{}
+		case strings.HasPrefix(p, "anchor/") && base == "want.json":
+			v = &AnchorMatch{}
 		case base == "dataset-index.v1.json" || strings.HasSuffix(p, "_dataset.json"):
 			v = &DatasetIndex{}
 		}

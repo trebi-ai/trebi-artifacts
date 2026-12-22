@@ -1,0 +1,9 @@
+{
+  "board": "a.html",
+  "element": {
+    "oid": "cta",
+    "path": "button",
+    "tag": "button",
+    "text": "Go"
+  }
+}

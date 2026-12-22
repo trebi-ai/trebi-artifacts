@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "status": "same",
+  "anchor": {
+    "element": {
+      "oid": "cta-start",
+      "path": "button",
+      "tag": "button",
+      "text": "Get started",
+      "box": {
+        "x": 32,
+        "y": 418,
+        "w": 148,
+        "h": 44
+      }
+    }
+  },
+  "check": "source"
+}

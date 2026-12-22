@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "status": "same",
+  "anchor": {
+    "quote": "Renewals carry the growth.",
+    "suffix": "Churn is flat."
+  },
+  "check": "source"
+}
