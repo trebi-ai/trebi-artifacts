@@ -1,5 +1,5 @@
 import { TElement } from "./base";
-import { toneOf, toneRules } from "./tone";
+import { toneOf, tonePill, toneRules } from "./tone";
 
 const STYLE = `
 :host { display: block; }
@@ -13,7 +13,7 @@ ${toneRules('[part="card"]', "--tone")}
 [part="heading"] a { color: inherit; text-decoration: none; }
 [part="heading"] a:hover { color: var(--t-primary); text-decoration: underline; }
 [part="badge"], [part="tag"] { flex: none; font-size: 11px; font-weight: 500; line-height: 18px; padding: 0 8px; border-radius: 999px; white-space: nowrap; }
-[part="badge"] { color: var(--tone); background: color-mix(in oklch, var(--tone) 16%, transparent); }
+${tonePill('[part="badge"]')}
 [part="tag"] { color: var(--t-muted-foreground); background: var(--t-muted); }
 [part="subtitle"] { font-size: 13px; color: var(--t-muted-foreground); }
 [part="facts"] { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; }

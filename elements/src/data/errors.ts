@@ -21,3 +21,9 @@ export class ExprError extends Error {
 		this.at = at;
 	}
 }
+
+export class TooManyRecords extends Error {
+	constructor() {
+		super("Too many records for this chart; add a where filter");
+	}
+}

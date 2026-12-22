@@ -1,3 +1,4 @@
+export { CategoryColors } from "./colors";
 export { type FormatContext, LARGE_POINTS, mergeOption, toEChartsOption } from "./echarts";
 export { formatValue } from "./format";
 export { initChart, loadChartModules } from "./modules";

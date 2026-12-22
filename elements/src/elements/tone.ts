@@ -21,3 +21,7 @@ export const toneRules = (selector: string, prop: string): string =>
 	Object.entries(TONES)
 		.map(([tone, token]) => `${selector}[data-tone="${tone}"] { ${prop}: var(${token}); }`)
 		.join("\n");
+
+/** The colors of a pill whose tone is in `--tone`. The text mixes to keep its contrast. */
+export const tonePill = (selector: string): string =>
+	`${selector} { color: color-mix(in oklch, var(--tone) 70%, var(--t-foreground)); background: color-mix(in oklch, var(--tone) 14%, transparent); }`;

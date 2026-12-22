@@ -1,3 +1,4 @@
+import { TooManyRecords } from "../data/errors";
 import type { RecordsStore } from "../data/records";
 import { DataRegistry } from "../data/registry";
 import type { DataSource } from "../data/store";
@@ -34,6 +35,12 @@ export const isOffline = (err: unknown): boolean =>
 
 export const messageOf = (err: unknown): string =>
 	err instanceof Error ? err.message : String(err);
+
+/** The rows of a query with no limit. A part of the rows gives a wrong figure. */
+export function allRows(rs: RowSet): RowSet {
+	if (rs.total !== undefined && rs.total > rs.rows.length) throw new TooManyRecords();
+	return rs;
+}
 
 /** The part of the page that the element is in: the document or a shadow root. */
 type Scope = Document | ShadowRoot;

@@ -1,12 +1,20 @@
 import type { EChartsOption } from "echarts";
-import type { RowSet } from "../data/types";
+import type { RowSet, Scalar } from "../data/types";
+import type { CategoryColors } from "./colors";
 import { bucketLabel, formatValue } from "./format";
 import { type Datum, num, type Shaped, Shaper } from "./shape";
 import { type Channel, type ChartSpec, type Encoding, type Mark, markOf } from "./spec";
 import type { ChartTheme } from "./theme";
 import { bucketOf, fillKeys, toMs } from "./time";
 
-export type FormatContext = { locale?: string; timeZone?: string };
+export type FormatContext = {
+	locale?: string;
+	timeZone?: string;
+	/** The width of the chart in pixels. With it, a long legend gets its own space. */
+	width?: number;
+	/** The colors of the categories of the page. */
+	colors?: CategoryColors;
+};
 
 type Obj = Record<string, unknown>;
 type Kind = "quantitative" | "temporal" | "nominal" | "ordinal";
@@ -17,6 +25,13 @@ export const LARGE_POINTS = 50_000;
 
 const PIE_RADIUS = 70;
 const SIZE_RANGE = [6, 28] as const;
+/** A chart has at most this count of categories. The smallest ones become OTHER. */
+const MAX_CATEGORIES = 8;
+const OTHER = "Other";
+/** Below this width, a long legend scrolls on one line. */
+const NARROW = 600;
+/** The height of one more line of a legend, with its gap. */
+const LEGEND_ROW = 28;
 const ISO_START = /^\d{4}-\d{2}-\d{2}/;
 const NUMERIC_TYPE = /int|float|double|decimal|number|numeric|real/i;
 const TEMPORAL_TYPE = /date|time/i;
@@ -79,6 +94,7 @@ class OptionBuilder {
 	readonly #ctx: FormatContext;
 	readonly #mark: Mark;
 	readonly #shaped: Shaped;
+	#folded = false;
 	readonly #large: boolean;
 	readonly #kinds = new Map<Channel, Kind>();
 
@@ -261,7 +277,96 @@ class OptionBuilder {
 				? a.localeCompare(b, undefined, { numeric: true })
 				: na - nb;
 		});
-		return this.#spec.color.sort === "descending" ? keys.reverse() : keys;
+		if (this.#spec.color.sort === "descending") keys.reverse();
+		return this.#folded ? [...keys.filter((k) => k !== OTHER), OTHER] : keys;
+	}
+
+	// Keeps the largest categories of the color channel. The rows of the others become one.
+	#fold(catAx: Axis | null, valueCh: Channel): void {
+		if (!this.#spec.color) return;
+		const totals = new Map<string, number>();
+		for (const d of this.#shaped.data) {
+			const name = String(d.color ?? "");
+			totals.set(name, (totals.get(name) ?? 0) + Math.abs(num(d[valueCh]) ?? 0));
+		}
+		if (totals.size <= MAX_CATEGORIES) return;
+		const keep = new Set(
+			[...totals]
+				.sort((a, b) => b[1] - a[1])
+				.slice(0, MAX_CATEGORIES - 1)
+				.map(([name]) => name),
+		);
+		const dim: Channel = valueCh === "y" ? "x" : "y";
+		// Points with no category axis stay apart.
+		const merge = catAx !== null || this.#mark !== "point";
+		const out: Datum[] = [];
+		const rest = new Map<Scalar | undefined, { d: Datum; values: number[] }>();
+		for (const d of this.#shaped.data) {
+			if (keep.has(String(d.color ?? ""))) {
+				out.push(d);
+				continue;
+			}
+			const other: Datum = { ...d, color: OTHER };
+			if (!merge) {
+				out.push(other);
+				continue;
+			}
+			let g = rest.get(d[dim]);
+			if (!g) {
+				g = { d: other, values: [] };
+				rest.set(d[dim], g);
+				out.push(other);
+			}
+			const v = num(d[valueCh]);
+			if (v !== null) g.values.push(v);
+		}
+		const fn = this.#enc(valueCh)?.aggregate;
+		for (const { d, values } of rest.values()) {
+			const sum = values.reduce((a, b) => a + b, 0);
+			if (!values.length) d[valueCh] = null;
+			else if (fn === "min") d[valueCh] = Math.min(...values);
+			else if (fn === "max") d[valueCh] = Math.max(...values);
+			// A mean of the means: the groups do not give their counts.
+			else if (fn === "mean" || fn === "median") d[valueCh] = sum / values.length;
+			else d[valueCh] = sum;
+		}
+		this.#shaped.data = out;
+		this.#folded = true;
+	}
+
+	// A category keeps its color in each chart of the page.
+	#colors(names: string[]): Obj {
+		const colors = this.#ctx.colors;
+		const t = this.#t;
+		if (!colors) return {};
+		return {
+			color: names.map((n) =>
+				this.#folded && n === OTHER ? t.muted : (t.palette[colors.colorOf(n)] as string),
+			),
+		};
+	}
+
+	// The lines that a legend needs, from an estimate of the width of its text.
+	#legendLines(names: string[]): number {
+		const width = this.#ctx.width;
+		if (!width) return 1;
+		let lines = 1;
+		let used = 0;
+		for (const name of names) {
+			let item = 15;
+			for (const ch of name) item += ch > "\u2e80" ? 12 : 7;
+			if (used && used + 16 + item > width - 10) {
+				lines++;
+				used = item;
+			} else used += (used ? 16 : 0) + item;
+		}
+		return lines;
+	}
+
+	/** The height that a legend takes below its first line. A narrow chart scrolls it. */
+	#legendExtra(names: string[]): number {
+		if ((this.#ctx.width ?? 0) < NARROW) return 0;
+		return (this.#legendLines(names) - 1) * LEGEND_ROW;
 	}
 
 	#seriesName(name: string, valueCh: Channel): string {
@@ -272,7 +377,8 @@ class OptionBuilder {
 
 	// Common parts
 
-	#common(legend: boolean): Obj {
+	// `items` are the names of the legend. An empty list gives no legend.
+	#common(items: string[]): Obj {
 		const t = this.#t;
 		const o: Obj = {
 			animation: !this.#large,
@@ -297,8 +403,17 @@ class OptionBuilder {
 				textStyle: { color: t.text, fontFamily: t.fontSans, fontSize: 13, fontWeight: 600 },
 			};
 		}
-		if (legend) {
+		if (items.length) {
+			const t = this.#t;
+			const scroll = (this.#ctx.width ?? NARROW) < NARROW && this.#legendLines(items) > 1;
 			o.legend = {
+				...(scroll && {
+					type: "scroll",
+					right: 0,
+					pageIconColor: t.text,
+					pageIconInactiveColor: t.axis,
+					pageTextStyle: { color: t.muted },
+				}),
 				top: this.#spec.title ? 24 : 0,
 				left: 0,
 				icon: "roundRect",
@@ -315,11 +430,11 @@ class OptionBuilder {
 		return 16 + (this.#spec.title ? 24 : 0) + (legend ? 24 : 0);
 	}
 
-	#grid(legend: boolean): Obj {
+	#grid(legend: boolean, extra = 0): Obj {
 		return {
 			left: 8,
 			right: 16,
-			top: this.#top(legend),
+			top: this.#top(legend) + extra,
 			bottom: 8,
 			outerBoundsMode: "same",
 			outerBoundsContain: "axisLabel",
@@ -331,19 +446,22 @@ class OptionBuilder {
 	#cartesian(): Obj {
 		const t = this.#t;
 		const catAx = this.#categoryAxis();
+		const valueCh: Channel = catAx === "y" ? "x" : "y";
+		this.#fold(catAx, valueCh);
 		const names = this.#names();
 		const legend = names.length > 1;
-		const valueCh: Channel = catAx === "y" ? "x" : "y";
 		const cats = catAx ? this.#categories(catAx) : [];
 		const series =
 			catAx === null ? this.#pairSeries(names) : this.#categorySeries(names, catAx, valueCh, cats);
 		const first = series[0];
 		if (first && this.#spec.annotate?.length) first.markLine = this.#markLine(catAx);
-		const common = this.#common(legend);
+		const items = legend ? names : [];
+		const common = this.#common(items);
 
 		return {
 			...common,
-			grid: this.#grid(legend),
+			...(this.#spec.color && this.#colors(names)),
+			grid: this.#grid(legend, this.#legendExtra(items)),
 			xAxis: this.#axis("x", catAx, cats),
 			yAxis: this.#axis("y", catAx, cats),
 			tooltip: {
@@ -629,7 +747,7 @@ class OptionBuilder {
 				formatter: (v: string) => this.#label(c, v, multi),
 			},
 		});
-		const common = this.#common(false);
+		const common = this.#common([]);
 		return {
 			...common,
 			grid: { ...this.#grid(true), top: this.#top(true) },
@@ -686,10 +804,22 @@ class OptionBuilder {
 		const funnel = this.#mark === "funnel";
 		if (funnel) data.sort((a, b) => b.value - a.value);
 		else if (this.#spec.color?.sort) data = this.#sortSlices(data);
+		if (data.length > MAX_CATEGORIES) {
+			const keep = new Set(
+				[...data].sort((a, b) => b.value - a.value).slice(0, MAX_CATEGORIES - 1),
+			);
+			const rest = data.filter((d) => !keep.has(d)).reduce((s, d) => s + d.value, 0);
+			const own = [...keep].find((d) => d.name === OTHER)?.value ?? 0;
+			data = data.filter((d) => keep.has(d) && d.name !== OTHER);
+			data.push({ name: OTHER, value: rest + own });
+			this.#folded = true;
+		}
 		const kind = valCh ? (this.#enc(valCh)?.format ?? "number") : "number";
 		const total = data.reduce((s, d) => s + d.value, 0);
 		const legend = !funnel && data.length > 1;
-		const common = this.#common(legend);
+		const items = legend ? data.map((d) => d.name) : [];
+		const common = this.#common(items);
+		const extra = this.#legendExtra(items);
 		const inner = typeof this.#spec.mark === "object" ? (this.#spec.mark.innerRadius ?? 0) : 0;
 		const series: Obj = funnel
 			? {
@@ -718,6 +848,7 @@ class OptionBuilder {
 					data,
 					radius: [`${Math.round(Math.min(inner, 0.95) * PIE_RADIUS)}%`, `${PIE_RADIUS}%`],
 					center: ["50%", legend ? "56%" : "50%"],
+					...(extra && { top: extra }),
 					itemStyle: { borderColor: t.tooltipBg, borderWidth: 2 },
 					label: { show: false },
 					labelLine: { show: false },
@@ -725,6 +856,7 @@ class OptionBuilder {
 				};
 		return {
 			...common,
+			...this.#colors(data.map((d) => d.name)),
 			tooltip: {
 				...(common.tooltip as Obj),
 				trigger: "item",

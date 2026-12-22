@@ -104,6 +104,7 @@ export class RecordsServer {
 			records: (name: string) => recordsClient(BASE, name),
 			recordTypes: () => recordTypes(BASE),
 			live: (opts: Parameters<typeof live>[1]) => live(BASE, opts),
+			onTheme: () => () => {},
 		};
 		return server;
 	}
@@ -148,9 +149,27 @@ export class RecordsServer {
 			else all[at] = next;
 			return { status: at < 0 ? 201 : 200, body: next };
 		}
+		if (id === "aggregate") return this.#aggregate(all, url.searchParams);
 		if (id)
 			return at < 0 ? error(404, "not_found", "record not found") : { status: 200, body: all[at] };
 		return this.#list(all, url.searchParams);
+	}
+
+	// Only sum, with a month bucket or none, and no filter.
+	#aggregate(all: RecordItem[], p: URLSearchParams): Reply {
+		this.lists.push(p);
+		const group = p.getAll("group").map((g) => g.split(":"));
+		const groups = new Map<string, { key: object; values: Record<string, number> }>();
+		for (const r of all) {
+			const key = Object.fromEntries(
+				group.map(([f = "", unit]) => [f, String(r.fields[f]).slice(0, unit ? 7 : undefined)]),
+			);
+			const g = groups.get(JSON.stringify(key)) ?? { key, values: {} };
+			for (const m of p.getAll("measure"))
+				g.values[m] = (g.values[m] ?? 0) + Number(r.fields[m.slice(4, -1)]);
+			groups.set(JSON.stringify(key), g);
+		}
+		return { status: 200, body: { groups: [...groups.values()], truncated: false } };
 	}
 
 	#list(all: RecordItem[], p: URLSearchParams): Reply {

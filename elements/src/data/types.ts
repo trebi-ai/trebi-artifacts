@@ -18,6 +18,8 @@ export type RowsQuery = {
 	/** A column name sorts up. A name with a leading "-" sorts down. */
 	orderBy?: string[];
 	groupBy?: string[];
+	/** The time bucket of a groupBy field. Only the records of an app use it. */
+	buckets?: Record<string, "day" | "week" | "month" | "year">;
 	aggregates?: Aggregate[];
 	limit?: number;
 	offset?: number;

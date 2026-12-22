@@ -87,6 +87,22 @@ describe("toEChartsOption", () => {
 		expect(o.series[0].itemStyle.borderRadius).toEqual([0, 2, 2, 0]);
 	});
 
+	it("more than 8 categories gives 7 and Other", async () => {
+		const rows = Array.from({ length: 10 }, (_, i) => ({ k: `c${i}`, v: i + 1 }));
+		const enc = { x: { field: "k" }, y: { field: "v", aggregate: "sum" }, color: { field: "k" } };
+		const bar = await optionFor({ mark: "bar", ...enc }, rows);
+		const names = bar.series.map((s: { name: string }) => s.name);
+		expect(names).toEqual(["c3", "c4", "c5", "c6", "c7", "c8", "c9", "Other"]);
+		const other = bar.series.at(-1).data as (number | null)[];
+		expect(other.reduce((s: number, v) => s + (v ?? 0), 0)).toBe(1 + 2 + 3);
+		const pie = await optionFor(
+			{ mark: "arc", color: { field: "k" }, theta: { field: "v", aggregate: "sum" } },
+			rows,
+		);
+		expect(pie.series[0].data).toHaveLength(8);
+		expect(pie.series[0].data.at(-1)).toEqual({ name: "Other", value: 6 });
+	});
+
 	it("fills the empty months", () => {
 		const s = spec({
 			mark: "bar",
