@@ -107,7 +107,8 @@ for (const [engine, sizes] of engines) {
 					const { findings } = await page.evaluate((targets) => {
 						return window.__trebiProbe({ targets, axe: true });
 					}, size !== "desktop");
-					for (const f of findings)
+					// A moderate accessibility fault is a warning of the render check, not a failure.
+					for (const f of findings.filter((f) => f.impact !== "moderate"))
 						failures.push(`${at}: ${f.kind} ${f.rule ?? ""} ${f.target}: ${f.message}`);
 					await page.screenshot({
 						path: `${shots}/${at.replaceAll(/[^a-z0-9_]+/gi, "-")}.png`,

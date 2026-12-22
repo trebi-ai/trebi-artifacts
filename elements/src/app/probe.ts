@@ -101,10 +101,10 @@ async function axe(): Promise<ProbeFinding[]> {
 	const { default: core } = await import("axe-core");
 	const { violations } = await core.run(document, { resultTypes: ["violations"] });
 	return violations.flatMap((v) =>
-		v.impact === "serious" || v.impact === "critical"
+		v.impact === "moderate" || v.impact === "serious" || v.impact === "critical"
 			? v.nodes.map((n) => ({
 					kind: "axe" as const,
-					impact: v.impact as "serious" | "critical",
+					impact: v.impact as ProbeFinding["impact"],
 					rule: v.id,
 					target: n.target.flat().join(" > "),
 					message: v.help,

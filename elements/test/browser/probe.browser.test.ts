@@ -31,6 +31,12 @@ describe("probe", () => {
 		expect(found).toContainEqual(expect.objectContaining({ kind: "axe", impact: "critical" }));
 	});
 
+	it("a skipped heading level gives an axe moderate finding", async () => {
+		mount("<h1>One</h1><h3>Three</h3>");
+		const found = await run({ targets: false, axe: true });
+		expect(found).toContainEqual(expect.objectContaining({ kind: "axe", impact: "moderate" }));
+	});
+
 	it("a part that stays in loading gives not_ready", async () => {
 		mount('<div data-state="loading">x</div>');
 		const { findings } = await probe({ targets: false, axe: false, wait: 50 });
