@@ -13,7 +13,7 @@
 			"doc.js",
 			"index.js",
 			"chunks/registry-BWO-glrF.js",
-			"trebi.js",
+			"chunks/trebi-B5QnR68A.js",
 			"chunks/protocol-DTzXjIEl.js"
 		],
 		"host.js": [
@@ -23,7 +23,7 @@
 		"index.js": [
 			"index.js",
 			"chunks/registry-BWO-glrF.js",
-			"trebi.js",
+			"chunks/trebi-B5QnR68A.js",
 			"chunks/protocol-DTzXjIEl.js"
 		],
 		"live.js": [
@@ -32,6 +32,7 @@
 		],
 		"trebi.js": [
 			"trebi.js",
+			"chunks/trebi-B5QnR68A.js",
 			"chunks/protocol-DTzXjIEl.js"
 		]
 	},

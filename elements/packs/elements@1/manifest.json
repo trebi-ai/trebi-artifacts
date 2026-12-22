@@ -1,7 +1,7 @@
 {
 	"lib": "elements",
 	"major": "1",
-	"version": "1.30.0",
+	"version": "1.31.0",
 	"files": {
 		"assets/apple-touch-icon.png": {
 			"sha256": "fd3109714bf71bc8ef3d4c913de41059a1dd1bcd4077a24daf2eef9432f7a5dc",
@@ -227,6 +227,11 @@
 			"size": 1080,
 			"immutable": true
 		},
+		"chunks/records-LvYp-F1d.js": {
+			"sha256": "4b245c4d14fb407fdb2de2dc01b8de32c2d17de5dfecf6e0193a1289ca8f2ebe",
+			"size": 3072,
+			"immutable": true
+		},
 		"chunks/rect-DDkQ7HLJ.js": {
 			"sha256": "5e61c8af0b960ed708abdf773932f9fe843718686c51181e17f182ec545028e7",
 			"size": 14441,
@@ -269,6 +274,11 @@
 			"size": 7029,
 			"immutable": true
 		},
+		"chunks/trebi-B5QnR68A.js": {
+			"sha256": "6d9607c205e49be71919ca030c0dce373cecad9ecfa67d483688ef51096c1409",
+			"size": 18856,
+			"immutable": true
+		},
 		"chunks/versions-DpqSsdhT.js": {
 			"sha256": "9ba0066222db63e013371cea2e3b2fc10eed5cb734db6b1ca0fb732f1361311b",
 			"size": 3986,
@@ -297,10 +307,10 @@
 			"encoding": "gzip"
 		},
 		"index.js": {
-			"sha256": "c5ac58c407071930c70aefed48635b65cd3daedaac54b9ce9b5ca30e5a2706a7",
-			"size": 37551,
+			"sha256": "2f7d1d4e5717418e01c68d8d92d543c797efa3b0681d65b4ac94b55cae0481ad",
+			"size": 37544,
 			"immutable": false,
-			"raw_sha256": "acb708f055c4fa22b60e4770964e996fe9154dac88705b183c7cfd874b1ed14c",
+			"raw_sha256": "2d86ba275e34a57a6322b97f19bfac9b216a613f4ebe58876735e1f367a597ff",
 			"encoding": "gzip"
 		},
 		"live.js": {
@@ -309,8 +319,8 @@
 			"immutable": false
 		},
 		"preload.json": {
-			"sha256": "e7dc35985ce6341df127695d585ccb6e30f64c04d5ac31ba8016c94b33b79657",
-			"size": 5223,
+			"sha256": "5b2451a0bce56789bccd443d6850deacba43f669326f4369482b40e9a4d66a0b",
+			"size": 5286,
 			"immutable": false
 		},
 		"t-bars.schema.json": {
@@ -324,8 +334,8 @@
 			"immutable": false
 		},
 		"trebi.js": {
-			"sha256": "c5aec9c9c5dddaf3d903c0ee7453e6a79d08ef73d0d3a83b95839d7d2511b4bd",
-			"size": 17994,
+			"sha256": "3c7ca4baa2d80267a3ea8ea8b72dd9da6e8e2b3a2d3f24dfa0c11468453d8b58",
+			"size": 200,
 			"immutable": false
 		}
 	}
