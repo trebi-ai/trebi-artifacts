@@ -1,7 +1,7 @@
 {
 	"lib": "app",
 	"major": "1",
-	"version": "1.34.0",
+	"version": "1.34.1",
 	"files": {
 		"catalog.json": {
 			"sha256": "e7f524c12975cd69198c71ce27d4d81c916c2b9e7e8fc1357357896a1dac2887",

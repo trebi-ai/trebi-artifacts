@@ -1,4 +1,4 @@
-import { p as b, n as g } from "./canvas-BqcOyP7L.js";
+import { p as b, n as g } from "./canvas-Yh7p5MAG.js";
 const k = `
 .nt.sk { padding: 12px 16px; border-radius: 4px; background: var(--t-accent); color: var(--t-foreground); }
 .nt.se { padding: 8px 12px; border: 2px dashed var(--t-border-strong); border-radius: 6px; }
