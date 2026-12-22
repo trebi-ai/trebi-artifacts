@@ -5,6 +5,8 @@ import type { DatasetIndex, Filter, Reader, RowSet, RowsQuery, Where } from "./t
 /** Something that gives rows to an element. It sends `change` when the rows can differ. */
 export interface DataSource extends EventTarget {
 	readonly name: string;
+	/** Set when the source sorts and searches, so that an element reads only pages. */
+	readonly server?: { readonly sort: true; readonly search: true };
 	/** `ignore` is the owner of a filter that this query leaves out, for the options of a t-param. */
 	query(q?: RowsQuery, ignore?: string): Promise<RowSet>;
 	setFilter(owner: string, f: Filter | null): void;

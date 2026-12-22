@@ -10,6 +10,8 @@ import { Schema } from "./schema";
 import type { DataSource } from "./store";
 import type { Aggregate, Column, Row, RowSet, RowsQuery, Where } from "./types";
 
+export { fieldLabel, fieldText } from "../app/format";
+
 export type RecordRow = Row & { id: string; revision: number; title: string };
 
 /** A record as a row. A tags value stays a list. */
@@ -216,7 +218,7 @@ const stores = new WeakMap<RecordsHub, Map<string, RecordsStore>>();
 
 /** The records of one type as a source of rows. */
 export class RecordsStore extends EventTarget implements DataSource {
-	readonly server = { sort: true, search: true };
+	readonly server = { sort: true, search: true } as const;
 	/** Where each list query stopped. */
 	readonly #kept = new Map<string, Kept>();
 

@@ -43,7 +43,7 @@ export const loadRecords = () => import("../data/records");
 
 /** Stands for a RecordsStore until its chunk is there. */
 class LazyRecords extends EventTarget implements DataSource {
-	readonly server = { sort: true, search: true };
+	readonly server = { sort: true, search: true } as const;
 	#store: Promise<RecordsStore> | null = null;
 
 	constructor(
