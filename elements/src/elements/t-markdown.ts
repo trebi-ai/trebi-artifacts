@@ -1,6 +1,6 @@
-import { Highlights } from "../markdown/anchor";
+import { Highlights, quoteAnchor } from "../markdown/anchor";
 import type { Piece } from "../markdown/markdown";
-import type { BlockImage, Change, CommentRecord } from "../runtime/protocol";
+import type { Anchor, BlockImage, Change, CommentRecord } from "../runtime/protocol";
 import { messageOf, type State, TElement } from "./base";
 import { isSnapshottable, settled } from "./snapshot";
 
@@ -618,6 +618,11 @@ export class TMarkdown extends TElement {
 		}
 		const block = target?.closest("[data-block]")?.getAttribute("data-block");
 		if (block) window.trebi?.emit("comment.focus", { block });
+	}
+
+	/** The text anchor of a selection of the rendered text, for a comment. The viewer of a doc calls it: `index.js` stays the only module that holds the anchor code. */
+	quoteAnchor(range: Range, text: string): Anchor | null {
+		return quoteAnchor(this.content, range, text);
 	}
 
 	/**

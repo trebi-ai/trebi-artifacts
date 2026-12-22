@@ -1,6 +1,5 @@
 import "../index";
 import type { TMarkdown } from "../elements/t-markdown";
-import { quoteAnchor } from "../markdown/anchor";
 import type { Change } from "../runtime/protocol";
 import type { Trebi } from "../runtime/trebi";
 
@@ -121,7 +120,7 @@ export class DocViewer {
 			// The press keeps the selection.
 			b.addEventListener("mousedown", (ev) => ev.preventDefault());
 			b.addEventListener("click", () => {
-				const anchor = this.#range ? quoteAnchor(content, this.#range, this.#text) : null;
+				const anchor = this.#range ? this.doc.quoteAnchor(this.#range, this.#text) : null;
 				this.#hidePick();
 				if (anchor) this.trebi.emit("comment.pick", { anchor });
 			});
