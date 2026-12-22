@@ -51,7 +51,7 @@ addEventListener("message", (ev) => {
 		clicks: window.__clicks,
 		cursor: document.documentElement.style.cursor,
 		outline: [...document.querySelectorAll("[style*=outline]")].map((e) => e.tagName),
-		pins: pins.map((b) => [b.getAttribute("aria-label"), b.textContent, b.style.top]),
+		pins: pins.map((b) => [b.getAttribute("aria-label"), b.textContent, b.style.top, getComputedStyle(b).position, getComputedStyle(b).right]),
 		tops: [at("[data-oid]")[1], at("#text")[1]],
 		boxes: { c12: at("[data-oid]"), c15: at("#text") },
 	} }, "*");
@@ -224,14 +224,17 @@ describe("the picker of comment mode", () => {
 			},
 			{ id: "c13", n: 3, state: "resolved", anchor },
 			{ id: "c15", n: 3, state: "addressed", anchor: { quote: "grows 12%" } },
+			// The page has no element with this data-oid: the thread has no pin here.
+			{ id: "c99", n: 3, state: "open", anchor: { element: { oid: "nope", tag: "x" } } },
 		];
 		const [boxes] = await sent(win, 1, () => host(win, "comment.pins", { pins }));
 		expect(boxes?.got).toBe("comment.boxes");
 		const s = await state(win);
 		const [button, text] = s.tops as [number, number];
+		// Each pin sits in the right margin of the page, with its tip at the top of its anchor.
 		expect(s.pins).toEqual([
-			["Comment 1, pending", "1", `${button - 29}px`],
-			["Comment 3, addressed", "✓", `${text - 29}px`],
+			["Comment 1, pending", "1", `${button - 29}px`, "absolute", "4px"],
+			["Comment 3, addressed", "✓", `${text - 29}px`, "absolute", "4px"],
 		]);
 		const keys = Object.keys(data<{ boxes: Record<string, unknown> }>(boxes).boxes).sort();
 		expect(keys).toEqual(["c12", "c15"]);

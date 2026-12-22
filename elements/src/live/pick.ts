@@ -17,6 +17,8 @@ const STYLE = `
 
 let on = false;
 let layer: ShadowRoot | null = null;
+/** The style of the layer. It stays in the layer when the pins are drawn again. */
+let css: HTMLStyleElement | null = null;
 let pins: Pin[] = [];
 let outlined: { el: HTMLElement; outline: string; offset: string } | null = null;
 let cursor = "";
@@ -138,11 +140,13 @@ function outline(el: Element | null): void {
 	target.style.outlineOffset = "2px";
 }
 
-/** Draws one pin for each place of the threads in the layer at the right margin, at the height of its anchor. A resolved thread has no pin. */
+/** Draws one pin for each place of the threads in the layer at the right margin, at the height of its anchor. Pins of one height go down one under the other. A resolved thread has no pin. */
 function draw(): void {
 	if (!layer) return;
 	const doc = layer.host.ownerDocument;
 	const parts: HTMLElement[] = [];
+	// How many pins are at each height already.
+	const taken = new Map<number, number>();
 	pins.forEach((pin, i) => {
 		const r = pin.state === "resolved" ? null : boxOf(pin.anchor);
 		if (!r || (r.width === 0 && r.height === 0)) return;
@@ -152,7 +156,10 @@ function draw(): void {
 		b.dataset.id = pin.id;
 		b.setAttribute("aria-label", `Comment ${i + 1}, ${pin.state}`);
 		// The tip of the pin is 29 px under the top of its box: it sits on the top edge of the anchor.
-		b.style.top = `${Math.round(r.top + scrollY - 29)}px`;
+		const at = Math.round(r.top + scrollY);
+		const stack = taken.get(at) ?? 0;
+		taken.set(at, stack + 1);
+		b.style.top = `${at - 29 + stack * 26}px`;
 		const glyph = doc.createElement("span");
 		glyph.textContent = pin.state === "addressed" ? "✓" : String(i + 1);
 		b.append(glyph);
@@ -162,7 +169,7 @@ function draw(): void {
 		});
 		parts.push(b);
 	});
-	layer.replaceChildren(...parts);
+	layer.replaceChildren(...(css ? [css] : []), ...parts);
 }
 
 /** Shows the pins, and tells the canvas viewer the box of each element that the page has. */
@@ -188,7 +195,7 @@ function mode(next: boolean): void {
 			const host = document.createElement("t-comment-pins");
 			document.body.append(host);
 			const root = host.attachShadow({ mode: "open" });
-			const css = document.createElement("style");
+			css = document.createElement("style");
 			css.textContent = STYLE;
 			root.append(css);
 			layer = root;
