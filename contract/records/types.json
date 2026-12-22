@@ -1,0 +1,57 @@
+{
+  "app_version": 3,
+  "types": [
+    {
+      "name": "service",
+      "label": "Services",
+      "title": "kind",
+      "sort": "-done_on",
+      "count": 12,
+      "fields": [
+        {
+          "name": "car",
+          "label": "Car",
+          "type": "link",
+          "required": true,
+          "to": "car",
+          "on_remove": "block"
+        },
+        {
+          "name": "kind",
+          "label": "Kind",
+          "type": "choice",
+          "required": true,
+          "options": [
+            "Oil",
+            "Tires",
+            "Brakes"
+          ]
+        },
+        {
+          "name": "cost",
+          "label": "Cost",
+          "type": "money",
+          "required": false,
+          "currency": "BRL"
+        },
+        {
+          "name": "odometer_km",
+          "label": "Odometer km",
+          "type": "number",
+          "required": false,
+          "unit": "km",
+          "min": 0,
+          "max": 2000000,
+          "decimals": 0
+        },
+        {
+          "name": "note",
+          "label": "Note",
+          "type": "text",
+          "required": false,
+          "max": 1000
+        }
+      ]
+    }
+  ]
+}

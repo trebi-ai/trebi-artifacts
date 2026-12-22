@@ -136,6 +136,10 @@ const (
 	CodeRevoked        = "revoked"
 	// CodeNotPicked: the owner did not pick this write for a guest viewer.
 	CodeNotPicked = "not_picked"
+	// CodeInUse: a link of another record blocks a remove.
+	CodeInUse = "in_use"
+	// CodeNeedsApproval: a change of the record tables waits for a person.
+	CodeNeedsApproval = "needs_approval"
 )
 
 // ErrorCodes lists every error code of the protocol.
@@ -144,7 +148,7 @@ func ErrorCodes() []string {
 		CodeNotDeclared, CodePendingAccess, CodeNotAllowed, CodeDenied, CodeConfirmNeeded,
 		CodeOperationOff, CodeRateLimited, CodeHeld, CodeRefused, CodeInvalid,
 		CodeOperationError, CodeUnavailable, CodeUnauthorized, CodeTooLarge, CodeConflict,
-		CodeRevoked, CodeNotPicked,
+		CodeRevoked, CodeNotPicked, CodeInUse, CodeNeedsApproval,
 	}
 }
 
@@ -1204,4 +1208,116 @@ type DatasetIndex struct {
 	Sort      []string    `json:"sort,omitempty"`
 	Files     []IndexFile `json:"files"`
 	Head      [][]any     `json:"head"`
+}
+
+// The wire types of the records of an app. See "App records" in contract/CONTRACT.md.
+
+// RecordItem is one record. The times are RFC 3339 in UTC with milliseconds.
+type RecordItem struct {
+	ID        string                     `json:"id"`
+	Type      string                     `json:"type"`
+	Revision  int64                      `json:"revision"`
+	CreatedAt string                     `json:"created_at"`
+	UpdatedAt string                     `json:"updated_at"`
+	Title     string                     `json:"title"`
+	Fields    map[string]json.RawMessage `json:"fields"`
+}
+
+// RecordPage is one page of a list. Total is set when the query asks for the count.
+type RecordPage struct {
+	Items      []RecordItem `json:"items"`
+	NextCursor string       `json:"next_cursor,omitempty"`
+	Total      *int64       `json:"total,omitempty"`
+}
+
+// RecordWrite is the body of an add or a change. ID is for an add, IfRevision for a change.
+type RecordWrite struct {
+	Fields     map[string]json.RawMessage `json:"fields"`
+	ID         string                     `json:"id,omitempty"`
+	IfRevision *int64                     `json:"if_revision,omitempty"`
+}
+
+// RecordRemoved is the answer to a remove.
+type RecordRemoved struct {
+	ID      string `json:"id"`
+	Removed bool   `json:"removed"`
+}
+
+// RecordTypes is the answer of the records root.
+type RecordTypes struct {
+	AppVersion int              `json:"app_version"`
+	Types      []RecordTypeInfo `json:"types"`
+}
+
+// RecordTypeInfo is one record type.
+type RecordTypeInfo struct {
+	Name   string            `json:"name"`
+	Label  string            `json:"label"`
+	Title  string            `json:"title"`
+	Sort   string            `json:"sort"`
+	Count  int64             `json:"count"`
+	Fields []RecordFieldInfo `json:"fields"`
+}
+
+// RecordFieldInfo is one field of a record type. Max is the rune limit of a text, or the
+// highest number.
+type RecordFieldInfo struct {
+	Name     string   `json:"name"`
+	Label    string   `json:"label"`
+	Type     string   `json:"type"`
+	Required bool     `json:"required"`
+	Unit     string   `json:"unit,omitempty"`
+	Currency string   `json:"currency,omitempty"`
+	Options  []string `json:"options,omitempty"`
+	To       string   `json:"to,omitempty"`
+	OnRemove string   `json:"on_remove,omitempty"`
+	Max      *float64 `json:"max,omitempty"`
+	Min      *float64 `json:"min,omitempty"`
+	Decimals *int     `json:"decimals,omitempty"`
+}
+
+// RecordAggregate is the answer of an aggregate query.
+type RecordAggregate struct {
+	Groups    []RecordGroup `json:"groups"`
+	Truncated bool          `json:"truncated"`
+}
+
+// RecordGroup is one group: the values of the group fields, and the value of each measure.
+type RecordGroup struct {
+	Key    map[string]json.RawMessage `json:"key"`
+	Values map[string]json.RawMessage `json:"values"`
+}
+
+// Types of a live frame.
+const (
+	LiveHello  = "hello"
+	LiveChange = "change"
+	LiveResync = "resync"
+)
+
+// Actions of a live change.
+const (
+	RecordActionAdded   = "added"
+	RecordActionChanged = "changed"
+	RecordActionRemoved = "removed"
+)
+
+// Close codes of the live socket.
+const (
+	CloseNewVersion = 1012 // a new version of the app, or a stop of Trebi
+	CloseGone       = 1001 // the app is gone
+	ClosePolicy     = 1008 // the viewer lost access
+)
+
+// LiveFrame is a frame of the live socket. AppVersion is for hello. Record, ID, Action, and
+// Revision are for change.
+type LiveFrame struct {
+	V          string `json:"v"`
+	Type       string `json:"type"`
+	AppVersion int    `json:"app_version,omitempty"`
+	Seq        int64  `json:"seq"`
+	Record     string `json:"record,omitempty"`
+	ID         string `json:"id,omitempty"`
+	Action     string `json:"action,omitempty"`
+	Revision   int64  `json:"revision,omitempty"`
 }

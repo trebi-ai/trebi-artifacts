@@ -117,7 +117,7 @@ A `request` names a `capability` and a `method`. `args` is the object of the tab
 
 ## App descriptions
 
-An app description is a `trebi.json` with `"schema": "trebi-app/1"` and `"kind": "app"`. It has `title` (1 to 80 characters), `description`, and `entry`, and it can have `icon`, `capabilities` (`connectors`, `ask`, and `db` only, where `ask` is `true` or `false`), and the app blocks `runtime`, `tools`, `service`, `data`, `access`, `skill`, and `secrets`. It has no `type`, `elements`, `datasets`, `params`, or `report`. The page host core accepts the envelope only: it sets the kind of the bundle to `app` and keeps each app block as it is. Only `trebi` reads the app blocks and checks their rules. A page, a doc, or a canvas that uses an app key, and a manifest with another schema, get 422 `invalid`. The fixtures are `manifest/valid/app-*.json`, `manifest/invalid/app-*.json`, and the bundle of `check/app-bundle/`.
+An app description is a `trebi.json` with `"schema": "trebi-app/1"` and `"kind": "app"`. It has `title` (1 to 80 characters), `description`, and `entry`, and it can have `icon`, `capabilities` (`connectors`, `ask`, and `db` only, where `ask` is `true` or `false`), and the app blocks `runtime`, `tools`, `service`, `data`, `access`, `skill`, `secrets`, and `records` (an object of record types; see "App records"). It has no `type`, `elements`, `datasets`, `params`, or `report`. The page host core accepts the envelope only: it sets the kind of the bundle to `app` and keeps each app block as it is. Only `trebi` reads the app blocks and checks their rules. A page, a doc, or a canvas that uses an app key, and a manifest with another schema, get 422 `invalid`. The fixtures are `manifest/valid/app-*.json`, `manifest/invalid/app-*.json`, and the bundle of `check/app-bundle/`.
 
 ## App pages
 
@@ -133,9 +133,58 @@ Trebi serves a page of an app at the address of the app, `/apps/<name>/`. The pa
 - `viewer.kind` is `network` for a person of the private network of the machine, and `viewer.id` is `tailnet:<login>` (`ready.network`). On the machine itself the viewer is `owner`. `user.get` gives the name of the person and the role `viewer` (`response.user.get.network`), or `owner` with the role `owner` on the machine.
 - A page of an app description has `user` with no declaration, as a page of a doc has it. `trebi-app/1` admits only `connectors`, `ask` and `db`, so `data`, `assets` and `comments` give `not_declared`.
 - A `network` viewer is a guest, as a share reader: no `ask` and no `comments`. A connector write gives `not_picked`, and a connector read passes. `db` reads and writes pass in both scopes. The scope `viewer` keeps the records of each viewer apart.
-- The page has no host that shows the confirm dialog. A write that needs the approval of the person gets the error frame `confirm_required`. Its `details` is the `Confirm`. The owner sets the operation to allow on the page of the connection.
+- A page of an app with `records` has `db` with no declaration. A collection is a record type, a key is a record id, and a `doc` is the `fields` object of the record (`response.db.get.records`). `revision` and `updated_at` are those of the record. `db.put` replaces all fields: an absent field gets no value. `db.list` goes in id order, and `after` is an id. A failed check is `invalid` with the fields `doc.<field>`. The 16 MiB and 10,000-document limits do not apply.\n- The page has no host that shows the confirm dialog. A write that needs the approval of the person gets the error frame `confirm_required`. Its `details` is the `Confirm`. The owner sets the operation to allow on the page of the connection.
 - The page gets no host event: no `theme`, `params` or `access.changed`. The theme follows `prefers-color-scheme`. The events of the page reach nobody.
 - The runtime answers `downloads.save` with a download link. A file over 64 MiB gives `too_large`. Nobody can ask the person, so the fourth save in one minute gives `rate_limited`.
+
+## App records
+
+An app with a `records` block has typed records that Trebi stores and checks. The records API has the same paths and shapes under two roots: `/apps/<name>/_trebi/records` on the address of the app, for the page, and `/v1/apps/{id}/records` for agents and the CLI. The fixtures are in `records/`.
+
+| Method and path under the root | Request | Answer |
+|---|---|---|
+| GET (the root) | none | the types (`records/types`) |
+| GET `/<type>` | the list query | a page of records (`records/page`) |
+| POST `/<type>` | `{fields, id?}` (`records/write.add`) | 201, the record (`records/item`) |
+| GET `/<type>/<rid>` | none | the record |
+| PATCH `/<type>/<rid>` | `{fields, if_revision?}` (`records/write.change`) | the record |
+| DELETE `/<type>/<rid>?if_revision=N` | none | `{id, removed: true}` (`records/removed`) |
+| GET `/<type>/aggregate` | the aggregate query | groups and totals (`records/aggregate`) |
+| GET `/apps/<name>/_trebi/live?after=<seq>&records=a,b` | WebSocket, address of the app only | live frames |
+
+- A record is `{id, type, revision, created_at, updated_at, title, fields}`. The times are RFC 3339 in UTC with milliseconds. A value of `fields` is the JSON value of its field type, and a field with no value is null.
+- A write takes each value as a JSON value or as its text form. A change merges: null clears a field, and an absent key keeps it. An unknown field is `invalid`.
+- The list query has `where=<field>:<op>:<value>` (repeat it for AND), `q=<text>` (contains, no case, in the text and long text fields), `sort=-done_on,kind` (at most 3 keys; `id` is always the last key), `limit` (default 50, at most 500), `cursor`, and `count=1` (adds `total`). The ops are `eq`, `ne`, `lt`, `lte`, `gt`, `gte`, `in` (the values split at `|`), `has` (tags), `contains` (text), and `empty` (`true` or `false`). `id`, `created_at`, and `updated_at` take a filter too.
+- A page is `{items, next_cursor?, total?}`. The cursor is opaque. It holds the sort values of the last row, its id, and a hash of the query. A cursor of another query, or a cursor that is not valid, is `validation`.
+- The aggregate query has `group=<field>[:day|week|month|year]` (0 to 2; a bucket only on a date or a date-time field), `measure=count|sum(f)|avg(f)|min(f)|max(f)` (1 to 5; `sum` and `avg` on a number, money, or duration field), `where` and `q` as for a list, and `limit` (groups, default 500, at most 1,000). Repeat `group` and `measure` for each one. A week bucket starts on Monday, and its key is the date of that Monday.
+- An error has the `/v1` envelope `{"error": {"code", "message", "details"}}`:
+
+| Code | HTTP | When |
+|---|---|---|
+| `not_found` | 404 | No such type, record, or app |
+| `invalid` | 422 | A value fails its check. `details.fields`: `[{field: "fields.cost", message}]` |
+| `validation` | 400 | A bad query, cursor, or body |
+| `conflict` | 412 | `if_revision` does not match. `details.revision` |
+| `in_use` | 409 | A remove of a record that a `block` link names. `details`: `{type, field, count}` |
+| `needs_approval` | 403 | A change of the tables waits for a person |
+| `not_allowed` | 403 | A run whose agent does not use the app |
+| `rate_limited` | 429 | The limit of the page. `details.retry_after_ms` and `Retry-After` |
+| `too_large` | 413 | A body over 256 KiB |
+| `forbidden` | 403 | A page request from another site |
+
+### Live frames
+
+The server sends text JSON frames with `v` = `trebi-artifact/1`. The client sends nothing.
+
+| `type` | Members | Meaning |
+|---|---|---|
+| `hello` | `app_version`, `seq` | The first frame (`records/live.hello`) |
+| `change` | `seq`, `record`, `id`, `action` (`added`, `changed`, `removed`), `revision` | One record changed (`records/live.change`). The page reads the record again |
+| `resync` | `seq` | `after` is older than the kept changes (`records/live.resync`). The page reads its records again |
+
+The server pings each 30 s and closes after 60 s with no pong. The close codes are 1012 for a new version and for a stop of Trebi, 1001 for an app that is gone, and 1008 when the viewer lost access. A page closes its socket when it is hidden, and opens it again with `after=<last seq>` when it shows.
+
+The runtime gives a page of an app `trebi.records(type)`, `trebi.recordTypes()`, and `trebi.live({records?, onChange, onResync?})`. `records` and `live` are null on any other page.
 
 ## Docs
 
@@ -245,6 +294,8 @@ Each code has a fixture `error.<code>.json`.
 | `unauthorized` | 401 | The content link is not valid for this artifact, or it has expired |
 | `too_large` | 413 | A size limit. `details`: `{what, limit}` |
 | `conflict` | 412 | `if_revision` does not match. `details.revision` is the stored revision |
+| `in_use` | 409 | A link of another record blocks a remove. `details`: `{type, field, count}` |
+| `needs_approval` | 403 | A change of the record tables of an app waits for a person |
 | `revoked` | 410 | The share of the content link was revoked |
 | `not_picked` | 403 | The owner did not pick this write for a guest viewer: each write of a public share, a write that the share does not list, and a connector write of a network viewer of an app page |
 

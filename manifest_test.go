@@ -200,11 +200,24 @@ func TestParseManifestAppRefusesPageKeys(t *testing.T) {
 	}
 }
 
+func TestParseManifestAppRecords(t *testing.T) {
+	t.Parallel()
+	head := `{"schema":"trebi-app/1","kind":"app","title":"Notes","entry":"index.html","records":`
+	m, errs := ParseManifest([]byte(head + `{"note":{"fields":{"text":{"type":"text"}}}}}`))
+	if len(errs) > 0 || string(m.Records) != `{"note":{"fields":{"text":{"type":"text"}}}}` {
+		t.Errorf("a records block: %v", errs)
+	}
+	_, errs = ParseManifest([]byte(head + `[]}`))
+	if len(errs) != 1 || errs[0].Field != "manifest.records" {
+		t.Errorf("an array: %v, want one error on manifest.records", errs)
+	}
+}
+
 func TestParseManifestPageRefusesAppKeys(t *testing.T) {
 	t.Parallel()
 	values := map[string]string{
 		"runtime": `{}`, "service": `{}`, "data": `{}`, "tools": `[]`, "secrets": `[]`,
-		"kind": `"app"`, "title": `"Notes"`, "description": `"One sentence."`, "access": `"local"`, "skill": `"skill/"`,
+		"kind": `"app"`, "title": `"Notes"`, "description": `"One sentence."`, "access": `"local"`, "skill": `"skill/"`, "records": `{}`,
 	}
 	for key, value := range values {
 		_, errs := ParseManifest([]byte(`{"entry":"index.html","` + key + `":` + value + `}`))

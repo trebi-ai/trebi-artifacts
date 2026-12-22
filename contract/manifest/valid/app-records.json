@@ -1,0 +1,13 @@
+{"schema":"trebi-app/1","kind":"app","title":"Car care",
+ "description":"Services, costs, and the next due dates of the cars",
+ "entry":"web/index.html",
+ "records":{
+  "car":{"fields":{"name":{"type":"text","required":true},"plate":{"type":"text","max":10},"photo":{"type":"image"}}},
+  "service":{"label":"Services","title":"kind","sort":"-done_on","fields":{
+   "car":{"type":"link","to":"car","required":true},
+   "kind":{"type":"choice","options":["Oil","Tires","Brakes"],"required":true},
+   "done_on":{"type":"date","index":true},
+   "cost":{"type":"money","currency":"BRL"},
+   "odometer_km":{"type":"number","unit":"km","min":0,"decimals":0},
+   "receipt":{"type":"file"},
+   "next_due":{"type":"date"}}}}}

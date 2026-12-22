@@ -1,0 +1,9 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "error",
+  "id": "d1",
+  "error": {
+    "code": "needs_approval",
+    "message": "a change of the record tables waits for a person"
+  }
+}

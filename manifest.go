@@ -44,7 +44,7 @@ const AppSchema = "trebi-app/1"
 // use them yet. Icon is the path of the picture of the tab of the host page.
 // With the schema AppSchema, the manifest is an app description: Kind, Title,
 // and Description name it, and Runtime, Tools, Service, Data, Access, Skill,
-// and Secrets stay raw. Only trebi reads the app blocks.
+// Secrets, and Records stay raw. Only trebi reads the app blocks.
 type Manifest struct {
 	Schema       string                     `json:"schema,omitempty"`
 	Type         Kind                       `json:"type"`
@@ -65,12 +65,13 @@ type Manifest struct {
 	Access       string                     `json:"access,omitempty"`
 	Skill        string                     `json:"skill,omitempty"`
 	Secrets      json.RawMessage            `json:"secrets,omitempty"`
+	Records      json.RawMessage            `json:"records,omitempty"`
 }
 
 // appKeys are the keys that only an app description uses.
 //
 //nolint:gochecknoglobals // static table, never mutated
-var appKeys = []string{"kind", "title", "description", "runtime", "tools", "service", "data", "access", "skill", "secrets"}
+var appKeys = []string{"kind", "title", "description", "runtime", "tools", "service", "data", "access", "skill", "secrets", "records"}
 
 // appCapabilityKeys are the capabilities that an app description can declare.
 //
@@ -138,6 +139,9 @@ func ParseManifest(data []byte) (*Manifest, []FieldError) {
 			if set(key) {
 				errs = append(errs, FieldError{Field: "manifest." + key, Message: msg})
 			}
+		}
+		if set("records") && m.Records[0] != '{' {
+			errs = append(errs, FieldError{Field: "manifest.records", Message: "must be an object of record types"})
 		}
 		// The page-only blocks give no second error.
 		m.Elements, m.Datasets, m.Params, m.Report = "", nil, nil, nil

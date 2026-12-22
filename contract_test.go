@@ -114,6 +114,11 @@ func TestContractFixtures(t *testing.T) {
 				ID     string             `json:"id"`
 				Result CommentsListResult `json:"result"`
 			}{}
+		case strings.HasPrefix(p, "records/"):
+			if v = recordFixture(base); v == nil {
+				t.Errorf("%s: no type", p)
+				return nil
+			}
 		case strings.HasPrefix(base, "host-config."):
 			v = &HostConfig{}
 		case strings.HasPrefix(base, "host-session.link."):
@@ -234,6 +239,27 @@ func TestContractFixtures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+// recordFixture gives the type of a fixture of records/, or nil.
+func recordFixture(base string) any {
+	switch base {
+	case "types.json":
+		return &RecordTypes{}
+	case "item.json":
+		return &RecordItem{}
+	case "page.json":
+		return &RecordPage{}
+	case "write.add.json", "write.change.json":
+		return &RecordWrite{}
+	case "removed.json":
+		return &RecordRemoved{}
+	case "aggregate.json":
+		return &RecordAggregate{}
+	case "live.hello.json", "live.change.json", "live.resync.json":
+		return &LiveFrame{}
+	}
+	return nil
 }
 
 // decodeStrict decodes JSON and refuses a field that the type does not have.
