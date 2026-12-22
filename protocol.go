@@ -610,10 +610,13 @@ type (
 		Send     bool   `json:"send,omitempty"`
 	}
 	// UserGetResult is who looks at the page. Role is owner, and viewer on a
-	// share or for a person of the private network who opens a page of an app.
+	// share. A page of an app gives admin, member or guest, the person name,
+	// and guest for a viewer that no person matches.
 	UserGetResult struct {
-		Name string `json:"name"`
-		Role string `json:"role"`
+		Name   string `json:"name"`
+		Role   string `json:"role"`
+		Person string `json:"person,omitempty"`
+		Guest  bool   `json:"guest,omitempty"`
 	}
 )
 

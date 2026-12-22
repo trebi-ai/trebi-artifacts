@@ -532,7 +532,9 @@ export interface AssetsPutArgs {
 
 export interface UserInfo {
 	name: string;
-	role: "owner" | "viewer";
+	role: "owner" | "viewer" | "admin" | "member" | "guest";
+	person?: string;
+	guest?: boolean;
 }
 
 export interface DownloadsSaveArgs {
