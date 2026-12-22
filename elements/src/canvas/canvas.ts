@@ -326,6 +326,7 @@ export class CanvasViewer {
 			);
 		}
 		doc.defaultView?.addEventListener("message", this.#onBoardMessage);
+		doc.defaultView?.addEventListener("keydown", this.#onBodyKey);
 		this.#setState("loading");
 	}
 
@@ -815,6 +816,7 @@ export class CanvasViewer {
 		for (const b of this.#boards.values()) this.#unmark(b);
 		for (const off of this.#offHost.splice(0)) off();
 		this.#host.ownerDocument.defaultView?.removeEventListener("message", this.#onBoardMessage);
+		this.#host.ownerDocument.defaultView?.removeEventListener("keydown", this.#onBodyKey);
 		this.#endPlay();
 		this.#root.replaceChildren();
 	}
@@ -895,6 +897,13 @@ export class CanvasViewer {
 		if (!active || !this.#layer.contains(active)) this.#layer.focus({ preventScroll: true });
 		this.#bridge?.emit("canvas.open", { board: b.path });
 	}
+
+	/** The host page gives the focus to the window, and then a key goes to the body. In Play, the layer takes that key and the focus. */
+	readonly #onBodyKey = (e: KeyboardEvent): void => {
+		if (!this.#play || e.target !== this.#host.ownerDocument.body) return;
+		this.#layer.focus({ preventScroll: true });
+		if (!this.#layer.dispatchEvent(new KeyboardEvent("keydown", e))) e.preventDefault();
+	};
 
 	/** Puts a new frame with the URL in the stage, at the size of the board, and removes the old one. */
 	#showInStage(b: BoardView, src: string): void {

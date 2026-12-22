@@ -574,6 +574,23 @@ describe("comment mode of the canvas viewer", () => {
 		}
 	});
 
+	it("each new frame of Play gets the mode: at the start of Play, and after a step to the next board", async () => {
+		const spec = { y: 0, w: 400, h: 300 };
+		const doc: CanvasDoc = {
+			v: 3,
+			boards: { [board]: { x: 0, ...spec }, "next.html": { x: 500, ...spec } },
+			order: [board, "next.html"],
+		};
+		const c = await open({ doc });
+		await modeOn(c);
+		for (const move of [() => c.viewer.play(board), () => c.viewer.step(1)]) {
+			const modes = hostEvents("comment.mode");
+			move();
+			expect(await modes).toEqual([{ data: { on: true } }]);
+		}
+		expect(c.viewer.playing).toBe("next.html");
+	});
+
 	it("c reaches the host once, and in comment mode Escape ends the mode first: Play stays, also when a board in Play sends canvas.close", async () => {
 		const c = await open();
 		const vp = c.root.querySelector(".vp") as HTMLElement;

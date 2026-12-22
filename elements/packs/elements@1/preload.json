@@ -3,15 +3,15 @@
 	"entries": {
 		"board.js": [
 			"board.js",
-			"chunks/sync-gx6bAFeo.js"
+			"chunks/sync-ByrrFURV.js"
 		],
 		"canvas.js": [
 			"canvas.js",
-			"chunks/canvas-BqcOyP7L.js"
+			"chunks/canvas-Yh7p5MAG.js"
 		],
 		"doc.js": [
 			"doc.js",
-			"chunks/index-SrEAi_Dk.js",
+			"chunks/index-KHstwiLa.js",
 			"chunks/registry-B2c84JKF.js",
 			"chunks/trebi-CGSO3P42.js",
 			"chunks/protocol-DeqDdhyd.js"
@@ -22,14 +22,14 @@
 		],
 		"index.js": [
 			"index.js",
-			"chunks/index-SrEAi_Dk.js",
+			"chunks/index-KHstwiLa.js",
 			"chunks/registry-B2c84JKF.js",
 			"chunks/trebi-CGSO3P42.js",
 			"chunks/protocol-DeqDdhyd.js"
 		],
 		"live.js": [
 			"live.js",
-			"chunks/sync-gx6bAFeo.js"
+			"chunks/sync-ByrrFURV.js"
 		],
 		"trebi.js": [
 			"trebi.js",

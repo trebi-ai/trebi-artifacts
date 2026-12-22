@@ -1,5 +1,5 @@
-import { b as v, i as g } from "./canvas-BqcOyP7L.js";
-const f = (r, t) => ({
+import { b as v, i as g } from "./canvas-Yh7p5MAG.js";
+const m = (r, t) => ({
   x: (t.x - r.x) / r.zoom,
   y: (t.y - r.y) / r.zoom
 });
@@ -29,7 +29,8 @@ const M = "trebi-artifact/1", $ = `
 .rb { position: absolute; z-index: 3; box-sizing: border-box; border: calc(2px * var(--inv)) dashed var(--t-wait, #e9a21a); border-radius: calc(4px * var(--inv)); background: color-mix(in oklch, var(--t-wait, #e9a21a) 12%, transparent); pointer-events: none; }
 .ht { position: absolute; left: 50%; bottom: 12px; z-index: 2; transform: translateX(-50%); padding: 3px 10px; border-radius: 999px; background: var(--t-foreground); color: var(--t-background); font-size: 12px; white-space: nowrap; pointer-events: none; }
 .ht[hidden] { display: none; }
-:host([data-comment]) .lb { pointer-events: auto; cursor: pointer; }
+:host([data-comment]) .lb { pointer-events: auto; }
+:host([data-comment]) .vp { cursor: crosshair; }
 .pt { position: absolute; z-index: 2; transform: translate(-50%, 0); margin-top: calc(11px * var(--inv)); padding: calc(1px * var(--inv)) calc(5px * var(--inv)); border-radius: calc(999px * var(--inv)); background: var(--t-panel); color: var(--t-foreground); font: 600 calc(10px * var(--inv))/1.3 var(--t-font-sans); white-space: nowrap; pointer-events: none; }
 `, d = (r, t, e) => r.contentWindow?.postMessage(
   { v: M, type: "event", name: t, ...e === void 0 ? {} : { data: e } },
@@ -48,14 +49,14 @@ class S {
   #d;
   #h;
   #e;
-  #o;
+  #n;
   #t;
   #r;
-  #n = !1;
+  #o = !1;
   /** The pins of each board, by the path of the board. */
   #s = /* @__PURE__ */ new Map();
   /** The pins of canvas positions, which are on no board. */
-  #m = [];
+  #f = [];
   #l = null;
   #a;
   #c = null;
@@ -64,11 +65,11 @@ class S {
   /** The region that waits for the answer of the frame of its board. */
   #u = null;
   /** The pick of the stage in Play that waits for the copy of the DOM of the board. */
-  #f = null;
+  #m = null;
   constructor(t, e, i) {
-    this.#d = t, this.#h = e, this.#e = i, this.#o = t.shadowRoot, this.#t = this.#o.querySelector(".vp"), this.#r = this.#o.querySelector(".sf");
+    this.#d = t, this.#h = e, this.#e = i, this.#n = t.shadowRoot, this.#t = this.#n.querySelector(".vp"), this.#r = this.#n.querySelector(".sf");
     const n = t.ownerDocument, o = n.createElement("style");
-    o.textContent = $, this.#o.append(o), this.#a = n.createElement("div"), this.#a.className = "ht", this.#a.textContent = "Zoom in to comment", this.#a.hidden = !0, this.#t.append(this.#a), t.addEventListener("load", (s) => this.#E(s.target), !0), this.#o.addEventListener("pointerdown", this.#S, !0), this.#t.addEventListener("pointerdown", (s) => {
+    o.textContent = $, this.#n.append(o), this.#a = n.createElement("div"), this.#a.className = "ht", this.#a.textContent = "Zoom in to comment", this.#a.hidden = !0, this.#t.append(this.#a), this.#n.addEventListener("load", (s) => this.#E(s.target), !0), this.#n.addEventListener("pointerdown", this.#S, !0), this.#t.addEventListener("pointerdown", (s) => {
       this.#c = { x: s.clientX, y: s.clientY, held: !1, box: null };
     }), this.#t.addEventListener("pointermove", (s) => {
       this.#k(s, !1), this.#C(s);
@@ -76,21 +77,21 @@ class S {
       this.#M(s) || this.#k(s, !0);
     }), this.#t.addEventListener("pointercancel", (s) => this.#M(s)), this.#t.addEventListener("pointerout", (s) => {
       this.#t.contains(s.relatedTarget) || this.#$();
-    }), this.#t.addEventListener("dblclick", (s) => this.#n && s.stopImmediatePropagation(), !0), this.#o.addEventListener("keydown", this.#q, !0), new MutationObserver((s) => {
+    }), this.#t.addEventListener("dblclick", (s) => this.#o && s.stopImmediatePropagation(), !0), this.#n.addEventListener("keydown", this.#q, !0), new MutationObserver((s) => {
       s.flatMap((c) => [...c.addedNodes, ...c.removedNodes]).some((c) => c instanceof Element && !c.matches(".pn, .rb")) && this.#b();
     }).observe(this.#r, { childList: !0 });
   }
   /** Comment mode on or off. The frame of Play gets the mode, so it takes the picks itself. */
   mode(t) {
-    this.#n = t, this.#d.toggleAttribute("data-comment", t);
-    const e = this.#o.querySelector(".ps iframe");
-    e && d(e, "comment.mode", { on: t }), t || (this.#y(null), this.#a.hidden = !0, this.#c = null, this.#u = null, this.#f = null), this.#b();
+    this.#o = t, this.#d.toggleAttribute("data-comment", t);
+    const e = this.#n.querySelector(".ps iframe");
+    e && d(e, "comment.mode", { on: t }), t || (this.#y(null), this.#a.hidden = !0, this.#c = null, this.#u = null, this.#m = null), this.#b();
   }
   /** The pins of the threads, from the host. Each frame of a board answers the box of its elements. */
   set(t) {
-    this.#s.clear(), this.#m = [], (Array.isArray(t) ? t : []).forEach((e, i) => {
+    this.#s.clear(), this.#f = [], (Array.isArray(t) ? t : []).forEach((e, i) => {
       const n = e?.anchor?.board, o = { pin: e, n: e?.num ?? i + 1 };
-      n ? this.#s.set(n, [...this.#s.get(n) ?? [], o]) : this.#m.push(o);
+      n ? this.#s.set(n, [...this.#s.get(n) ?? [], o]) : this.#f.push(o);
     }), this.#b();
     for (const [e, i] of this.#s) {
       const n = this.#x(e)?.querySelector("iframe:last-of-type");
@@ -128,9 +129,9 @@ class S {
       return;
     }
     if (t === "comment.snapshotted") {
-      const o = this.#f, s = this.#e.doc().boards[i];
+      const o = this.#m, s = this.#e.doc().boards[i];
       if (!o || o.board !== i) return;
-      this.#f = null, this.#i(
+      this.#m = null, this.#i(
         o.anchor,
         typeof n.html == "string" && s ? {
           html: n.html,
@@ -144,8 +145,8 @@ class S {
       if (!n.anchor) return;
       const o = { ...n.anchor, board: i };
       delete o.viewport;
-      const s = this.#e.doc().boards[i], a = this.#o.querySelector(".ps iframe");
-      a && s && g(s) ? (this.#f = { anchor: o, board: i }, d(a, "comment.snapshot")) : this.#i(o);
+      const s = this.#e.doc().boards[i], a = this.#n.querySelector(".ps iframe");
+      a && s && g(s) ? (this.#m = { anchor: o, board: i }, d(a, "comment.snapshot")) : this.#i(o);
       return;
     }
     for (const o of this.#s.get(i) ?? []) n.boxes?.[o.pin.id] && (o.box = n.boxes[o.pin.id]);
@@ -154,7 +155,7 @@ class S {
   #E(t) {
     if (!(t instanceof HTMLIFrameElement)) return;
     if (t.closest(".ps")) {
-      this.#n && d(t, "comment.mode", { on: !0 });
+      this.#o && d(t, "comment.mode", { on: !0 });
       return;
     }
     const e = t.closest("[data-board]")?.dataset.board ?? "", i = this.#s.get(e);
@@ -170,8 +171,8 @@ class S {
     const t = this.#d.ownerDocument;
     for (const e of this.#r.querySelectorAll(":scope > .pn, :scope > .pt")) e.remove();
     for (const e of this.#s.keys()) this.#w(e);
-    if (this.#n)
-      for (const { pin: e, n: i } of this.#m) {
+    if (this.#o)
+      for (const { pin: e, n: i } of this.#f) {
         const n = e.anchor.canvas;
         if (!n || b(e)) continue;
         const o = this.#v(t, e, i);
@@ -194,7 +195,7 @@ class S {
     const e = this.#x(t);
     if (!e) return;
     for (const s of e.querySelectorAll(".pn, .rb, .pt")) s.remove();
-    if (!this.#n) return;
+    if (!this.#o) return;
     const i = e.ownerDocument, n = e.getBoundingClientRect(), o = e.offsetWidth / n.width;
     for (const { pin: s, n: a, box: c } of this.#s.get(t) ?? []) {
       if (b(s)) continue;
@@ -221,20 +222,20 @@ class S {
   }
   /** In comment mode the surface takes the pointer: a drag makes a region, and the viewer does not pan. */
   #S = (t) => {
-    !this.#n || t.button !== 0 || !this.#t.contains(t.target) || (t.stopPropagation(), this.#c = { x: t.clientX, y: t.clientY, held: !0, box: null }, this.#t.setPointerCapture(t.pointerId));
+    !this.#o || t.button !== 0 || !this.#t.contains(t.target) || (t.stopPropagation(), this.#c = { x: t.clientX, y: t.clientY, held: !0, box: null }, this.#t.setPointerCapture(t.pointerId));
   };
   /** The pointer moves while it is down in comment mode. Past 4 screen pixels, the box of the region follows it, in the space of the canvas. */
   #C(t) {
     const e = this.#c;
     if (!e?.held || !e.box && Math.hypot(t.clientX - e.x, t.clientY - e.y) < 4) return;
-    const i = f(this.#e.camera(), { x: e.x, y: e.y }), n = f(this.#e.camera(), { x: t.clientX, y: t.clientY });
+    const i = m(this.#e.camera(), { x: e.x, y: e.y }), n = m(this.#e.camera(), { x: t.clientX, y: t.clientY });
     e.box ??= this.#r.appendChild(y(this.#d.ownerDocument, { x: 0, y: 0, w: 0, h: 0 })), e.box.style.cssText = `left:${Math.min(i.x, n.x)}px;top:${Math.min(i.y, n.y)}px;width:${Math.abs(i.x - n.x)}px;height:${Math.abs(i.y - n.y)}px`;
   }
   /** The pointer goes up or stops. A drag becomes a region on the board with the largest overlap: its frame gives the elements and the picture under it. A region on no board is a canvas position at its middle. True when the pointer was held. */
   #M(t) {
     const e = this.#c;
     if (this.#c = null, e?.box?.remove(), !e?.held || (this.#t.hasPointerCapture(t.pointerId) && this.#t.releasePointerCapture(t.pointerId), !e.box)) return !1;
-    const i = this.#e.camera(), n = f(i, { x: e.x, y: e.y }), o = f(i, { x: t.clientX, y: t.clientY }), s = k({
+    const i = this.#e.camera(), n = m(i, { x: e.x, y: e.y }), o = m(i, { x: t.clientX, y: t.clientY }), s = k({
       x: Math.min(n.x, o.x),
       y: Math.min(n.y, o.y),
       w: Math.abs(n.x - o.x),
@@ -253,7 +254,7 @@ class S {
   }
   /** The pointer is at a point of the viewport. A board with a frame gets a probe, with the zoom of the canvas; a board with no frame shows the hint. A click on the label of a board points at the board, and a click on the ground at a canvas position. */
   #k(t, e) {
-    if (!this.#n) return;
+    if (!this.#o) return;
     const i = t.target, n = i.closest("[data-board]");
     this.#l && !n?.contains(this.#l) && this.#y(null), n || this.#$();
     const o = n?.querySelector("iframe:last-of-type");
@@ -265,8 +266,8 @@ class S {
       }
       const l = this.#t.getBoundingClientRect(), u = { x: t.clientX - l.left, y: t.clientY - l.top };
       if (!n) {
-        const p = f(this.#e.camera(), u), m = x(this.#e.doc(), p);
-        this.#i({ canvas: p, ...m ? { near: m } : {} });
+        const p = m(this.#e.camera(), u), f = x(this.#e.doc(), p);
+        this.#i({ canvas: p, ...f ? { near: f } : {} });
         return;
       }
     }
@@ -283,7 +284,7 @@ class S {
     const e = t.target?.closest(
       "input, textarea, select, [contenteditable]"
     ), i = t.target?.closest("[data-board]");
-    this.#n && t.key === "Enter" && i ? (t.stopPropagation(), t.preventDefault(), this.#i({ board: i.dataset.board ?? "" })) : this.#n && t.key === "Escape" ? (t.stopPropagation(), this.#h.emit("comment.key", { key: "Escape" })) : t.key === "c" && !t.ctrlKey && !t.metaKey && !t.altKey && !e && (t.stopPropagation(), this.#h.emit("comment.key", { key: "c" }));
+    this.#o && t.key === "Enter" && i ? (t.stopPropagation(), t.preventDefault(), this.#i({ board: i.dataset.board ?? "" })) : this.#o && t.key === "Escape" ? (t.stopPropagation(), this.#h.emit("comment.key", { key: "Escape" })) : t.key === "c" && !t.ctrlKey && !t.metaKey && !t.altKey && !e && (t.stopPropagation(), this.#h.emit("comment.key", { key: "c" }));
   };
 }
 export {

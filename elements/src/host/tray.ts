@@ -190,7 +190,7 @@ function card(doc: Document, t: Thread, n: number, s: TrayState): HTMLElement {
 				: r.author,
 			r.state === "pending" ? "pending" : "",
 		].filter((part) => part !== "");
-		const reply = el(doc, "div", "reply");
+		const reply = el(doc, "div", r.author_kind === "agent" ? "reply agent" : "reply");
 		reply.append(el(doc, "div", "who", who.join(" · ")), el(doc, "p", "text", r.text));
 		box.append(reply);
 	}
@@ -218,14 +218,20 @@ function composer(doc: Document, c: Composer | null): { node: HTMLElement | null
 	const box = el(doc, "div", "thread composer");
 	const field = el(doc, "textarea", "field");
 	field.dataset.key = "composer";
-	field.setAttribute("aria-label", "Comment");
+	field.setAttribute("aria-label", c.parent ? c.label : "Comment");
 	field.value = c.text ?? "";
 	const save = button(doc, "save", "Save");
+	save.title = "Save (Ctrl+Enter)";
 	// Save needs a text.
 	const filled = () => {
 		save.disabled = field.value.trim() === "";
 	};
 	field.addEventListener("input", filled);
+	field.addEventListener("keydown", (ev) => {
+		if (ev.key !== "Enter" || !(ev.ctrlKey || ev.metaKey) || ev.isComposing) return;
+		ev.preventDefault();
+		save.click();
+	});
 	filled();
 	const acts = el(doc, "div", "acts");
 	acts.append(button(doc, "cancel", "Cancel"), save);
@@ -254,7 +260,8 @@ function footer(doc: Document, s: TrayState): HTMLElement | null {
 
 /**
  * Renders the tray: the heading "Review", the tabs with their counts, the lines of the batches and
- * the threads of the tab, the composer when one is open, and the submit. A new composer takes the
+ * the threads of the tab, the composer when one is open, and the submit. The list of the same tab
+ * keeps its scroll position. A new composer takes the
  * focus. The focus stays on the control that had it, else it goes to the tab that is on.
  */
 export function render(root: HTMLElement, s: TrayState): void {
@@ -310,8 +317,16 @@ export function render(root: HTMLElement, s: TrayState): void {
 			: [el(doc, "p", "empty", EMPTY[s.tab])]),
 	);
 	const c = composer(doc, s.composer);
+	// The composer of a reply or of an edit takes the place of the actions of its thread, when the tab shows the thread.
+	const id = s.composer?.parent ?? s.composer?.edit;
+	const acts = id && list.querySelector(`[data-key="thread:${id}"] > .acts`);
+	if (c.node && acts) acts.replaceWith(c.node);
 	const foot = footer(doc, s);
-	root.replaceChildren(head, list, ...(c.node ? [c.node] : []), ...(foot ? [foot] : []));
+	const old = root.querySelector(".threads");
+	const same = old?.getAttribute("aria-label") === list.getAttribute("aria-label");
+	const scroll = same ? (old?.scrollTop ?? 0) : 0;
+	root.replaceChildren(head, list, ...(c.node && !acts ? [c.node] : []), ...(foot ? [foot] : []));
+	list.scrollTop = scroll;
 	const picked = s.focus ? root.querySelector<HTMLElement>(`[data-key="thread:${s.focus}"]`) : null;
 	picked?.classList.add("focus");
 	picked?.scrollIntoView({ block: "nearest" });
