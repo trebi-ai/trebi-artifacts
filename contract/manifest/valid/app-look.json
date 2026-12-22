@@ -1,0 +1,4 @@
+{"schema":"trebi-app/1","kind":"app","title":"Money",
+ "description":"Spending by month and the budget of each category",
+ "design":{"color":"teal","icon":"wallet","short_name":"Money","theme":"auto"},
+ "entry":"web/index.html"}

@@ -117,7 +117,37 @@ A `request` names a `capability` and a `method`. `args` is the object of the tab
 
 ## App descriptions
 
-An app description is a `trebi.json` with `"schema": "trebi-app/1"` and `"kind": "app"`. It has `title` (1 to 80 characters), `description`, and `entry`, and it can have `icon`, `capabilities` (`connectors`, `ask`, and `db` only, where `ask` is `true` or `false`), and the app blocks `runtime`, `tools`, `service`, `data`, `access`, `skill`, `secrets`, and `records` (an object of record types; see "App records"). It has no `type`, `elements`, `datasets`, `params`, or `report`. The page host core accepts the envelope only: it sets the kind of the bundle to `app` and keeps each app block as it is. Only `trebi` reads the app blocks and checks their rules. A page, a doc, or a canvas that uses an app key, and a manifest with another schema, get 422 `invalid`. The fixtures are `manifest/valid/app-*.json`, `manifest/invalid/app-*.json`, and the bundle of `check/app-bundle/`.
+An app description is a `trebi.json` with `"schema": "trebi-app/1"` and `"kind": "app"`. It has `title` (1 to 80 characters), `description`, and `entry`, and it can have `icon`, `capabilities` (`connectors`, `ask`, and `db` only, where `ask` is `true` or `false`), and the app blocks `runtime`, `tools`, `service`, `data`, `access`, `skill`, `secrets`, `records` (an object of record types; see "App records"), and `design` (the look of the app). It has no `type`, `elements`, `datasets`, `params`, or `report`. The page host core accepts the envelope only: it sets the kind of the bundle to `app` and keeps each app block as it is. Only `trebi` reads the app blocks and checks their rules. A page, a doc, or a canvas that uses an app key, and a manifest with another schema, get 422 `invalid`. The fixtures are `manifest/valid/app-*.json`, `manifest/invalid/app-*.json`, and the bundle of `check/app-bundle/`.
+
+`design` is an object with four optional fields, for example `{"color": "teal", "icon": "wallet", "short_name": "Money", "theme": "auto"}`. Only `trebi` checks the fields. `color` is a palette name or `#rrggbb` (default `indigo`). `icon` is a glyph name of the icon set or `file:<path>` of an SVG file of the bundle (default `layout-grid`). `short_name` is the name under the Home Screen icon, 1 to 12 characters (default: the title, or its first word, cut at 12). `theme` is `auto`, `light`, or `dark` (default `auto`). The look that shows also uses the setting of a person, which wins field by field. `app-design/accents.json` has the palette: the light and dark colors of each name, and the surfaces that they sit on. `app-design/icons.json` has the icon set: the nodes of each glyph on a 24×24 grid, with stroke 2 and round caps and joins (from Lucide; see `app-design/LICENSE-lucide.txt`). The top-level `icon` is only the tab of the host page. An app address does not read it.
+
+## App look files
+
+Trebi makes these files from the look and serves them under `/apps/<name>/`.
+
+| Path | Content | Size |
+|---|---|---|
+| `_trebi/icon.svg` | The tile: a rounded square in the light `primary`, the glyph in `primary_foreground` | 512 viewBox |
+| `_trebi/icon-32.png` | The tab icon | 32×32 |
+| `_trebi/apple-touch-icon.png` | The iPhone and iPad Home Screen icon: a full square with no transparency | 180×180 |
+| `_trebi/icon-192.png`, `_trebi/icon-512.png` | The Android and desktop install icons | 192, 512 |
+| `_trebi/icon-maskable-512.png` | The Android adaptive icon: the color to the edges, the glyph in the safe circle of radius 40 % | 512 |
+| `_trebi/manifest.webmanifest` | `id`, `name` (the title), `short_name`, `start_url` and `scope` (`"../"`), `display` `standalone`, `theme_color` (light `primary`), `background_color` (light background), and `icons` (four PNG icons, with `purpose`) | JSON |
+| `_trebi/design.css` | `--t-primary`, `--t-primary-foreground`, `--t-accent-soft`, and `--t-chart-1` for the dark and light themes, with a doubled `:root` so that it wins over `defaults.css` | CSS |
+
+Trebi adds these tags after the `<head>` start tag of each HTML file of the bundle that it serves, or at the start of a document with no `<head>`. The links are relative.
+
+```html
+<link rel="icon" href="_trebi/icon.svg" type="image/svg+xml">
+<link rel="icon" href="_trebi/icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="_trebi/apple-touch-icon.png">
+<link rel="manifest" href="_trebi/manifest.webmanifest">
+<meta name="theme-color" content="<light primary>">
+<meta name="apple-mobile-web-app-title" content="<short_name>">
+<link rel="stylesheet" href="_trebi/design.css">
+```
+
+A page with its own `rel="icon"` or `rel="manifest"` gets no second tag of that kind. When `theme` is `light` or `dark` and the `<html>` start tag has no `data-theme`, Trebi adds `data-theme`. A route of the service of the app gets no change.
 
 ## App pages
 

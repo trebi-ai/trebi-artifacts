@@ -28,6 +28,10 @@
       "description": "One sentence on what the app does.",
       "type": "string"
     },
+    "design": {
+      "description": "The look of the app: color, icon, short name, and theme. Only Trebi checks its fields.",
+      "type": "object"
+    },
     "entry": {
       "description": "The path of the file that the viewer opens. A doc defaults to doc.md and needs a .md file. A canvas defaults to canvas.json and needs a .json file.",
       "type": "string",
@@ -168,7 +172,7 @@
             "anyOf": [
               {"required": ["kind"]}, {"required": ["title"]}, {"required": ["description"]}, {"required": ["runtime"]},
               {"required": ["tools"]}, {"required": ["service"]}, {"required": ["data"]}, {"required": ["access"]},
-              {"required": ["skill"]}, {"required": ["secrets"]}, {"required": ["records"]}
+              {"required": ["skill"]}, {"required": ["secrets"]}, {"required": ["records"]}, {"required": ["design"]}
             ]
           }
         },
