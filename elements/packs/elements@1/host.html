@@ -16,7 +16,7 @@
 	.bar h1 { margin: 0; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.bar button { font: inherit; color: inherit; background: none; border: 1px solid var(--t-border, color-mix(in srgb, CanvasText 15%, transparent)); border-radius: 6px; padding: 2px 8px; cursor: pointer; }
 	.bar button:disabled { opacity: .5; cursor: default; }
-	#stage { position: relative; flex: 1; min-height: 0; }
+	#stage { position: relative; flex: 1; min-width: 0; }
 	#page, #stage > .stale { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
 	#stage > .stale { z-index: 1; }
 	#progress { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--t-background, Canvas); z-index: 2; }
@@ -32,6 +32,10 @@
 	#confirm menu { display: flex; gap: 8px; justify-content: flex-end; margin: 0; padding: 0; list-style: none; }
 	#confirm button { font: inherit; color: inherit; background: none; border: 1px solid var(--t-border, color-mix(in srgb, CanvasText 15%, transparent)); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
 	.bar .grow { flex: 1; }
+	.body { position: relative; flex: 1; min-height: 0; display: flex; }
+	#comment { display: inline-flex; align-items: center; gap: 5px; }
+	#comment[hidden] { display: none; }
+	#comment[aria-pressed="true"] { color: var(--t-primary, LinkText); border-color: currentColor; background: var(--t-accent-soft, color-mix(in srgb, LinkText 12%, transparent)); }
 	#updated, #since { display: flex; align-items: center; gap: 6px; padding: 3px 4px 3px 9px; border-radius: 999px; background: var(--t-accent-soft, color-mix(in srgb, LinkText 12%, transparent)); color: var(--t-primary, LinkText); font-size: 12px; white-space: nowrap; }
 	#updated[hidden], #since[hidden] { display: none; }
 	#updated .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
@@ -93,6 +97,35 @@
 	#session-pop .row .check { flex: none; width: 12px; color: var(--t-ok, #1fb386); text-align: center; }
 	#session-pop .row .tag { flex: none; font-size: 11px; color: var(--t-muted, color-mix(in srgb, CanvasText 62%, Canvas)); }
 	#session-pop .foot { display: flex; justify-content: flex-end; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--t-border, color-mix(in srgb, CanvasText 15%, transparent)); }
+	/* The tray of the review. A dashed tag is pending, a filled number is open, a check is answered or resolved. */
+	#tray { flex: none; display: flex; flex-direction: column; min-height: 0; width: min(340px, 45vw); border-left: 1px solid var(--t-border, color-mix(in srgb, CanvasText 15%, transparent)); font-size: 12px; }
+	#tray[hidden] { display: none; }
+	#tray .top { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--t-border, color-mix(in srgb, CanvasText 15%, transparent)); }
+	#tray .title { flex: 1; margin: 0; font-size: 13px; font-weight: 600; }
+	#tray .button { font: inherit; color: inherit; background: none; border: 0; border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+	#tray .tabs { display: flex; gap: 2px; }
+	#tray .threads { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 8px 10px; }
+	#tray .empty { margin: 4px 2px; color: var(--t-muted, color-mix(in srgb, CanvasText 62%, Canvas)); }
+	#tray .thread { border: 1px solid var(--t-border, color-mix(in srgb, CanvasText 15%, transparent)); border-radius: 8px; padding: 8px 10px; }
+	#tray .head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; color: var(--t-muted, color-mix(in srgb, CanvasText 62%, Canvas)); }
+	#tray .num { flex: none; min-width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--t-primary, LinkText); color: var(--t-primary-foreground, Canvas); font-size: 11px; font-weight: 700; }
+	#tray .where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	#tray .state { flex: none; margin-left: auto; padding: 0 7px; border: 1px solid var(--t-border, color-mix(in srgb, CanvasText 15%, transparent)); border-radius: 999px; font-size: 11px; color: var(--t-muted, color-mix(in srgb, CanvasText 62%, Canvas)); }
+	#tray .text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+	#tray .reply { margin-top: 6px; padding-left: 8px; border-left: 2px solid var(--t-border-strong, color-mix(in srgb, CanvasText 25%, transparent)); }
+	#tray .who { margin-bottom: 2px; font-size: 11px; color: var(--t-muted, color-mix(in srgb, CanvasText 62%, Canvas)); }
+	#tray .acts { display: flex; justify-content: flex-end; gap: 4px; margin-top: 6px; }
+	#tray .field { box-sizing: border-box; width: 100%; min-height: 52px; resize: vertical; margin: 4px 0; padding: 6px 8px; font: inherit; color: inherit; background: var(--t-panel, Canvas); border: 1px solid var(--t-border, color-mix(in srgb, CanvasText 15%, transparent)); border-radius: 6px; }
+	#tray .foot { display: grid; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--t-border, color-mix(in srgb, CanvasText 15%, transparent)); }
+	#tray .button:disabled { opacity: .5; cursor: default; }
+	#tray .thread.focus { border-color: var(--t-primary, LinkText); box-shadow: 0 0 0 2px var(--t-accent-soft, color-mix(in srgb, LinkText 12%, transparent)); }
+	#tray .num.done { background: var(--t-muted, color-mix(in srgb, CanvasText 62%, Canvas)); }
+	#tray .state.pending { border-style: dashed; color: inherit; }
+	#tray .state.open { color: inherit; }
+	#tray .tabs .button { color: var(--t-muted, color-mix(in srgb, CanvasText 62%, Canvas)); }
+	#tray .tabs .button.on { color: inherit; background: color-mix(in srgb, var(--t-foreground, CanvasText) 10%, transparent); font-weight: 600; }
+	#tray .acts .button { border: 1px solid var(--t-border, color-mix(in srgb, CanvasText 15%, transparent)); }
+	#tray .foot .button { justify-self: end; padding: 3px 10px; color: var(--t-primary-foreground, Canvas); background: var(--t-primary, LinkText); }
 	@media (prefers-reduced-motion: reduce) { .menu .busy { animation-duration: 3s; } }
 </style>
 </head>
@@ -115,6 +148,7 @@
 		<span class="grow"></span>
 		<div id="updated" role="status" aria-live="polite" hidden><span class="dot"></span><span id="updated-text"></span><button id="updated-show" type="button">Show</button><button id="updated-close" type="button" aria-label="Close">×</button></div>
 		<div class="tools">
+			<button id="comment" type="button" aria-pressed="false" title="Comment (C)" hidden>Comment</button>
 			<button id="live" type="button" aria-pressed="false" hidden><span class="dot"></span>Live</button>
 			<button id="share" type="button" aria-haspopup="dialog" aria-expanded="false" hidden>Share</button>
 			<div id="share-pop" role="dialog" aria-label="Share" hidden></div>
@@ -122,7 +156,10 @@
 			<div id="export-menu" role="menu" aria-label="Export" hidden></div>
 		</div>
 	</div>
-	<div id="stage"><iframe id="page" title="Artifact" sandbox="allow-scripts"></iframe></div>
+	<div class="body">
+		<div id="stage"><iframe id="page" title="Artifact" sandbox="allow-scripts"></iframe></div>
+		<aside id="tray" aria-label="Review" hidden></aside>
+	</div>
 </div>
 <div id="progress"><span id="spin" class="spin" aria-hidden="true"></span></div>
 <div id="banner" role="status" hidden></div>
