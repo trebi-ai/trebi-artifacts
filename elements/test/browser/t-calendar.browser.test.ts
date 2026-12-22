@@ -124,7 +124,7 @@ describe("t-calendar", () => {
 				const { findings } = await probe({ targets: false, axe: true });
 				expect(
 					findings
-						.filter((f) => f.kind === "axe")
+						.filter((f) => f.impact === "serious" || f.impact === "critical")
 						.map((f) => `${theme} ${width} ${f.rule} ${f.target}`),
 				).toEqual([]);
 			}

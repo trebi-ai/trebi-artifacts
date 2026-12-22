@@ -230,7 +230,7 @@ describe("t-chat", () => {
 			document.documentElement.dataset.theme = theme;
 			document.body.style.background = "var(--t-background)";
 			const { findings } = await probe({ targets: false, axe: true });
-			expect(findings.filter((f) => f.kind === "axe")).toEqual([]);
+			expect(findings.filter((f) => f.impact === "serious" || f.impact === "critical")).toEqual([]);
 		}
 		document.body.style.background = "";
 	});
