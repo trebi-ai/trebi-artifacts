@@ -5,6 +5,18 @@ import { TOUCH } from "./base";
 import { fieldText } from "./format";
 
 type Hub = InstanceType<Awaited<ReturnType<typeof loadRecords>>["RecordsHub"]>;
+/** An element with its attributes and children. */
+export function node<K extends keyof HTMLElementTagNameMap>(
+	tag: K,
+	attrs: Record<string, string> = {},
+	...children: (Node | string)[]
+): HTMLElementTagNameMap[K] {
+	const el = document.createElement(tag);
+	for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
+	el.append(...children);
+	return el;
+}
+
 /** The titles of the linked records by id. */
 export type Titles = Map<string, string>;
 
@@ -86,6 +98,37 @@ export abstract class RecordsElement extends TElement {
 		}
 		if (field.type === "link") return titles.get(String(value)) ?? String(value);
 		return fieldText(value, field);
+	}
+
+	/** The `href` attribute for one record. */
+	protected link(id: string): string | undefined {
+		return this.getAttribute("href")?.replaceAll("{id}", encodeURIComponent(id));
+	}
+
+	/** A link or a button that opens one record. A click on it goes to `opened`. */
+	protected control(part: string, key: string, href?: string): HTMLElement {
+		const el = node(href ? "a" : "button", href ? { href } : { type: "button" });
+		el.setAttribute("part", part);
+		el.dataset.row = key;
+		return el;
+	}
+
+	protected span(part: string, text: string): HTMLElement {
+		return node("span", { part }, text);
+	}
+
+	/** Sends a bubbling, composed event. False means that a listener canceled it. */
+	protected emit(name: string, detail: unknown, cancelable = false): boolean {
+		return this.dispatchEvent(
+			new CustomEvent(name, { detail, cancelable, bubbles: true, composed: true }),
+		);
+	}
+
+	/** Sends `open` for a click on a control. A cancel stops the link. */
+	protected opened(e: Event, rows: ReadonlyMap<string, unknown>): void {
+		const id = (e.target as Element).closest<HTMLElement>("[data-row]")?.dataset.row;
+		if (id === undefined) return;
+		if (!this.emit("open", { id, row: rows.get(id) }, true)) e.preventDefault();
 	}
 
 	/** The empty state, with t-empty. */

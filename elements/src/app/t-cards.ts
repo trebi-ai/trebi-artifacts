@@ -66,7 +66,7 @@ export class TCards extends RecordsList {
 		const min = Number(this.getAttribute("min-width")) || 160;
 		grid.style.gridTemplateColumns = `repeat(auto-fill, minmax(min(${min}px, 100%), 1fr))`;
 		for (const item of items) {
-			const card = this.control("card", item);
+			const card = this.control("card", item.key, item.href);
 			const text = document.createElement("span");
 			text.className = "text";
 			text.append(this.span("title", item.title));

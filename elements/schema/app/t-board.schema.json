@@ -1,0 +1,93 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "t-board",
+	"description": "Records by state: one column for each value of a choice field.",
+	"type": "object",
+	"properties": {
+		"records": {
+			"type": "string",
+			"description": "The record type."
+		},
+		"where": {
+			"type": "string",
+			"description": "The filter of the records.",
+			"contentMediaType": "application/json",
+			"contentSchema": {
+				"type": "object"
+			}
+		},
+		"title-field": {
+			"type": "string",
+			"description": "The field of the title. The default is the title of the record."
+		},
+		"subtitle-field": {
+			"type": "string",
+			"description": "The field of the second line."
+		},
+		"href": {
+			"type": "string",
+			"description": "The link of one record. {id} stands for its id."
+		},
+		"column-field": {
+			"type": "string",
+			"description": "A choice field."
+		},
+		"columns": {
+			"type": "string",
+			"description": "The columns. The default is the options of the field.",
+			"contentMediaType": "application/json",
+			"contentSchema": {
+				"type": "array",
+				"items": {
+					"type": "string"
+				}
+			}
+		},
+		"sort": {
+			"type": "string",
+			"description": "The fields of the order. A leading - sorts down."
+		},
+		"items": {
+			"type": "string",
+			"description": "Cards of the page itself, with no records.",
+			"contentMediaType": "application/json",
+			"contentSchema": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"properties": {
+						"key": {
+							"type": "string"
+						},
+						"column": {
+							"type": "string"
+						},
+						"title": {
+							"type": "string"
+						},
+						"subtitle": {
+							"type": "string"
+						}
+					},
+					"required": ["key", "column", "title"],
+					"additionalProperties": false
+				}
+			}
+		}
+	},
+	"additionalProperties": false,
+	"examples": [
+		{
+			"records": "service",
+			"column-field": "kind",
+			"title-field": "car"
+		}
+	],
+	"x-events": {
+		"open": "{id, row}",
+		"move": "{id, from, to}, cancelable",
+		"moved": "{row}"
+	},
+	"x-slots": [],
+	"x-parts": ["board", "column", "column-heading", "count", "card", "move"]
+}

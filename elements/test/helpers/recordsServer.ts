@@ -159,7 +159,10 @@ export class RecordsServer {
 			p.getAll("where").every((w) => {
 				const [f = "", op, ...rest] = w.split(":");
 				const value = String(f === "id" ? r.id : r.fields[f]);
-				return op === "in" ? rest.join(":").split("|").includes(value) : value === rest.join(":");
+				const want = rest.join(":");
+				if (op === "gte") return value >= want;
+				if (op === "lt") return value < want;
+				return op === "in" ? want.split("|").includes(value) : value === want;
 			}),
 		);
 		const q = p.get("q")?.toLowerCase();
