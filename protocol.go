@@ -46,6 +46,18 @@ const (
 	CapComments   Capability = "comments"
 	CapUser       Capability = "user"
 	CapChat       Capability = "chat"
+	CapLog        Capability = "log"
+)
+
+// LogWrite is the method of the log capability of an app page. See "Page
+// log" in contract/CONTRACT.md.
+const LogWrite = "log.write"
+
+// The limits of one log.write: the lines of a call, and the bytes of the JSON
+// of one line.
+const (
+	MaxLogLines     = 20
+	MaxLogLineBytes = 2 << 10
 )
 
 // Methods of the chat capability of an app. See "App chat" in
@@ -604,6 +616,51 @@ type (
 		Role string `json:"role"`
 	}
 )
+
+// The wire types of the page log.
+type (
+	// LogWriteArgs is the args of log.write.
+	LogWriteArgs struct {
+		Lines []PageLogLine `json:"lines"`
+	}
+	// PageLogLine is one line of an app page. TS is RFC 3339, and Level is
+	// debug, info, warn, or error.
+	PageLogLine struct {
+		TS     string          `json:"ts"`
+		Level  string          `json:"level"`
+		Event  string          `json:"event"`
+		Msg    string          `json:"msg,omitempty"`
+		Trace  string          `json:"trace,omitempty"`
+		Err    string          `json:"err,omitempty"`
+		Stack  string          `json:"stack,omitempty"`
+		URL    string          `json:"url,omitempty"`
+		Fields json.RawMessage `json:"fields,omitempty"`
+	}
+	// LogWriteResult is the count of the lines that the log took.
+	LogWriteResult struct {
+		Accepted int `json:"accepted"`
+	}
+)
+
+// Check verifies the limits of the lines.
+func (a LogWriteArgs) Check() error {
+	if len(a.Lines) > MaxLogLines {
+		return Invalid("lines", "at most %d lines", MaxLogLines)
+	}
+	for i, line := range a.Lines {
+		var b bytes.Buffer
+		enc := json.NewEncoder(&b)
+		// The page does not escape HTML, and a stack has "<anonymous>".
+		enc.SetEscapeHTML(false)
+		if err := enc.Encode(line); err != nil {
+			return Invalid(fmt.Sprintf("lines[%d]", i), "%s", err.Error())
+		}
+		if b.Len()-1 > MaxLogLineBytes {
+			return Invalid(fmt.Sprintf("lines[%d]", i), "at most %d bytes", MaxLogLineBytes)
+		}
+	}
+	return nil
+}
 
 // ErrUnavailable is a call to a capability that this daemon does not serve yet.
 var ErrUnavailable = errors.New("this capability is not available")

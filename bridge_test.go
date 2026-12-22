@@ -92,13 +92,13 @@ func TestCapabilitiesNetworkGuest(t *testing.T) {
 
 // TestAppPageDeclaresUser: a page of an app description (trebi-app/1) has user with no
 // declaration, so user.get reaches the handler. A plain page has no user: user.get gets
-// not_declared.
+// not_declared. The same holds for log.
 func TestAppPageDeclaresUser(t *testing.T) {
 	t.Parallel()
 	open := func(manifest string) (*artifacts.Host, []artifacts.Capability, string) {
 		t.Helper()
 		h, _ := bundleHost(t, map[string]string{"trebi.json": manifest, "index.html": "<p>x</p>"},
-			artifacts.HostOptions{Handlers: map[artifacts.Capability]artifacts.Handler{artifacts.CapUser: okHandler{}}})
+			artifacts.HostOptions{Handlers: map[artifacts.Capability]artifacts.Handler{artifacts.CapUser: okHandler{}, artifacts.CapLog: okHandler{}}})
 		ready, token := hello(t, h, artifacts.ViewerOwner)
 		return h, ready.Capabilities, token
 	}
@@ -108,14 +108,17 @@ func TestAppPageDeclaresUser(t *testing.T) {
 	if !slices.Contains(caps, artifacts.CapUser) {
 		t.Errorf("a page of an app description has no user: %v", caps)
 	}
+	if !slices.Contains(caps, artifacts.CapLog) {
+		t.Errorf("a page of an app description has no log: %v", caps)
+	}
 	res, err := h.Bridge().Call(context.Background(), token, get)
 	if err != nil || !strings.Contains(string(res.Result), "ok") {
 		t.Errorf("user.get on an app page = %s, %v", res.Result, err)
 	}
 
 	h, caps, token = open(`{"type":"app","entry":"index.html","capabilities":{"db":{}}}`)
-	if slices.Contains(caps, artifacts.CapUser) {
-		t.Errorf("a plain page has user: %v", caps)
+	if slices.Contains(caps, artifacts.CapUser) || slices.Contains(caps, artifacts.CapLog) {
+		t.Errorf("a plain page has user or log: %v", caps)
 	}
 	var undeclared *artifacts.NotDeclaredError
 	if _, err := h.Bridge().Call(context.Background(), token, get); !errors.As(err, &undeclared) {

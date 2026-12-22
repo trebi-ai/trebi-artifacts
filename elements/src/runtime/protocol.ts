@@ -4,6 +4,10 @@ import type { Point, Rect, Size } from "../canvas/camera";
 
 export const PROTOCOL = "trebi-artifact/1";
 
+/** The most lines of one `log.write`, and the most bytes of the JSON of one line. */
+export const MAX_LOG_LINES = 20;
+export const MAX_LOG_LINE_BYTES = 2 * 1024;
+
 /** The most bytes of the HTML of a snapshot of a page. */
 export const MAX_SNAPSHOT_BYTES = 2 * 1024 * 1024;
 
@@ -17,6 +21,7 @@ export const CAPABILITY_NAMES = [
 	"comments",
 	"user",
 	"chat",
+	"log",
 ] as const;
 export type CapabilityName = (typeof CAPABILITY_NAMES)[number];
 
@@ -536,6 +541,20 @@ export interface DownloadsSaveArgs {
 	content_base64: string;
 }
 
+export type LogLevel = "debug" | "info" | "warn" | "error";
+
+export interface PageLogLine {
+	ts: string;
+	level: LogLevel;
+	event: string;
+	msg?: string;
+	trace?: string;
+	err?: string;
+	stack?: string;
+	url?: string;
+	fields?: Record<string, unknown>;
+}
+
 /** The capability, the method and the args of one request. */
 export type CallRequest =
 	| { capability: "connectors"; method: "call"; args: ConnectorsCallArgs }
@@ -561,7 +580,8 @@ export type CallRequest =
 	| { capability: "chat"; method: "chat.answer"; args: ChatAnswerArgs }
 	| { capability: "chat"; method: "chat.history"; args: ChatHistoryArgs }
 	| { capability: "chat"; method: "chat.attach"; args: ChatAttachArgs }
-	| { capability: "chat"; method: "chat.page_result"; args: ChatPageResultArgs };
+	| { capability: "chat"; method: "chat.page_result"; args: ChatPageResultArgs }
+	| { capability: "log"; method: "log.write"; args: { lines: PageLogLine[] } };
 
 // Encode
 

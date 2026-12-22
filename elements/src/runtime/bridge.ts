@@ -22,14 +22,20 @@ import {
 export class BridgeError extends Error {
 	readonly code: string;
 	readonly details?: Record<string, unknown>;
+	/** The trace of the call in the log of an app. */
+	readonly trace?: string;
 
-	constructor(code: string, message: string, details?: Record<string, unknown>) {
+	constructor(code: string, message: string, details?: Record<string, unknown>, trace?: string) {
 		super(message);
 		this.name = "BridgeError";
 		this.code = code;
 		this.details = details;
+		this.trace = trace;
 	}
 }
+
+/** A frame that answers a request. The line of an app page adds the trace of its answer. */
+type Answer = (ResponseFrame | ErrorFrame) & { trace?: string };
 
 interface Host {
 	postMessage(message: unknown, targetOrigin: string, transfer?: Transferable[]): void;
@@ -53,6 +59,8 @@ export interface RequestOptions {
 	/** Without it, a request waits as long as the person needs for a dialog. */
 	timeoutMs?: number;
 	signal?: AbortSignal;
+	/** The call of an app page goes on when the page closes. */
+	keepalive?: boolean;
 }
 
 interface Pending {
@@ -78,6 +86,8 @@ export class Bridge {
 	#ready: ReadyFrame | null = null;
 	#connecting: Promise<ReadyFrame> | null = null;
 	#seq = 0;
+	/** Takes each failed request, except the ones of the log itself. */
+	onFail?: (req: CallRequest, err: BridgeError) => void;
 
 	constructor(win: BridgeWindow = window as unknown as BridgeWindow, opts: BridgeOptions = {}) {
 		this.#win = win;
@@ -120,6 +130,15 @@ export class Bridge {
 	}
 
 	async request<T>(req: CallRequest, opts: RequestOptions = {}): Promise<T> {
+		try {
+			return await this.#request<T>(req, opts);
+		} catch (err) {
+			if (err instanceof BridgeError && req.capability !== "log") this.onFail?.(req, err);
+			throw err;
+		}
+	}
+
+	async #request<T>(req: CallRequest, opts: RequestOptions): Promise<T> {
 		await this.connect();
 		const id = `r${++this.#seq}`;
 		return new Promise<T>((resolve, reject) => {
@@ -151,7 +170,8 @@ export class Bridge {
 					opts.timeoutMs,
 				);
 			}
-			this.#line.send(encode(req, id), { transfer: opts.transfer, signal: stop.signal }).then(
+			const { transfer, keepalive } = opts;
+			this.#line.send(encode(req, id), { transfer, keepalive, signal: stop.signal }).then(
 				(f) => this.#answer(f),
 				(err: unknown) => this.#settle(id, (p) => p.reject(err)),
 			);
@@ -194,10 +214,10 @@ export class Bridge {
 		for (const fn of this.#listeners.get(name) ?? []) (fn as (d: unknown) => void)(data);
 	};
 
-	#answer(f: ResponseFrame | ErrorFrame): void {
+	#answer(f: Answer): void {
 		this.#settle(f.id, (p) => {
 			if (f.type === "response") p.resolve(f.result);
-			else p.reject(new BridgeError(f.error.code, f.error.message, f.error.details));
+			else p.reject(new BridgeError(f.error.code, f.error.message, f.error.details, f.trace));
 		});
 	}
 
@@ -218,6 +238,7 @@ interface Handshake {
 /** What goes with one request. */
 interface SendOptions {
 	transfer?: Transferable[];
+	keepalive?: boolean;
 	signal: AbortSignal;
 }
 
@@ -229,7 +250,7 @@ interface Transport {
 	 */
 	hello(frame: HelloFrame, opts: Handshake): Promise<ReadyFrame | ErrorFrame>;
 	/** Sends one request. It ends with the frame that answers it. */
-	send(frame: RequestFrame, opts: SendOptions): Promise<ResponseFrame | ErrorFrame>;
+	send(frame: RequestFrame, opts: SendOptions): Promise<Answer>;
 	/** Sends a frame that nobody answers: an event or a cancel. */
 	post(frame: unknown): void;
 	close(): void;
@@ -442,20 +463,21 @@ class FetchTransport implements Transport {
 		return errorFrame("", failure(status, body));
 	}
 
-	async send(frame: RequestFrame, { signal }: SendOptions): Promise<ResponseFrame | ErrorFrame> {
+	async send(frame: RequestFrame, { signal, keepalive }: SendOptions): Promise<Answer> {
 		if (frame.capability === "downloads") return save(frame, this.#saves);
-		const { status, body } = await this.#call({ request: frame }, signal);
+		const { status, body, trace } = await this.#call({ request: frame }, { signal, keepalive });
 		if (status === 202) {
 			const e = isRecord(body) && isRecord(body.error) ? body.error : {};
-			return errorFrame(frame.id, {
+			const held = errorFrame(frame.id, {
 				code: "held",
 				message: text(e.message) || "The call is held.",
 				...(isRecord(body) ? { details: body } : {}),
 			});
+			return { ...held, trace };
 		}
 		if (status === 200 && isRecord(body) && body.type === "response")
 			return body as unknown as ResponseFrame;
-		return errorFrame(frame.id, failure(status, body));
+		return { ...errorFrame(frame.id, failure(status, body)), trace };
 	}
 
 	post(): void {
@@ -467,15 +489,19 @@ class FetchTransport implements Transport {
 	}
 
 	/** Posts one call. Status 0 means that the route did not answer. */
-	async #call(body: unknown, signal?: AbortSignal): Promise<{ status: number; body: unknown }> {
+	async #call(
+		body: unknown,
+		init: { signal?: AbortSignal; keepalive?: boolean } = {},
+	): Promise<{ status: number; body: unknown; trace?: string }> {
 		try {
 			const res = await fetch(this.#url, {
 				method: "POST",
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify(body),
-				signal,
+				...init,
 			});
-			return { status: res.status, body: await res.json().catch(() => null) };
+			const trace = res.headers.get("x-trebi-trace") ?? undefined;
+			return { status: res.status, body: await res.json().catch(() => null), trace };
 		} catch {
 			return { status: 0, body: null };
 		}
