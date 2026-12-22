@@ -302,7 +302,7 @@ export interface Box {
 	h: number;
 }
 
-/** An element of a page. `oid` is its `data-oid`, `id` its id, and `path` a CSS path from `body`: each step is the tag name and the 1-based place of the element among the siblings of that tag, for example `body/main/p[2]`. `text` is an excerpt of at most 80 characters. `box` is its rectangle when the page sent it. */
+/** An element of a page. `oid` is its `data-oid`, `id` its id, and `path` a path from `body`: each step is the tag name, with the 1-based place of the element among the siblings of that tag in brackets when there is more than one, for example `body/main/p[2]`. `text` is an excerpt of at most 80 characters. `box` is its rectangle when the page sent it. */
 export interface ElementAnchor {
 	oid?: string;
 	id?: string;
