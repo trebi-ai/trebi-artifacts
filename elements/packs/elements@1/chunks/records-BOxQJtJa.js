@@ -1,4 +1,4 @@
-import { f as y, a as S } from "./trebi-B5QnR68A.js";
+import { f as y, a as S } from "./trebi-Bq7E6iHn.js";
 async function a(n, r = "GET", o) {
   let s = 0, e = null;
   try {

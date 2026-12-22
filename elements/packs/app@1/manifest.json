@@ -1,0 +1,19 @@
+{
+	"lib": "app",
+	"major": "1",
+	"version": "1.31.0",
+	"files": {
+		"icons.json": {
+			"sha256": "74caea54d1b1db60902324e585541e3bb4ca1979581309e7ae5433e929cf5914",
+			"size": 10597,
+			"immutable": false
+		},
+		"index.js": {
+			"sha256": "e5c61cb8cf6ba4fcd508bd70436b432d4eacf7cb76c4010db0d988e90d57b4f6",
+			"size": 10592,
+			"immutable": false,
+			"raw_sha256": "e979e2d46bdb9e427ce220f8c3868101350013759d99cd2f9f5fa6d078d3ac86",
+			"encoding": "gzip"
+		}
+	}
+}

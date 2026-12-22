@@ -1,4 +1,14 @@
 import { e as x, a as T, b as A, c as B, d as q, P as y } from "./protocol-DTzXjIEl.js";
+const D = ':root{--t-radius: 8px;--t-font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;--t-font-mono: ui-monospace, "SF Mono", Menlo, monospace}:root,:root[data-theme=dark]{color-scheme:dark;--t-background: oklch(.158 .007 258.4);--t-foreground: oklch(.944 .01 252.8);--t-panel: oklch(.19 .009 255.6);--t-muted: oklch(.216 .013 258.4);--t-muted-foreground: oklch(.668 .026 254);--t-text-faint: oklch(.61 .024 255);--t-accent: oklch(.246 .015 256.8);--t-accent-soft: oklch(.67 .174 270.6 / .2);--t-primary: oklch(.67 .174 270.6);--t-primary-foreground: oklch(.158 .007 258.4);--t-border: oklch(.237 .015 256.8);--t-border-strong: oklch(.282 .019 254.8);--t-border-soft: oklch(.198 .012 256.8);--t-run: oklch(.72 .15 235);--t-ok: oklch(.779 .165 157.3);--t-wait: oklch(.785 .146 73.8);--t-fail: oklch(.663 .193 22.3);--t-idle: oklch(.459 .025 252.7);--t-overlay-shadow: 0 8px 24px oklch(0 0 0 / .502);--t-chart-1: oklch(.7 .17 270);--t-chart-2: oklch(.8 .15 160);--t-chart-3: oklch(.72 .15 235);--t-chart-4: oklch(.82 .14 75);--t-chart-5: oklch(.68 .19 22);--t-chart-6: oklch(.8 .1 210);--t-chart-7: oklch(.7 .17 320);--t-chart-8: oklch(.82 .12 120)}:root[data-theme=light]{color-scheme:light;--t-background: oklch(.979 .003 264.5);--t-foreground: oklch(.206 .019 252.1);--t-panel: oklch(1 0 89.9);--t-muted: oklch(.963 .005 258.3);--t-muted-foreground: oklch(.505 .027 252.4);--t-text-faint: oklch(.54 .023 252.6);--t-accent: oklch(.933 .007 260.7);--t-accent-soft: oklch(.526 .199 268 / .133);--t-primary: oklch(.526 .199 268);--t-primary-foreground: oklch(1 0 89.9);--t-border: oklch(.941 .008 253.9);--t-border-strong: oklch(.911 .011 256.7);--t-border-soft: oklch(.955 .006 256);--t-run: oklch(.6 .16 240);--t-ok: oklch(.622 .133 162.3);--t-wait: oklch(.605 .135 65.7);--t-fail: oklch(.589 .197 22.3);--t-idle: oklch(.717 .021 250.5);--t-overlay-shadow: 0 8px 24px oklch(.208 .04 265.8 / .122);--t-chart-1: oklch(.52 .2 268);--t-chart-2: oklch(.62 .14 160);--t-chart-3: oklch(.55 .16 240);--t-chart-4: oklch(.64 .14 75);--t-chart-5: oklch(.57 .2 22);--t-chart-6: oklch(.62 .11 210);--t-chart-7: oklch(.55 .19 320);--t-chart-8: oklch(.63 .14 120)}@media(prefers-color-scheme:light){:root:not([data-theme=dark]){color-scheme:light;--t-background: oklch(.979 .003 264.5);--t-foreground: oklch(.206 .019 252.1);--t-panel: oklch(1 0 89.9);--t-muted: oklch(.963 .005 258.3);--t-muted-foreground: oklch(.505 .027 252.4);--t-text-faint: oklch(.54 .023 252.6);--t-accent: oklch(.933 .007 260.7);--t-accent-soft: oklch(.526 .199 268 / .133);--t-primary: oklch(.526 .199 268);--t-primary-foreground: oklch(1 0 89.9);--t-border: oklch(.941 .008 253.9);--t-border-strong: oklch(.911 .011 256.7);--t-border-soft: oklch(.955 .006 256);--t-run: oklch(.6 .16 240);--t-ok: oklch(.622 .133 162.3);--t-wait: oklch(.605 .135 65.7);--t-fail: oklch(.589 .197 22.3);--t-idle: oklch(.717 .021 250.5);--t-overlay-shadow: 0 8px 24px oklch(.208 .04 265.8 / .122);--t-chart-1: oklch(.52 .2 268);--t-chart-2: oklch(.62 .14 160);--t-chart-3: oklch(.55 .16 240);--t-chart-4: oklch(.64 .14 75);--t-chart-5: oklch(.57 .2 22);--t-chart-6: oklch(.62 .11 210);--t-chart-7: oklch(.55 .19 320);--t-chart-8: oklch(.63 .14 120)}}';
+function C(s, t = document.documentElement) {
+  t.dataset.theme = s.mode, t.style.colorScheme = s.mode;
+}
+const k = "trebi-defaults";
+function L(s = document) {
+  if (s.getElementById(k)) return;
+  const t = s.createElement("style");
+  t.id = k, t.textContent = D, s.head.prepend(t);
+}
 class u extends Error {
   code;
   details;
@@ -6,8 +16,8 @@ class u extends Error {
     super(e), this.name = "BridgeError", this.code = t, this.details = r;
   }
 }
-const D = "trebi.js/1", C = 3e3;
-class L {
+const O = "trebi.js/1", S = 3e3;
+class P {
   #t;
   #o;
   #r;
@@ -19,16 +29,16 @@ class L {
   #i = null;
   #h = 0;
   constructor(t = window, e = {}) {
-    this.#t = t, this.#o = e.runtime ?? D, this.#r = e.helloEveryMs ?? 250;
+    this.#t = t, this.#o = e.runtime ?? O, this.#r = e.helloEveryMs ?? 250;
     const r = b();
-    this.#e = r ? new U(r) : new O(t, this.#u, this.#g);
+    this.#e = r ? new $(r) : new R(t, this.#u, this.#g);
   }
   /** The ready frame, or null before the handshake ends. */
   get ready() {
     return this.#a;
   }
   /** Sends hello until the host answers ready. Fails with no_host when nobody answers. */
-  connect(t = C) {
+  connect(t = S) {
     return this.#a ? Promise.resolve(this.#a) : (this.#i ??= this.#d(t).then((e) => (this.#a = e, e)).finally(() => {
       this.#i = null;
     }), this.#i);
@@ -100,7 +110,7 @@ class L {
     r && (r.done(), e(r));
   }
 }
-class O {
+class R {
   #t;
   #o;
   #r;
@@ -158,7 +168,7 @@ function d(s) {
 function f(s) {
   return typeof s == "string" ? s : "";
 }
-function k(s, t) {
+function v(s, t) {
   const e = d(t) && d(t.error) ? t.error : {}, r = f(e.code) || (s === 401 ? "unauthorized" : s === 429 ? "rate_limited" : "unavailable"), o = f(e.message) || (s === 0 ? "The call did not reach the app." : `the bridge answered ${s}`), n = d(e.details) ? e.details : void 0;
   return n ? { code: r, message: o, details: n } : { code: r, message: o };
 }
@@ -170,17 +180,17 @@ function p(s, { code: t, message: e, details: r }) {
     error: r ? { code: t, message: e, details: r } : { code: t, message: e }
   };
 }
-const v = 64 * 1024 * 1024, S = 3, E = 6e4;
-function P(s) {
+const E = 64 * 1024 * 1024, j = 3, _ = 6e4;
+function U(s) {
   const t = s.endsWith("==") ? 2 : s.endsWith("=") ? 1 : 0;
   return Math.max(0, Math.floor(s.length * 3 / 4) - t);
 }
-function R(s) {
+function I(s) {
   if (typeof s != "string") return "download";
   const t = (s.split(/[\\/]/).pop() ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim();
   return /^\.*$/.test(t) ? "download" : t;
 }
-function j(s, t) {
+function N(s, t) {
   const { id: e } = s, r = (a, h, w) => p(e, w ? { code: a, message: h, details: w } : { code: a, message: h });
   if (s.method !== "save") return r("invalid", `downloads has no method ${s.method}`);
   const o = d(s.args) ? s.args : {}, n = typeof o.content_base64 == "string" ? o.content_base64 : null;
@@ -188,8 +198,8 @@ function j(s, t) {
     return r("invalid", "content_base64 is required", {
       fields: [{ field: "content_base64", message: "is required" }]
     });
-  if (P(n) > v)
-    return r("too_large", "the file is over 64 MiB", { what: "download", limit: v });
+  if (U(n) > E)
+    return r("too_large", "the file is over 64 MiB", { what: "download", limit: E });
   let i;
   try {
     const a = atob(n);
@@ -199,16 +209,16 @@ function j(s, t) {
     return r("invalid", "content_base64 is not valid");
   }
   const c = Date.now();
-  for (; t.length > 0 && c - (t[0] ?? c) >= E; ) t.shift();
-  if (t.length >= S)
+  for (; t.length > 0 && c - (t[0] ?? c) >= _; ) t.shift();
+  if (t.length >= j)
     return r("rate_limited", "this page saves too many files; wait a minute", {
-      retry_after_ms: E - (c - (t[0] ?? c))
+      retry_after_ms: _ - (c - (t[0] ?? c))
     });
   t.push(c);
   const g = typeof o.mime == "string" ? o.mime : "application/octet-stream", m = URL.createObjectURL(new Blob([i.buffer], { type: g })), l = document.createElement("a");
-  return l.href = m, l.download = R(o.name), document.body.appendChild(l), l.click(), l.remove(), setTimeout(() => URL.revokeObjectURL(m), 1e3), { v: y, type: "response", id: e, result: { name: l.download, bytes: i.length } };
+  return l.href = m, l.download = I(o.name), document.body.appendChild(l), l.click(), l.remove(), setTimeout(() => URL.revokeObjectURL(m), 1e3), { v: y, type: "response", id: e, result: { name: l.download, bytes: i.length } };
 }
-class U {
+class $ {
   #t;
   // When each save of the last minute started.
   #o = [];
@@ -218,10 +228,10 @@ class U {
   }
   async hello(t) {
     const { status: e, body: r } = await this.#r({ hello: t });
-    return e === 200 && d(r) && r.type === "ready" ? r : p("", k(e, r));
+    return e === 200 && d(r) && r.type === "ready" ? r : p("", v(e, r));
   }
   async send(t, { signal: e }) {
-    if (t.capability === "downloads") return j(t, this.#o);
+    if (t.capability === "downloads") return N(t, this.#o);
     const { status: r, body: o } = await this.#r({ request: t }, e);
     if (r === 202) {
       const n = d(o) && d(o.error) ? o.error : {};
@@ -231,7 +241,7 @@ class U {
         ...d(o) ? { details: o } : {}
       });
     }
-    return r === 200 && d(o) && o.type === "response" ? o : p(t.id, k(r, o));
+    return r === 200 && d(o) && o.type === "response" ? o : p(t.id, v(r, o));
   }
   post() {
   }
@@ -252,16 +262,16 @@ class U {
     }
   }
 }
-const I = /^\/apps\/[a-z0-9][a-z0-9-]*\//;
+const W = /^\/apps\/[a-z0-9][a-z0-9-]*\//;
 function b() {
-  return typeof location > "u" ? null : I.exec(location.pathname)?.[0] ?? null;
+  return typeof location > "u" ? null : W.exec(location.pathname)?.[0] ?? null;
 }
-const N = {
+const z = {
   index: () => Promise.reject(new Error("the data reader is not loaded")),
   rows: () => Promise.reject(new Error("the data reader is not loaded"))
 };
-class $ {
-  constructor(t, e = N) {
+class F {
+  constructor(t, e = z) {
     this.bridge = t, this.reader = e;
   }
   bridge;
@@ -293,7 +303,7 @@ class $ {
     });
   }
 }
-class W {
+class V {
   constructor(t) {
     this.bridge = t;
   }
@@ -306,7 +316,7 @@ class W {
     });
   }
 }
-class z {
+class G {
   constructor(t) {
     this.bridge = t;
   }
@@ -340,7 +350,7 @@ class z {
     })).deleted;
   }
 }
-class F {
+class H {
   constructor(t) {
     this.bridge = t;
   }
@@ -353,7 +363,7 @@ class F {
     });
   }
 }
-class V {
+class J {
   constructor(t) {
     this.bridge = t;
   }
@@ -367,7 +377,7 @@ class V {
     });
   }
 }
-class G {
+class X {
   constructor(t) {
     this.bridge = t;
   }
@@ -387,7 +397,7 @@ class G {
     })).assets;
   }
 }
-class H {
+class Y {
   constructor(t) {
     this.bridge = t;
   }
@@ -407,7 +417,7 @@ class H {
     });
   }
 }
-class J {
+class K {
   constructor(t) {
     this.bridge = t;
   }
@@ -422,16 +432,6 @@ function M(s) {
     t += String.fromCharCode(...s.subarray(e, e + 32768));
   return btoa(t);
 }
-const X = ':root{--t-radius: 8px;--t-font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;--t-font-mono: ui-monospace, "SF Mono", Menlo, monospace}:root,:root[data-theme=dark]{color-scheme:dark;--t-background: oklch(.158 .007 258.4);--t-foreground: oklch(.944 .01 252.8);--t-panel: oklch(.19 .009 255.6);--t-muted: oklch(.216 .013 258.4);--t-muted-foreground: oklch(.668 .026 254);--t-text-faint: oklch(.61 .024 255);--t-accent: oklch(.246 .015 256.8);--t-accent-soft: oklch(.67 .174 270.6 / .2);--t-primary: oklch(.67 .174 270.6);--t-primary-foreground: oklch(.158 .007 258.4);--t-border: oklch(.237 .015 256.8);--t-border-strong: oklch(.282 .019 254.8);--t-border-soft: oklch(.198 .012 256.8);--t-run: oklch(.72 .15 235);--t-ok: oklch(.779 .165 157.3);--t-wait: oklch(.785 .146 73.8);--t-fail: oklch(.663 .193 22.3);--t-idle: oklch(.459 .025 252.7);--t-overlay-shadow: 0 8px 24px oklch(0 0 0 / .502);--t-chart-1: oklch(.7 .17 270);--t-chart-2: oklch(.8 .15 160);--t-chart-3: oklch(.72 .15 235);--t-chart-4: oklch(.82 .14 75);--t-chart-5: oklch(.68 .19 22);--t-chart-6: oklch(.8 .1 210);--t-chart-7: oklch(.7 .17 320);--t-chart-8: oklch(.82 .12 120)}:root[data-theme=light]{color-scheme:light;--t-background: oklch(.979 .003 264.5);--t-foreground: oklch(.206 .019 252.1);--t-panel: oklch(1 0 89.9);--t-muted: oklch(.963 .005 258.3);--t-muted-foreground: oklch(.505 .027 252.4);--t-text-faint: oklch(.54 .023 252.6);--t-accent: oklch(.933 .007 260.7);--t-accent-soft: oklch(.526 .199 268 / .133);--t-primary: oklch(.526 .199 268);--t-primary-foreground: oklch(1 0 89.9);--t-border: oklch(.941 .008 253.9);--t-border-strong: oklch(.911 .011 256.7);--t-border-soft: oklch(.955 .006 256);--t-run: oklch(.6 .16 240);--t-ok: oklch(.622 .133 162.3);--t-wait: oklch(.605 .135 65.7);--t-fail: oklch(.589 .197 22.3);--t-idle: oklch(.717 .021 250.5);--t-overlay-shadow: 0 8px 24px oklch(.208 .04 265.8 / .122);--t-chart-1: oklch(.52 .2 268);--t-chart-2: oklch(.62 .14 160);--t-chart-3: oklch(.55 .16 240);--t-chart-4: oklch(.64 .14 75);--t-chart-5: oklch(.57 .2 22);--t-chart-6: oklch(.62 .11 210);--t-chart-7: oklch(.55 .19 320);--t-chart-8: oklch(.63 .14 120)}@media(prefers-color-scheme:light){:root:not([data-theme=dark]){color-scheme:light;--t-background: oklch(.979 .003 264.5);--t-foreground: oklch(.206 .019 252.1);--t-panel: oklch(1 0 89.9);--t-muted: oklch(.963 .005 258.3);--t-muted-foreground: oklch(.505 .027 252.4);--t-text-faint: oklch(.54 .023 252.6);--t-accent: oklch(.933 .007 260.7);--t-accent-soft: oklch(.526 .199 268 / .133);--t-primary: oklch(.526 .199 268);--t-primary-foreground: oklch(1 0 89.9);--t-border: oklch(.941 .008 253.9);--t-border-strong: oklch(.911 .011 256.7);--t-border-soft: oklch(.955 .006 256);--t-run: oklch(.6 .16 240);--t-ok: oklch(.622 .133 162.3);--t-wait: oklch(.605 .135 65.7);--t-fail: oklch(.589 .197 22.3);--t-idle: oklch(.717 .021 250.5);--t-overlay-shadow: 0 8px 24px oklch(.208 .04 265.8 / .122);--t-chart-1: oklch(.52 .2 268);--t-chart-2: oklch(.62 .14 160);--t-chart-3: oklch(.55 .16 240);--t-chart-4: oklch(.64 .14 75);--t-chart-5: oklch(.57 .2 22);--t-chart-6: oklch(.62 .11 210);--t-chart-7: oklch(.55 .19 320);--t-chart-8: oklch(.63 .14 120)}}';
-function Y(s, t = document.documentElement) {
-  t.dataset.theme = s.mode, t.style.colorScheme = s.mode;
-}
-const _ = "trebi-defaults";
-function K(s = document) {
-  if (s.getElementById(_)) return;
-  const t = s.createElement("style");
-  t.id = _, t.textContent = X, s.head.prepend(t);
-}
 class Q {
   protocol = y;
   #t;
@@ -441,7 +441,7 @@ class Q {
   constructor(t, e = {}) {
     this.#t = t, this.#r = e.data;
     const r = e.root ?? (typeof document > "u" ? null : document.documentElement);
-    r && t.on("theme", (o) => Y(o, r));
+    r && t.on("theme", (o) => C(o, r));
   }
   async use(t) {
     let e = [];
@@ -477,7 +477,7 @@ class Q {
   records(t) {
     const e = b();
     if (!e) return null;
-    const r = async () => (await import("./records-LvYp-F1d.js")).recordsClient(e, t);
+    const r = async () => (await import("./records-BOxQJtJa.js")).recordsClient(e, t);
     return {
       list: async (o) => (await r()).list(o),
       get: async (o) => (await r()).get(o),
@@ -490,13 +490,13 @@ class Q {
   async recordTypes() {
     const t = b();
     if (!t) throw new u("unavailable", "only an app page has records");
-    return (await import("./records-LvYp-F1d.js")).recordTypes(t);
+    return (await import("./records-BOxQJtJa.js")).recordTypes(t);
   }
   live(t) {
     const e = b();
     if (!e) return null;
     let r = !1, o;
-    return import("./records-LvYp-F1d.js").then((n) => {
+    return import("./records-BOxQJtJa.js").then((n) => {
       r || (o = n.live(e, t));
     }), {
       close() {
@@ -508,21 +508,21 @@ class Q {
     const e = this.#t;
     switch (t) {
       case "data":
-        return new $(e, this.#r);
+        return new F(e, this.#r);
       case "connectors":
-        return new W(e);
-      case "db":
-        return new z(e);
-      case "ask":
-        return new F(e);
-      case "downloads":
         return new V(e);
-      case "assets":
+      case "db":
         return new G(e);
-      case "comments":
+      case "ask":
         return new H(e);
-      case "user":
+      case "downloads":
         return new J(e);
+      case "assets":
+        return new X(e);
+      case "comments":
+        return new Y(e);
+      case "user":
+        return new K(e);
     }
     throw new u("not_declared", `unknown capability ${t}`);
   }
@@ -533,8 +533,8 @@ const Z = {
 };
 function tt(s = window, t = {}) {
   if (s.trebi) return s.trebi;
-  K(s.document);
-  const e = new L(s), r = new Q(e, { data: Z, ...t });
+  L(s.document);
+  const e = new P(s), r = new Q(e, { data: Z, ...t });
   s.trebi = r, e.connect().catch(() => {
   });
   const o = () => {
@@ -544,9 +544,10 @@ function tt(s = window, t = {}) {
 }
 typeof window < "u" && tt();
 export {
-  L as B,
+  P as B,
   Q as T,
   u as a,
-  k as f,
+  L as b,
+  v as f,
   tt as i
 };
