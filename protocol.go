@@ -110,6 +110,9 @@ const (
 	EventCommentUnder       = "comment.under"
 	EventCommentSnapshot    = "comment.snapshot"
 	EventCommentSnapshotted = "comment.snapshotted"
+	// EventCommentAnchored goes from a page, or from the canvas viewer for a board, to the host
+	// page: the anchors of the pins as the page measured them.
+	EventCommentAnchored = "comment.anchored"
 )
 
 // Error codes of a bridge error frame. A code is also the code of the /v1
@@ -548,6 +551,8 @@ type (
 	CommentsListArgs struct {
 		Version int          `json:"version,omitempty"`
 		State   CommentState `json:"state,omitempty"`
+		// AllVersions asks for the threads of each version, newest first.
+		AllVersions bool `json:"all_versions,omitempty"`
 	}
 	CommentsListResult struct {
 		Comments []Comment `json:"comments"`
@@ -618,8 +623,9 @@ const (
 // Comment is one message of a thread on a doc or a page. A top-level comment
 // has an anchor. A reply has a ParentID and the anchor of its parent. Batch is
 // the submit that sent the comment. Addressed is the version that the answer
-// of the agent names. Orphaned means that the anchor is not in the version
-// that the reader looks at. Crop is the small picture of the place of the
+// of the agent names. Version is the origin of the comment. Match is where
+// its anchor stands in the version that the reader looks at. Orphaned is true
+// when that match is missing. Crop is the small picture of the place of the
 // comment. A reply has no crop.
 type Comment struct {
 	ID             string       `json:"id"`
@@ -634,6 +640,7 @@ type Comment struct {
 	Batch          string       `json:"batch,omitempty"`
 	Addressed      int          `json:"addressed,omitempty"`
 	Orphaned       bool         `json:"orphaned"`
+	Match          *AnchorMatch `json:"match,omitempty"`
 	Crop           *CommentCrop `json:"crop,omitempty"`
 	ConversationID string       `json:"conversation_id,omitempty"`
 	Revision       int64        `json:"revision"`
@@ -766,6 +773,59 @@ type CommentChange struct {
 	Comment    string       `json:"comment"`
 	State      CommentState `json:"state"`
 	Revision   int64        `json:"revision"`
+}
+
+// AnchorStatus is where an anchor of an older version stands in a newer version.
+type AnchorStatus string
+
+const (
+	// AnchorSame: the anchor is at the same place, with the same text.
+	AnchorSame AnchorStatus = "same"
+	// AnchorChanged: the place is there, but its text, its box, its picture or its board differs.
+	AnchorChanged AnchorStatus = "changed"
+	// AnchorMissing: the newer version has no such place.
+	AnchorMissing AnchorStatus = "missing"
+	// AnchorPending: a script builds the place, so a browser must find it.
+	AnchorPending AnchorStatus = "pending"
+)
+
+// Valid reports whether s is a status that the protocol knows.
+func (s AnchorStatus) Valid() bool {
+	return s == AnchorSame || s == AnchorChanged || s == AnchorMissing || s == AnchorPending
+}
+
+// AnchorCheck says who found the anchor: the source files, or the layout of a page.
+type AnchorCheck string
+
+const (
+	CheckSource AnchorCheck = "source"
+	CheckLayout AnchorCheck = "layout"
+)
+
+// AnchorMatch is the place of an anchor of an older version in version Version.
+// Anchor is the locator in that version; it is nil when the status is missing.
+// Changes holds text, box, image or board.
+type AnchorMatch struct {
+	Version int          `json:"version"`
+	Status  AnchorStatus `json:"status"`
+	Anchor  *Anchor      `json:"anchor,omitempty"`
+	Changes []string     `json:"changes,omitempty"`
+	Check   AnchorCheck  `json:"check"`
+}
+
+// AnchorReport is one anchor of a page, as its browser measured it.
+type AnchorReport struct {
+	CommentID string       `json:"comment_id"`
+	Status    AnchorStatus `json:"status"`
+	Anchor    *Anchor      `json:"anchor,omitempty"`
+	Changes   []string     `json:"changes,omitempty"`
+}
+
+// CommentsAnchoredArgs is the body of the POST of the reports of a page to the
+// comments route. It is also the data of the event comment.anchored, with no version.
+type CommentsAnchoredArgs struct {
+	Version int            `json:"version,omitempty"`
+	Reports []AnchorReport `json:"reports"`
 }
 
 // AnchorKind is the kind of place that an anchor points at.
