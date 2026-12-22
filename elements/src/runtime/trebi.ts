@@ -1,4 +1,4 @@
-import { Bridge, BridgeError } from "./bridge";
+import { appBase, Bridge, BridgeError } from "./bridge";
 import {
 	BridgeAsk,
 	BridgeAssets,
@@ -18,10 +18,21 @@ import {
 	type PageEventData,
 	type PageEventName,
 	PROTOCOL,
+	type RecordTypes,
 	type ThemeEvent,
 } from "./protocol";
+import type { LiveHandle, LiveOptions, RecordsClient } from "./records";
 import { applyTheme, installDefaults, type ThemeRoot } from "./theme";
 
+export type { LiveFrame, RecordItem, RecordPage, RecordTypes } from "./protocol";
+export type {
+	AggregateQuery,
+	LiveHandle,
+	LiveOptions,
+	RecordFilter,
+	RecordQuery,
+	RecordsClient,
+} from "./records";
 export type { Capabilities, CapabilityName, ThemeEvent };
 export { Bridge, BridgeError };
 
@@ -39,6 +50,12 @@ export interface Trebi {
 	emit<N extends PageEventName>(name: N, data: PageEventData[N]): void;
 	/** Tells the host that the page drew its first view. It posts page.ready once. A page with no host does nothing. */
 	ready(): void;
+	/** The records of one type of the app. Null on a page that is not an app page. */
+	records(type: string): RecordsClient | null;
+	/** The record types of the app. It fails on a page that is not an app page. */
+	recordTypes(): Promise<RecordTypes>;
+	/** The live changes of the records. Null on a page that is not an app page. */
+	live(opts: LiveOptions): LiveHandle | null;
 }
 
 export interface TrebiOptions {
@@ -105,6 +122,42 @@ export class TrebiRuntime implements Trebi {
 		if (this.#readySent) return;
 		this.#readySent = true;
 		this.#bridge.emit("page.ready", undefined);
+	}
+
+	records(type: string): RecordsClient | null {
+		const base = appBase();
+		if (!base) return null;
+		const client = async () => (await import("./records")).recordsClient(base, type);
+		return {
+			list: async (q) => (await client()).list(q),
+			get: async (id) => (await client()).get(id),
+			add: async (fields, opts) => (await client()).add(fields, opts),
+			change: async (id, fields, opts) => (await client()).change(id, fields, opts),
+			remove: async (id, opts) => (await client()).remove(id, opts),
+			aggregate: async (q) => (await client()).aggregate(q),
+		};
+	}
+
+	async recordTypes(): Promise<RecordTypes> {
+		const base = appBase();
+		if (!base) throw new BridgeError("unavailable", "only an app page has records");
+		return (await import("./records")).recordTypes(base);
+	}
+
+	live(opts: LiveOptions): LiveHandle | null {
+		const base = appBase();
+		if (!base) return null;
+		let closed = false;
+		let handle: LiveHandle | undefined;
+		import("./records").then((m) => {
+			if (!closed) handle = m.live(base, opts);
+		});
+		return {
+			close() {
+				closed = true;
+				handle?.close();
+			},
+		};
 	}
 
 	#make<N extends CapabilityName>(name: N): Capabilities[CapabilityName] {
