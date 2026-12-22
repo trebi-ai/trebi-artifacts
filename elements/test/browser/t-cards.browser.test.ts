@@ -1,7 +1,7 @@
 import { page, userEvent } from "@vitest/browser/context";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import "../../src/app/index";
-import { cleanup, mount, ready, until } from "../helpers/page";
+import { cleanup, mount, once, ready, until } from "../helpers/page";
 import { RecordsServer, record } from "../helpers/recordsServer";
 
 let server: RecordsServer;
@@ -35,5 +35,15 @@ describe("t-cards", () => {
 		cards()[1]?.focus();
 		await userEvent.keyboard("{Enter}");
 		expect(id).toBe("rec_1");
+	});
+
+	it("reads a photo from the files route of the app", async () => {
+		server.items.thing = [record("thing", "rec_p", { text: "Pump", photo: "files/thing/p.jpg" })];
+		const host = mount('<t-cards records="thing" image-field="photo"></t-cards>');
+		const el = host.querySelector("t-cards") as HTMLElement;
+		await once(el, "load");
+		expect(el.shadowRoot?.querySelector("img")?.getAttribute("src")).toBe(
+			"_trebi/files/files/thing/p.jpg",
+		);
 	});
 });

@@ -1,7 +1,7 @@
 import { loadRecords, type RecordChange, type RecordRow } from "@trebi/elements";
 import type { RecordFieldInfo, RecordTypeInfo } from "../runtime/protocol";
 import { TOUCH } from "./base";
-import { fieldLabel, fieldText } from "./format";
+import { fieldLabel, fieldText, fileSrc } from "./format";
 import { RecordsElement, type Titles } from "./records-element";
 
 const STYLE = `
@@ -108,7 +108,7 @@ export class TRecord extends RecordsElement {
 		if (value && f.type === "image") {
 			const img = document.createElement("img");
 			img.alt = fieldLabel(f);
-			img.src = String(value);
+			img.src = fileSrc(String(value));
 			img.addEventListener("error", () => img.replaceWith(fieldText(value, f)));
 			return img;
 		}
