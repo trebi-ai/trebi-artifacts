@@ -1,0 +1,9 @@
+{
+  "seq": 6,
+  "type": "result",
+  "turn": 1,
+  "result": {
+    "subtype": "success",
+    "is_error": false
+  }
+}

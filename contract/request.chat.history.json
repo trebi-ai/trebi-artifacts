@@ -1,0 +1,12 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "request",
+  "id": "c7",
+  "capability": "chat",
+  "method": "chat.history",
+  "args": {
+    "thread": "cth_01JABCDEFGHJKMNPQRSTVWXYZ0",
+    "after": 1,
+    "limit": 200
+  }
+}

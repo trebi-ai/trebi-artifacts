@@ -1,0 +1,17 @@
+{
+  "seq": 2,
+  "type": "tool",
+  "turn": 1,
+  "tool": {
+    "id": "tool_1",
+    "name": "mcp__app__call",
+    "label": "List the services",
+    "status": "done",
+    "kind": "record",
+    "effect": "read",
+    "input": {
+      "id": "record.service.list"
+    },
+    "output": "2 items"
+  }
+}

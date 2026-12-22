@@ -1,0 +1,15 @@
+{
+  "seq": 3,
+  "type": "permission",
+  "turn": 1,
+  "permission": {
+    "id": "perm_1",
+    "tool": "mcp__app__change",
+    "label": "Change a service",
+    "question": "Change a service?",
+    "options": [
+      "allow_once",
+      "deny"
+    ]
+  }
+}

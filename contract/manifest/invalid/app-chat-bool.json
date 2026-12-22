@@ -1,0 +1,7 @@
+{
+  "schema": "trebi-app/1",
+  "kind": "app",
+  "title": "Cars",
+  "entry": "index.html",
+  "capabilities": {"chat": true}
+}

@@ -15,7 +15,7 @@ import (
 // Ready frame.
 //
 //nolint:gochecknoglobals // static table, never mutated
-var bridgeCaps = []Capability{CapData, CapConnectors, CapDB, CapAsk, CapDownloads, CapAssets, CapComments, CapUser}
+var bridgeCaps = []Capability{CapData, CapConnectors, CapDB, CapAsk, CapDownloads, CapAssets, CapComments, CapUser, CapChat}
 
 // CodeInvalidArgs is the code of args that do not decode.
 const CodeInvalidArgs = "invalid_args"

@@ -1,0 +1,13 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "request",
+  "id": "c2",
+  "capability": "chat",
+  "method": "chat.open",
+  "args": {
+    "harness": "claude",
+    "model": "claude-haiku-5-5",
+    "effort": "low",
+    "title": "Oil change"
+  }
+}

@@ -79,6 +79,17 @@ func TestContractFixtures(t *testing.T) {
 		}
 		_ = json.Unmarshal(raw, &head)
 		switch base := path.Base(p); {
+		case strings.HasPrefix(base, "request.chat."):
+			v = &Request{}
+			checkChat(t, p, raw, "args", chatArgs(base))
+		case strings.HasPrefix(base, "response.chat."):
+			v = &Response{}
+			checkChat(t, p, raw, "result", chatResult(base))
+		case strings.HasPrefix(p, "chat/"):
+			v = &ChatFrame{}
+			if err := decodeStrict(raw, &ChatFrame{}); err != nil {
+				t.Errorf("%s: %v", p, err)
+			}
 		case base == "hello.json":
 			v = &Hello{}
 		case strings.HasPrefix(base, "ready."):
@@ -241,6 +252,64 @@ func TestContractFixtures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+// checkChat decodes the args or the result of a chat fixture into its type and
+// refuses an unknown field. A nil type means that the frame has no body.
+func checkChat(t *testing.T, p string, raw []byte, key string, v any) {
+	t.Helper()
+	var frame map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &frame); err != nil {
+		t.Errorf("%s: %v", p, err)
+		return
+	}
+	if v == nil {
+		if body := string(frame[key]); body != "" && body != "{}" {
+			t.Errorf("%s: %s = %s, want none", p, key, body)
+		}
+		return
+	}
+	if err := decodeStrict(frame[key], v); err != nil {
+		t.Errorf("%s: %v", p, err)
+	}
+}
+
+func chatArgs(base string) any {
+	switch strings.TrimSuffix(strings.TrimPrefix(base, "request."), ".json") {
+	case ChatOpen:
+		return &ChatOpenArgs{}
+	case ChatSend:
+		return &ChatSendArgs{}
+	case ChatInterrupt, ChatClose:
+		return &ChatThreadArgs{}
+	case ChatAnswer:
+		return &ChatAnswerArgs{}
+	case ChatHistory:
+		return &ChatHistoryArgs{}
+	case ChatAttach:
+		return &ChatAttachArgs{}
+	case ChatPageResult:
+		return &ChatPageResultArgs{}
+	}
+	return nil
+}
+
+func chatResult(base string) any {
+	switch strings.TrimSuffix(strings.TrimPrefix(base, "response."), ".json") {
+	case ChatOptions:
+		return &ChatOptionsResult{}
+	case ChatOpen:
+		return &ChatThread{}
+	case ChatSend:
+		return &ChatSendResult{}
+	case ChatThreads:
+		return &ChatThreadsResult{}
+	case ChatHistory:
+		return &ChatHistoryResult{}
+	case ChatAttach:
+		return &ChatAttachResult{}
+	}
+	return nil
 }
 
 // recordFixture gives the type of a fixture of records/, or nil.

@@ -44,10 +44,10 @@
       "pattern": "^[0-9]+$"
     },
     "capabilities": {
-      "description": "The powers that the page asks for. An app description can ask for connectors, ask, and db only.",
+      "description": "The powers that the page asks for. An app description can ask for connectors, ask, db, and chat only.",
       "type": "object",
       "propertyNames": {
-        "enum": ["data", "connectors", "db", "ask", "downloads", "assets", "comments", "user", "window", "files", "room", "speech"]
+        "enum": ["data", "connectors", "db", "ask", "downloads", "assets", "comments", "user", "window", "files", "room", "speech", "chat"]
       }
     },
     "datasets": {
@@ -167,6 +167,7 @@
       "description": "A page, a doc, or a canvas. It has no schema and no app key.",
       "allOf": [
         {"not": {"required": ["schema"]}},
+        {"properties": {"capabilities": {"properties": {"chat": false}}}},
         {
           "not": {
             "anyOf": [
@@ -201,8 +202,8 @@
         "schema": {"const": "trebi-app/1"},
         "kind": {"const": "app"},
         "capabilities": {
-          "propertyNames": {"enum": ["connectors", "ask", "db"]},
-          "properties": {"ask": {"type": "boolean"}}
+          "propertyNames": {"enum": ["connectors", "ask", "db", "chat"]},
+          "properties": {"ask": {"type": "boolean"}, "chat": {"type": "object"}}
         }
       },
       "not": {

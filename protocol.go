@@ -45,6 +45,29 @@ const (
 	CapAssets     Capability = "assets"
 	CapComments   Capability = "comments"
 	CapUser       Capability = "user"
+	CapChat       Capability = "chat"
+)
+
+// Methods of the chat capability of an app. See "App chat" in
+// contract/CONTRACT.md.
+const (
+	ChatOptions    = "chat.options"
+	ChatOpen       = "chat.open"
+	ChatSend       = "chat.send"
+	ChatInterrupt  = "chat.interrupt"
+	ChatAnswer     = "chat.answer"
+	ChatThreads    = "chat.threads"
+	ChatHistory    = "chat.history"
+	ChatClose      = "chat.close"
+	ChatAttach     = "chat.attach"
+	ChatPageResult = "chat.page_result"
+)
+
+// The stream of a thread: ChatStreamPath is below the address of the app, and
+// ChatFrameEvent is the SSE event of each frame.
+const (
+	ChatStreamPath = "_trebi/chat"
+	ChatFrameEvent = "chat"
 )
 
 // Event names. The daemon side or the host sends dataset.changed,
@@ -140,6 +163,10 @@ const (
 	CodeInUse = "in_use"
 	// CodeNeedsApproval: a change of the record tables waits for a person.
 	CodeNeedsApproval = "needs_approval"
+	// CodePageClosed: no page is attached to the chat thread.
+	CodePageClosed = "page_closed"
+	// CodePageTimeout: the attached page did not answer a page action in time.
+	CodePageTimeout = "page_timeout"
 )
 
 // ErrorCodes lists every error code of the protocol.
@@ -149,6 +176,7 @@ func ErrorCodes() []string {
 		CodeOperationOff, CodeRateLimited, CodeHeld, CodeRefused, CodeInvalid,
 		CodeOperationError, CodeUnavailable, CodeUnauthorized, CodeTooLarge, CodeConflict,
 		CodeRevoked, CodeNotPicked, CodeInUse, CodeNeedsApproval,
+		CodePageClosed, CodePageTimeout,
 	}
 }
 
@@ -1321,3 +1349,171 @@ type LiveFrame struct {
 	Action     string `json:"action,omitempty"`
 	Revision   int64  `json:"revision,omitempty"`
 }
+
+// Arguments, results and frames of the chat methods.
+type (
+	// ChatOption is one AI program that a page can pick. Status is ready,
+	// not_installed, login_required, not_configured or unsupported.
+	ChatOption struct {
+		Harness string   `json:"harness"`
+		Label   string   `json:"label"`
+		Status  string   `json:"status"`
+		Models  []string `json:"models"`
+		Efforts []string `json:"efforts"`
+	}
+	ChatChoice struct {
+		Harness string `json:"harness"`
+		Model   string `json:"model,omitempty"`
+		Effort  string `json:"effort,omitempty"`
+	}
+	// ChatOptionsResult has Fixed when an agent sets the choice. Tools is
+	// none, read or change.
+	ChatOptionsResult struct {
+		Options []ChatOption `json:"options"`
+		Default *ChatChoice  `json:"default,omitempty"`
+		Fixed   bool         `json:"fixed,omitempty"`
+		Tools   string       `json:"tools"`
+	}
+	ChatOpenArgs struct {
+		Thread  string `json:"thread,omitempty"`
+		Harness string `json:"harness,omitempty"`
+		Model   string `json:"model,omitempty"`
+		Effort  string `json:"effort,omitempty"`
+		Title   string `json:"title,omitempty"`
+	}
+	ChatThread struct {
+		Thread    string `json:"thread"`
+		Title     string `json:"title"`
+		Harness   string `json:"harness"`
+		Model     string `json:"model,omitempty"`
+		Effort    string `json:"effort,omitempty"`
+		Status    string `json:"status"`
+		UpdatedAt string `json:"updated_at"`
+	}
+	ChatThreadsResult struct {
+		Threads []ChatThread `json:"threads"`
+	}
+	// ChatSendArgs has a Text of 1 byte to 16 KiB and a Data of at most 64 KiB.
+	ChatSendArgs struct {
+		Thread         string          `json:"thread"`
+		Text           string          `json:"text"`
+		Data           json.RawMessage `json:"data,omitempty"`
+		IdempotencyKey string          `json:"idempotency_key,omitempty"`
+	}
+	// ChatSendResult has the Delivery prompted, steered or held, or "" for a
+	// repeated key.
+	ChatSendResult struct {
+		Turn     int    `json:"turn"`
+		Delivery string `json:"delivery"`
+	}
+	// ChatThreadArgs is the args of chat.interrupt and chat.close.
+	ChatThreadArgs struct {
+		Thread string `json:"thread"`
+	}
+	// ChatAnswerArgs has the Decision allow_once or deny.
+	ChatAnswerArgs struct {
+		Thread       string `json:"thread"`
+		PermissionID string `json:"permission_id"`
+		Decision     string `json:"decision"`
+	}
+	// PageAction is a change of what the open page shows. Name matches
+	// ^[a-z][a-z0-9_]{0,31}$, and Input is a JSON Schema of at most 8 KiB.
+	PageAction struct {
+		Name        string          `json:"name"`
+		Title       string          `json:"title"`
+		Description string          `json:"description,omitempty"`
+		Input       json.RawMessage `json:"input,omitempty"`
+	}
+	// ChatAttachArgs has at most 32 actions. View is the view that the person sees.
+	ChatAttachArgs struct {
+		Thread  string       `json:"thread"`
+		Actions []PageAction `json:"actions"`
+		View    string       `json:"view,omitempty"`
+	}
+	ChatAttachResult struct {
+		AttachID string `json:"attach_id"`
+	}
+	// PageCall is one call of a page action.
+	PageCall struct {
+		CallID   string          `json:"call_id"`
+		AttachID string          `json:"attach_id"`
+		Name     string          `json:"name"`
+		Input    json.RawMessage `json:"input,omitempty"`
+	}
+	// ChatPageResultArgs has an Output of at most 16 KiB. Undo says that the
+	// page can undo the action.
+	ChatPageResultArgs struct {
+		Thread string          `json:"thread"`
+		CallID string          `json:"call_id"`
+		OK     bool            `json:"ok"`
+		Output json.RawMessage `json:"output,omitempty"`
+		Error  string          `json:"error,omitempty"`
+		Undo   bool            `json:"undo,omitempty"`
+	}
+	// ChatHistoryArgs has a Limit of 1 to 500. The default is 200.
+	ChatHistoryArgs struct {
+		Thread string `json:"thread"`
+		After  int64  `json:"after,omitempty"`
+		Limit  int    `json:"limit,omitempty"`
+	}
+	ChatHistoryResult struct {
+		Frames []ChatFrame `json:"frames"`
+		Next   int64       `json:"next"`
+	}
+	// ChatFrame is one event of a thread. A frame with the Seq 0 is live only:
+	// the history does not keep it.
+	ChatFrame struct {
+		Seq        int64           `json:"seq"`
+		Type       string          `json:"type"`
+		Turn       int             `json:"turn,omitempty"`
+		At         string          `json:"at,omitempty"`
+		Text       string          `json:"text,omitempty"`
+		Delta      bool            `json:"delta,omitempty"`
+		Tool       *ChatTool       `json:"tool,omitempty"`
+		Permission *ChatPermission `json:"permission,omitempty"`
+		Answer     *ChatAnswered   `json:"answer,omitempty"`
+		Usage      *ChatUsage      `json:"usage,omitempty"`
+		Result     *ChatResult     `json:"result,omitempty"`
+		Error      *ChatErrorInfo  `json:"error,omitempty"`
+		Status     string          `json:"status,omitempty"`
+		PageCall   *PageCall       `json:"page_call,omitempty"`
+	}
+	// ChatTool is a tool row. Label is the plain title of the operation. Kind
+	// is record, api, tool or page. Effect is read, write, destructive or view.
+	ChatTool struct {
+		ID     string          `json:"id"`
+		Name   string          `json:"name"`
+		Label  string          `json:"label,omitempty"`
+		Status string          `json:"status"`
+		Kind   string          `json:"kind,omitempty"`
+		Effect string          `json:"effect,omitempty"`
+		Input  json.RawMessage `json:"input,omitempty"`
+		Output string          `json:"output,omitempty"`
+	}
+	ChatPermission struct {
+		ID       string   `json:"id"`
+		Tool     string   `json:"tool"`
+		Label    string   `json:"label,omitempty"`
+		Question string   `json:"question"`
+		Options  []string `json:"options"`
+	}
+	// ChatAnswered is the answer to a ChatPermission.
+	ChatAnswered struct {
+		PermissionID string `json:"permission_id"`
+		Decision     string `json:"decision"`
+		By           string `json:"by"`
+	}
+	ChatUsage struct {
+		Input  int64  `json:"input"`
+		Output int64  `json:"output"`
+		Model  string `json:"model,omitempty"`
+	}
+	ChatResult struct {
+		Subtype string `json:"subtype"`
+		IsError bool   `json:"is_error"`
+	}
+	ChatErrorInfo struct {
+		Code    string `json:"code"`
+		Message string `json:"message"`
+	}
+)

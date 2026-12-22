@@ -1,0 +1,13 @@
+{
+  "seq": 0,
+  "type": "page_action",
+  "turn": 1,
+  "page_call": {
+    "call_id": "call_1",
+    "attach_id": "att_1",
+    "name": "open_view",
+    "input": {
+      "view": "cars"
+    }
+  }
+}

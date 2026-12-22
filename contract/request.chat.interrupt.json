@@ -1,0 +1,10 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "request",
+  "id": "c4",
+  "capability": "chat",
+  "method": "chat.interrupt",
+  "args": {
+    "thread": "cth_01JABCDEFGHJKMNPQRSTVWXYZ0"
+  }
+}

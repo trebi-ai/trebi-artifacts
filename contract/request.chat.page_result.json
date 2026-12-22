@@ -1,0 +1,16 @@
+{
+  "v": "trebi-artifact/1",
+  "type": "request",
+  "id": "c10",
+  "capability": "chat",
+  "method": "chat.page_result",
+  "args": {
+    "thread": "cth_01JABCDEFGHJKMNPQRSTVWXYZ0",
+    "call_id": "call_1",
+    "ok": true,
+    "output": {
+      "view": "cars"
+    },
+    "undo": true
+  }
+}
