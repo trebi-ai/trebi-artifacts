@@ -63,9 +63,10 @@ const dataChunks = {
 	"chunks/session-": 3 * 1024,
 	// The tray of the review. Only comment mode loads it.
 	"chunks/tray-": 8 * 1024,
-	// The picker of comment mode of a page and of a board: the picks, the loupe and the math of
-	// the pictures. Only a comment event loads it.
-	"chunks/pick-": 6 * 1024,
+	// The picker of comment mode of a page and of a board: the picks, the loupe, the math of the
+	// pictures, and the match of an anchor of an older version (relocate.ts). Only a comment
+	// event loads it.
+	"chunks/pick-": 7 * 1024,
 	// The copy of the DOM of a page for the crop of a comment. Only comment.snapshot loads it.
 	"chunks/snapshot-": 2 * 1024,
 	// The comment mode of the canvas viewer: the pins, the probes and the regions. Only a comment

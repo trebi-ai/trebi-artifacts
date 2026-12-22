@@ -1,7 +1,7 @@
 // A small stand-in for the trebi daemon. It serves the packed elements and react trees at
 // /_t/<lib>@<major>/ and the pages of a test at /a/<id>/, with the headers of trebi.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -15,6 +15,8 @@ const root = path.resolve(import.meta.dirname, "../..");
 
 /** The dataset that the server offers at /a/<id>/data/deals/. It is the fixture of trebi. */
 const datasetDir = path.join(root, "../contract/dataset");
+/** The cases of the match of an anchor. The server offers the files of their bundles as pages of a test. */
+const anchorDir = path.join(root, "../contract/anchor");
 
 /** The three sessions that the session route of a test lists. The last turn of s1 and of s2 was 3 min ago. A POST links s1 live and s2 queued. s3 ends before a pick: the POST answers 409. */
 function sessions(): AgentSession[] {
@@ -464,6 +466,10 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 					out.write(`event: comments\ndata: ${JSON.stringify(body)}\n\n`);
 				return json(200, {});
 			}
+			if (route === "/anchored") {
+				// The reports of the anchors of the pins. The daemon keeps the first report of a row.
+				return json(200, { changed: Array.isArray(body.reports) ? body.reports.length : 0 });
+			}
 			if (route === "/seed") {
 				comments.set(key, (body.comments as CommentRecord[]) ?? []);
 				batches.set(key, (body.batches as Batch[] | undefined) ?? []);
@@ -548,6 +554,42 @@ export async function startPackServer(packDir: string): Promise<PackServer> {
 		}
 		let m = /^\/_t\/([^/]+)\/(.+)$/.exec(url.pathname);
 		if (m) return serveRuntime(req, res, m[1] as string, decodeURIComponent(m[2] as string));
+		// The cases of contract/anchor: the list at /anchor/cases.json, and the files of their
+		// bundles at /a/anchor.<case>[.v<n>]/<file>, with the policy of a page. An HTML file gets the
+		// picker script, as the content link adds it for a comment.
+		if (url.pathname === "/anchor/cases.json")
+			return send(res, 200, JSON.stringify(readdirSync(anchorDir).sort()), {
+				"Content-Type": "application/json",
+			});
+		m = /^\/a\/anchor\.([^./]+)(?:\.(v\d))?\/(.*)$/.exec(url.pathname);
+		if (m) {
+			const caseDir = path.join(anchorDir, m[1] as string, m[2] ?? "");
+			const file = path.join(caseDir, decodeURIComponent(m[3] ?? ""));
+			if (!file.startsWith(anchorDir) || !existsSync(file) || !statSync(file).isFile())
+				return send(res, 404, "not found");
+			const picker = '<script type="module" src="/_t/elements@1/live.js"></script>';
+			const html = file.endsWith(".html");
+			// The script goes into the head, or after the body tag of a page with no head.
+			const body = html
+				? readFileSync(file, "utf8")
+						.replace(/<head>/i, `<head>${picker}`)
+						.replace(/<body[^>]*>/i, (m) => m + picker)
+				: readFileSync(file);
+			return send(res, 200, body, {
+				"Content-Type": html
+					? "text/html; charset=utf-8"
+					: (types[path.extname(file)] ?? "application/octet-stream"),
+				...(html
+					? {
+							"Content-Security-Policy": contentCSP(
+								origin,
+								`anchor.${m[1] as string}.${m[2] ?? ""}`,
+							),
+						}
+					: {}),
+				"Cache-Control": "no-store",
+			});
+		}
 		// The log is per page id, so that test files in parallel do not mix their requests.
 		const logId = url.searchParams.get("id");
 		if (url.pathname === "/__log")

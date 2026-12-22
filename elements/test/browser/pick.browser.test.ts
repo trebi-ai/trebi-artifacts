@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, inject, it } from "vitest";
 import { domSnapshot } from "../../src/live/snapshot";
 import type { Anchor } from "../../src/runtime/protocol";
-import { PROTOCOL } from "../../src/runtime/protocol";
+import { host, quiet, type Sent, sent } from "../helpers/frame";
 import { wait } from "../helpers/page";
 
 // The picker of comment mode of a page: the chunk pick.ts, which live.js and board.js load at
-// the first comment event of the host. The page is on the origin of the pack server, so a probe
+// the first comment event of the host. The helpers that play the host are in helpers/frame.ts. The page is on the origin of the pack server, so a probe
 // in the page runs the commands of the test and posts its state to the test. The events that
 // the page sends to its parent, the test, are the protocol frames that arrive as messages.
 // The picture of the page is 600 by 400 on the screen and 1200 by 800 in its file: a pixel of
@@ -79,6 +79,7 @@ addEventListener("message", (ev) => {
 			cursor: document.documentElement.style.cursor,
 			outline: [...document.querySelectorAll("[style*=outline]")].map((e) => e.tagName),
 			pins: [...(host?.shadowRoot?.querySelectorAll(".pin") ?? [])].map((b) => [b.getAttribute("aria-label"), b.textContent, b.style.top, b.style.left, getComputedStyle(b).position, b.style.right || getComputedStyle(b).right]),
+		tags: [...(host?.shadowRoot?.querySelectorAll(".from") ?? [])].map((t) => [t.className, t.textContent, t.style.top]),
 			tops: [at("[data-oid]")[1], at("#text")[1]],
 			boxes: { c12: at("[data-oid]"), c15: at("#text"), hero: at("#hero"), byId: at("#by-id"), fields: at(".fields"), actions: at(".actions") },
 			loupe: loupe ? [getComputedStyle(loupe).display, loupe.shadowRoot.querySelector("output").textContent, loupe.style.width] : null,
@@ -100,16 +101,13 @@ interface State {
 	marks: string[];
 	/** For each pin: its label, its text, its top and left, its position and its right. */
 	pins: string[][];
+	/** For each tag of a thread of an older version: its class, its text and its top. */
+	tags: string[][];
 	/** The top of the first button and of the paragraph, in pixels of the document. */
 	tops: number[];
 	boxes: Record<string, number[]>;
 	/** The loupe: its display, its text and its width. Null when the page made none. */
 	loupe: string[] | null;
-}
-
-interface Sent {
-	got: string;
-	data: unknown;
 }
 
 const frames: HTMLIFrameElement[] = [];
@@ -130,11 +128,6 @@ function data<T>(s: Sent | undefined): T {
 	return s.data as T;
 }
 
-/** Sends an event of the host to the page. */
-function host(win: Window, name: string, data?: unknown): void {
-	win.postMessage({ v: PROTOCOL, type: "event", name, data }, "*");
-}
-
 /** Reads the state of the page. */
 function state(win: Window): Promise<State> {
 	return new Promise((resolve) => {
@@ -147,31 +140,6 @@ function state(win: Window): Promise<State> {
 		win.postMessage({ cmd: "state" }, "*");
 	});
 }
-
-/** Runs the command of the page and gives the next `count` events that it sends to its parent. */
-function sent(win: Window, count: number, run: () => void, ms = 3000): Promise<Sent[]> {
-	return new Promise((resolve) => {
-		const got: Sent[] = [];
-		const on = (e: MessageEvent) => {
-			const d = e.data as { v?: string; type?: string; name?: string; data?: unknown } | null;
-			if (e.source !== win || d?.v !== PROTOCOL || d.type !== "event") return;
-			got.push({ got: d.name ?? "", data: d.data });
-			if (got.length < count) return;
-			clearTimeout(timer);
-			removeEventListener("message", on);
-			resolve(got);
-		};
-		const timer = setTimeout(() => {
-			removeEventListener("message", on);
-			resolve(got);
-		}, ms);
-		addEventListener("message", on);
-		run();
-	});
-}
-
-/** Waits for the events of the page or gives the ones that came in the wait: the absence of an event is a result too. */
-const quiet = (win: Window, run: () => void) => sent(win, 1, run, 400).then((got) => got);
 
 /** Waits until the state of the page passes the check. */
 async function shown(win: Window, check: (s: State) => boolean, ms = 10_000): Promise<State> {
@@ -211,9 +179,9 @@ describe("the picker of comment mode", () => {
 	it("a click posts comment.pick with the data-oid of the element, else its id, else its path, and the page does not get the click", async () => {
 		const win = await open();
 		const rows: [string, Record<string, unknown>, string][] = [
-			["[data-oid]", { oid: "cta-start", path: "body/main/button[1]" }, "Get started"],
-			["#by-id", { id: "by-id", path: "body/main/button[2]" }, "Skip"],
-			[".plain", { path: "body/main/button[3]" }, "Plain"],
+			["[data-oid]", { oid: "cta-start", path: "main > button:nth-of-type(1)" }, "Get started"],
+			["#by-id", { id: "by-id", path: "main > button:nth-of-type(2)" }, "Skip"],
+			[".plain", { path: "main > button:nth-of-type(3)" }, "Plain"],
 		];
 		for (const [sel, where, text] of rows) {
 			const [pick] = await sent(win, 1, () => win.postMessage({ cmd: "click", sel }, "*"));
@@ -236,7 +204,7 @@ describe("the picker of comment mode", () => {
 			prefix: "Revenue ",
 			suffix: " in Q4.",
 			element: expect.objectContaining({
-				path: "body/main/p",
+				path: "main > p",
 				tag: "p",
 				text: "Revenue grows 12% in Q4.",
 			}),
@@ -261,9 +229,9 @@ describe("the picker of comment mode", () => {
 		expect((await state(win)).clicks).toBe(1);
 	});
 
-	it("comment.pins draws one pin for each thread at the height of its anchor, and a click on a pin posts comment.focus", async () => {
+	it("comment.pins draws one pin for each thread at the height of its anchor, with a tag for a thread of an older version, and a click on a pin posts comment.focus", async () => {
 		const win = await open();
-		const anchor = { element: { path: "body/main/p", tag: "p" } };
+		const anchor = { element: { path: "main > p", tag: "p" } };
 		const pins = [
 			{
 				id: "c12",
@@ -275,6 +243,14 @@ describe("the picker of comment mode", () => {
 			{ id: "c15", n: 3, state: "addressed", anchor: { quote: "grows 12%" } },
 			// The page has no element with this data-oid: the thread has no pin here.
 			{ id: "c99", n: 3, state: "open", anchor: { element: { oid: "nope", tag: "x" } } },
+			// A thread of v2 whose anchor changed in v3: its pin has a tag, under the pin of the same height.
+			{
+				id: "c20",
+				n: 2,
+				state: "open",
+				anchor: { element: { oid: "cta-start", tag: "button" } },
+				match: { version: 3, status: "changed", changes: ["text"], check: "source" },
+			},
 		];
 		const [boxes] = await sent(win, 1, () => host(win, "comment.pins", { pins }));
 		expect(boxes?.got).toBe("comment.boxes");
@@ -284,10 +260,12 @@ describe("the picker of comment mode", () => {
 		expect(s.pins).toEqual([
 			["Comment 1, pending", "1", `${button - 29}px`, "", "absolute", "4px"],
 			["Comment 3, addressed", "✓", `${text - 29}px`, "", "absolute", "4px"],
+			["Comment 5, open, changed, from v2", "5", `${button - 29 + 26}px`, "", "absolute", "4px"],
 		]);
-		// The page has the elements of c12, of c13 by its path, and of c15. A thread whose element the page cannot find has no box.
+		expect(s.tags).toEqual([["from changed", "▲ from v2", `${button - 29 + 26 + 4}px`]]);
+		// The page has the elements of c12, of c13 by its path, of c15 and of c20. A thread whose element the page cannot find has no box.
 		const keys = Object.keys(data<{ boxes: Record<string, unknown> }>(boxes).boxes).sort();
-		expect(keys).toEqual(["c12", "c13", "c15"]);
+		expect(keys).toEqual(["c12", "c13", "c15", "c20"]);
 		const [focus] = await sent(win, 1, () => win.postMessage({ cmd: "click", sel: ".pin" }, "*"));
 		expect(focus).toEqual({ got: "comment.focus", data: { comment: "c12" } });
 		// The mode ends: the pins go.
@@ -352,7 +330,7 @@ describe("the picker of comment mode", () => {
 		});
 		expect(anchor.element).toEqual({
 			id: "hero",
-			path: "body/img",
+			path: "img",
 			tag: "img",
 			text: "",
 			box: { x, y, w: 600, h: 400 },
@@ -406,8 +384,8 @@ describe("the picker of comment mode", () => {
 		// The rows of the form are in the box. Their children are out: their parent is in the box.
 		// The form is out: its padding is not in the box.
 		expect(anchor.under?.map((u) => [u.path, u.tag, u.text, u.box])).toEqual([
-			["body/form/div[1]", "div", "", { x: fx, y: fy, w: aw, h: fh }],
-			["body/form/div[2]", "div", "Send", { x: ax, y: ay, w: aw, h: ad }],
+			["form > div:nth-of-type(1)", "div", "", { x: fx, y: fy, w: aw, h: fh }],
+			["form > div:nth-of-type(2)", "div", "Send", { x: ax, y: ay, w: aw, h: ad }],
 		]);
 		expect(anchor.image).toBeUndefined();
 	});
@@ -488,7 +466,10 @@ describe("the picker of comment mode", () => {
 			}),
 		);
 		const under = data<{ under: { path: string }[]; image?: unknown }>(onRows);
-		expect(under.under.map((u) => u.path)).toEqual(["body/form/div[1]", "body/form/div[2]"]);
+		expect(under.under.map((u) => u.path)).toEqual([
+			"form > div:nth-of-type(1)",
+			"form > div:nth-of-type(2)",
+		]);
 		expect(under.image).toBeUndefined();
 	});
 
@@ -509,7 +490,7 @@ describe("the picker of comment mode", () => {
 						fx: 412 / 1200,
 						fy: 0.12,
 					},
-					element: { path: "body/img", tag: "img" },
+					element: { path: "img", tag: "img" },
 				},
 			},
 			{
@@ -523,7 +504,7 @@ describe("the picker of comment mode", () => {
 				id: "c23",
 				n: 3,
 				state: "open",
-				anchor: { element: { path: "body/main/button[2]", tag: "button" } },
+				anchor: { element: { path: "main > button:nth-of-type(2)", tag: "button" } },
 			},
 		];
 		const [boxes] = await sent(win, 1, () => host(win, "comment.pins", { pins }));

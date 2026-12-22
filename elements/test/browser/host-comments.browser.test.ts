@@ -205,7 +205,7 @@ async function modeOn(h: Opened, shown: () => boolean): Promise<void> {
 }
 
 const picked = {
-	element: { oid: "cta-start", tag: "button", text: "Get started", path: "body/button" },
+	element: { oid: "cta-start", tag: "button", text: "Get started", path: "button" },
 };
 
 describe("comment mode of the host page", () => {

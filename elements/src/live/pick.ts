@@ -2,13 +2,22 @@
 // comment event, so their own budgets stay small. In comment mode a click posts comment.pick
 // with an element, or a pixel of a picture when the click is on one. A drag posts a region with
 // the elements under it. A loupe shows the pixels of a picture under the pointer. The pins of
-// the threads show in a layer that the styles of the page do not reach. A board answers the
-// probes and the regions of its canvas viewer, and gives a copy of its DOM for a crop.
+// the threads show in a layer that the styles of the page do not reach, at the place where the
+// page finds each anchor again. A board answers the probes and the regions of its canvas
+// viewer, and gives a copy of its DOM for a crop.
 import type { Rect } from "../canvas/camera";
-import type { Anchor, ElementAnchor, ImageBox, ImagePoint, Pin } from "../runtime/protocol";
+import type {
+	Anchor,
+	AnchorReport,
+	ElementAnchor,
+	ImageBox,
+	ImagePoint,
+	Pin,
+} from "../runtime/protocol";
 import type { ObjectFit } from "./image";
 import { imageBox, imagePixel } from "./image";
 import { Loupe } from "./loupe";
+import { locate, measure, relocate } from "./relocate";
 import { post } from "./sync";
 
 export type PickModule = typeof import("./pick");
@@ -19,6 +28,9 @@ const STYLE = `
 .pin span { display: block; transform: rotate(45deg); }
 .pin.addressed { background: var(--t-muted-foreground, #6b7280); }
 .pin:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.from { position: absolute; right: 32px; padding: 1px 6px; border-radius: 999px; background: var(--t-panel, #fff); color: var(--t-foreground, #333); box-shadow: 0 0 0 1px var(--t-border, #bbb); font: 11px/16px var(--t-font-sans, system-ui); white-space: nowrap; pointer-events: none; }
+/* A thread of an older version that changed has a triangle and a dashed edge; one that a page must still find has a ring. */
+.from.changed { border: 1px dashed var(--t-wait, #c98a00); }
 .rb { position: absolute; z-index: 1; box-sizing: border-box; border: 2px dashed var(--t-wait, #e9a21a); border-radius: 4px; background: color-mix(in oklch, var(--t-wait, #e9a21a) 12%, transparent); pointer-events: none; }
 `;
 
@@ -37,12 +49,15 @@ let down: { at: [number, number]; on: Element } | null = null;
 let box: HTMLElement | null = null;
 let dragged = false;
 let loupe: Loupe | null = null;
+/** The page sent its reports of the anchors: the host keeps the first ones. */
+let reported = false;
 
 /** The events of the host: the mode, the pins, and the probes and regions of the canvas viewer. */
 export function onComment(name: string, data: unknown): void {
 	const d = (data ?? {}) as Record<string, unknown>;
 	if (name === "comment.mode") mode(d.on === true);
 	else if (name === "comment.pins") setPins(Array.isArray(d.pins) ? (d.pins as Pin[]) : []);
+	else if (name === "comment.focus") focusPin(d.comment);
 	else if (name === "comment.probe") probe(d);
 	else if (name === "comment.region") {
 		// The box is in the pixels of the board. The picture is the one under its top left corner.
@@ -66,72 +81,28 @@ function pickable(el: Element | null): Element | null {
 	return el;
 }
 
-/** The anchor of an element: its data-oid, its id, a path from body, its tag, an excerpt of its text, and its box in pixels of the document. Each step of the path is the tag name, with its 1-based place among the siblings of that tag in brackets when there is more than one, for example `body/main/p[2]`. */
-export function locate(el: Element): ElementAnchor {
-	const r = el.getBoundingClientRect();
-	const oid = el.getAttribute("data-oid");
-	const path: string[] = [];
-	for (let cur: Element | null = el; cur && cur !== document.body; cur = cur.parentElement) {
-		const same = cur.parentElement
-			? [...cur.parentElement.children].filter((c) => c.localName === cur.localName)
-			: [cur];
-		path.unshift(same.length > 1 ? `${cur.localName}[${same.indexOf(cur) + 1}]` : cur.localName);
-	}
-	return {
-		...(oid ? { oid } : {}),
-		...(el.id ? { id: el.id } : {}),
-		path: ["body", ...path].join("/"),
-		tag: el.localName,
-		text: (el.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 80),
-		box: {
-			x: Math.round(r.left + scrollX),
-			y: Math.round(r.top + scrollY),
-			w: Math.round(r.width),
-			h: Math.round(r.height),
-		},
-	};
-}
-
-/** The element of an anchor: by its data-oid, by its id, then by its path. Null when the page has none. */
-export function find(doc: Document, a: ElementAnchor): Element | null {
-	if (a.oid) return doc.querySelector(`[data-oid="${CSS.escape(a.oid)}"]`);
-	if (a.id) return doc.getElementById(a.id);
-	// The steps of the path are the descendants in CSS, and the place of a step in brackets is nth-of-type.
-	try {
-		return a.path
-			? doc.querySelector(a.path.replace(/\[(\d+)\]/g, ":nth-of-type($1)").replaceAll("/", " > "))
-			: null;
-	} catch {
-		return null;
-	}
-}
-
-/** The first text node that holds the quote, in its block when the anchor names one. */
-function quoteNode(a: Anchor): Text | null {
-	const scope = (a.element && find(document, a.element)) || document.body;
-	const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
-	for (let n = walker.nextNode(); n; n = walker.nextNode())
-		if ((n.textContent ?? "").includes(a.quote ?? "")) return n as Text;
-	return null;
-}
-
-/** The rectangle of the place of an anchor in the viewport. A pin of a pixel sits on the pixel, and the rectangle of a pin of a region is the region. Null when the page has no such place. */
-function boxOf(a: Anchor): DOMRect | null {
+/** The rectangle of the place of an anchor in the viewport, at the element that the page finds again. A pin of a pixel sits on the pixel, and the rectangle of a pin of a region is the region. Null when the page has no such place. */
+function boxOf(a: Anchor, hint?: Anchor): DOMRect | null {
 	if (a.region)
 		return new DOMRect(a.region.x - scrollX, a.region.y - scrollY, a.region.w, a.region.h);
 	if (a.point) {
-		const r = a.element && find(document, a.element)?.getBoundingClientRect();
+		const r = (relocate(document, a, hint) as HTMLElement | null)?.getBoundingClientRect();
 		return r?.width
 			? new DOMRect(r.left + a.point.fx * r.width, r.top + a.point.fy * r.height, 1, 1)
 			: null;
 	}
-	if (a.element) return find(document, a.element)?.getBoundingClientRect() ?? null;
-	const n = a.quote ? quoteNode(a) : null;
-	if (!n) return null;
-	const r = document.createRange();
-	r.setStart(n, (n.textContent ?? "").indexOf(a.quote ?? ""));
-	r.setEnd(n, r.startOffset + (a.quote?.length ?? 0));
-	return r.getBoundingClientRect();
+	const r = relocate(document, a, hint);
+	return r instanceof Range ? r.getBoundingClientRect() : (r?.getBoundingClientRect() ?? null);
+}
+
+/** Scrolls the page to the pin of a comment and gives the pin the focus. A click on a card of the tray asks for it. */
+function focusPin(id: unknown): void {
+	const b =
+		layer &&
+		[...layer.querySelectorAll<HTMLButtonElement>(".pin")].find((p) => p.dataset.id === id);
+	if (!b) return;
+	b.focus({ preventScroll: true });
+	b.scrollIntoView({ block: "center" });
 }
 
 /** The text anchor of a selection: the quote, the 32 characters before it in its block and the 32 after it in the block where it ends, and the element of the block. Null when the selection has no text. */
@@ -296,7 +267,7 @@ function regionMark(doc: Document, r: Rect): HTMLElement {
 	return mark;
 }
 
-/** Draws one pin for each place of the threads in the layer at the right margin, at the height of its anchor. Pins of one height go down one under the other. A pin of a region sits at the top right corner of the region, and the region shows when the pin has the focus. A resolved thread has no pin. */
+/** Draws one pin for each place of the threads in the layer at the right margin, at the height of its anchor. Pins of one height go down one under the other. A pin of a region sits at the top right corner of the region, and the region shows when the pin has the focus. A resolved thread, and a thread whose anchor is missing in this version, has no pin. A thread of an older version has a tag with its version: a triangle and a dashed edge when its anchor changed, a ring while a page must still find it. */
 function draw(): void {
 	if (!layer) return;
 	const doc = layer.host.ownerDocument;
@@ -304,18 +275,27 @@ function draw(): void {
 	// How many pins are at each height already.
 	const taken = new Map<number, number>();
 	pins.forEach((pin, i) => {
-		const r = pin.state === "resolved" ? null : boxOf(pin.anchor);
+		const status = pin.match?.status;
+		if (pin.state === "resolved" || status === "missing") return;
+		const r = boxOf(pin.anchor, pin.match?.anchor);
 		if (!r || (r.width === 0 && r.height === 0)) return;
+		const num = pin.num ?? i + 1;
+		const changed = status === "changed";
+		const from = pin.match && pin.match.version !== pin.n ? `from v${pin.n}` : "";
 		const b = doc.createElement("button");
 		b.type = "button";
 		b.className = `pin ${pin.state}`;
 		b.dataset.id = pin.id;
-		b.setAttribute("aria-label", `Comment ${i + 1}, ${pin.state}`);
+		b.setAttribute(
+			"aria-label",
+			`Comment ${num}, ${pin.state}${changed ? ", changed" : ""}${from ? `, ${from}` : ""}`,
+		);
 		// The tip of the pin is 29 px under the top of its box: it sits on the top edge of the anchor.
 		const at = Math.round(r.top + scrollY);
 		const stack = taken.get(at) ?? 0;
 		taken.set(at, stack + 1);
-		b.style.top = `${at - 29 + stack * 26}px`;
+		const top = at - 29 + stack * 26;
+		b.style.top = `${top}px`;
 		if (pin.anchor.region) {
 			b.style.left = `${Math.round(r.right + scrollX)}px`;
 			b.style.right = "auto";
@@ -323,8 +303,15 @@ function draw(): void {
 			b.addEventListener("focus", () => layer?.append(mark));
 			b.addEventListener("blur", () => mark.remove());
 		}
+		if (from) {
+			const tag = doc.createElement("span");
+			tag.className = `from${changed ? " changed" : ""}`;
+			tag.textContent = `${changed ? "▲ " : status === "pending" ? "○ " : ""}${from}`;
+			tag.style.top = `${top + 4}px`;
+			parts.push(tag);
+		}
 		const glyph = doc.createElement("span");
-		glyph.textContent = pin.state === "addressed" ? "✓" : String(i + 1);
+		glyph.textContent = pin.state === "addressed" ? "✓" : String(num);
 		b.append(glyph);
 		b.addEventListener("click", (e) => {
 			e.stopPropagation();
@@ -335,16 +322,23 @@ function draw(): void {
 	layer.replaceChildren(...(css ? [css] : []), ...parts);
 }
 
-/** Shows the pins, and tells the canvas viewer the box of each element that the page has. */
+/** Shows the pins, tells the canvas viewer the box of each element that the page has, and sends the reports of the anchors that need a measure. The reports go one time for each load of the page: the host keeps the first. */
 function setPins(list: Pin[]): void {
 	pins = list;
 	draw();
 	const boxes: Record<string, { x: number; y: number; w: number; h: number }> = {};
+	const reports: AnchorReport[] = [];
 	for (const pin of list) {
-		const r = boxOf(pin.anchor);
+		const r = boxOf(pin.anchor, pin.match?.anchor);
 		if (r) boxes[pin.id] = { x: r.left, y: r.top + scrollY, w: r.width, h: r.height };
+		const report = measure(document, pin.anchor, pin.match, innerWidth);
+		if (report) reports.push({ ...report, comment_id: pin.id });
 	}
 	post("comment.boxes", { boxes });
+	if (reports.length > 0 && !reported) {
+		reported = true;
+		post("comment.anchored", { reports });
+	}
 }
 
 function mode(next: boolean): void {

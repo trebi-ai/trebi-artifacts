@@ -247,7 +247,7 @@ describe("comment mode of the canvas viewer", () => {
 		};
 		expect(data.anchor).toEqual({
 			board,
-			element: { oid: "cta", path: "body/button", tag: "button", text: "Go", box },
+			element: { oid: "cta", path: "button", tag: "button", text: "Go", box },
 		});
 		c.board.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, ...p }));
 		await wait(100);
@@ -349,7 +349,7 @@ describe("comment mode of the canvas viewer", () => {
 			h: 62,
 		});
 		expect(data.anchor.under).toEqual([
-			{ oid: "cta", path: "body/button", tag: "button", text: "Go", box },
+			{ oid: "cta", path: "button", tag: "button", text: "Go", box },
 		]);
 		// Out of comment mode, the same drag pans.
 		c.host.send("comment.mode", { on: false });
@@ -494,7 +494,7 @@ describe("comment mode of the canvas viewer", () => {
 			await until(async () => (await boardState(stage)).menuHidden === false);
 			const asked = hostEvents("comment.snapshot");
 			// The frame of Play picks: the menu is open on the screen, but not in its file.
-			const element = { path: "body/nav", tag: "nav" };
+			const element = { path: "nav", tag: "nav" };
 			stage.contentWindow?.postMessage(
 				{ cmd: "pick", data: { anchor: { element }, live: true } },
 				"*",

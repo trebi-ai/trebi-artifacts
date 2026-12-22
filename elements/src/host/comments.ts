@@ -83,11 +83,12 @@ export function tabCounts(t: Thread[]): Record<Tab, number> {
 	return counts;
 }
 
-/** One pin for each thread: the id, the version and the state of its root, and its anchor. */
+/** One pin for each thread: the id, the version and the state of its root, its anchor, and its number, which is the number of its card in the tray. */
 export function pins(t: Thread[]): Pin[] {
-	return t.map(({ root }) => ({
+	return t.map(({ root }, i) => ({
 		id: root.id,
 		n: root.version,
+		num: i + 1,
 		state: root.state,
 		anchor: root.anchor,
 	}));

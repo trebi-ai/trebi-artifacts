@@ -130,8 +130,8 @@ describe("threads of the review", () => {
 
 	it("makes one pin for each thread, with the version and the state of its root", () => {
 		const want: Pin[] = [
-			{ id: "c1", n: 3, state: "pending", anchor: { block: "a" } },
-			{ id: "c2", n: 4, state: "addressed", anchor: { block: "b" } },
+			{ id: "c1", n: 3, num: 1, state: "pending", anchor: { block: "a" } },
+			{ id: "c2", n: 4, num: 2, state: "addressed", anchor: { block: "b" } },
 		];
 		const t = threads([
 			comment("c1", { anchor: { block: "a" } }),

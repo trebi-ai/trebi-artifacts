@@ -125,7 +125,7 @@ export interface HostEventData {
 	"live.jump": { target?: string; board?: string };
 	/** Comment mode is on or off. On, the page takes the element, the text, the pixel or the region that the person picks. */
 	"comment.mode": { on: boolean };
-	/** One pin for each thread of the version on screen. `n` is the number of that version. */
+	/** One pin for each thread that can show on the page: a missing anchor has no pin. `n` is the version of the anchor. */
 	"comment.pins": { pins: Pin[] };
 	/** The canvas viewer to a board: the pointer is at this point of the board, in its pixels. `pick` asks for an anchor. `zoom` is the zoom of the canvas; the board keeps its screen size. */
 	"comment.probe": { x: number; y: number; pick?: boolean; zoom?: number };
@@ -174,6 +174,8 @@ export interface PageEventData {
 	"comment.under": { under: ElementAnchor[]; image?: ImageBox };
 	/** A frame answers `comment.snapshot`: the HTML of its DOM, or `skipped` when it is over `MAX_SNAPSHOT_BYTES`. */
 	"comment.snapshotted": { html?: string; skipped?: "too_large" };
+	/** A page, or the canvas viewer for a board, sends the anchors of the pins as it measured them. The host posts them to the comments route. */
+	"comment.anchored": { reports: AnchorReport[] };
 }
 
 /** The element that keeps the place of the reader across a change. `path` is a child-index path from `body`. */
@@ -361,6 +363,26 @@ export interface Anchor {
 	viewport?: Size;
 }
 
+/** Where the anchor of an older version stands in a version: `same`, `changed`, `missing`, or `pending` (a script builds the place, so a page must find it). */
+export type AnchorStatus = "same" | "changed" | "missing" | "pending";
+
+/** The place of an anchor of an older version in version `version`. `anchor` is the locator in that version; it is absent when the status is `missing`. `changes` holds `text`, `box`, `image` or `board`. `check` is `source` (the files of the version) or `layout` (a page measured it). */
+export interface AnchorMatch {
+	version: number;
+	status: AnchorStatus;
+	anchor?: Anchor;
+	changes?: string[];
+	check: "source" | "layout";
+}
+
+/** One anchor of a page as its browser measured it. */
+export interface AnchorReport {
+	comment_id: string;
+	status: AnchorStatus;
+	anchor?: Anchor;
+	changes?: string[];
+}
+
 /** A copy of the DOM of a page, or of a board, as it was on the screen at a comment. `board` is the path of that board. `viewport` is the size of the page frame. */
 export interface DOMSnapshot {
 	html: string;
@@ -392,6 +414,8 @@ export interface CommentRecord {
 	batch?: string;
 	/** The version that the answer of the agent names. */
 	addressed?: number;
+	/** Where the anchor stands in the version that the page shows. `version` is the origin of the comment. */
+	match?: AnchorMatch;
 	orphaned?: boolean;
 	/** The crop of the comment. A reply has none. */
 	crop?: CommentCrop;
@@ -450,17 +474,21 @@ export interface CommentChange {
 	revision: number;
 }
 
-/** One pin on the page: a thread of the version on screen. `n` is the number of that version. */
+/** One pin on the page: a thread and its anchor. `n` is the version of the anchor, `num` the number of the thread in the tray, and `match` the stored row of the anchor in the version on screen. */
 export interface Pin {
 	id: string;
 	n: number;
+	num: number;
 	state: CommentState;
 	anchor: Anchor;
+	match?: AnchorMatch;
 }
 
 export interface CommentsListArgs {
 	version?: number;
 	state?: CommentState;
+	/** Ask for the threads of each version, newest first. Each one has its `match`. */
+	all_versions?: boolean;
 }
 /** The result of `comments.list`, and the list of the comments route of the host page. `batches` are the batches that have open comments, oldest first. */
 export interface CommentsListResult {
