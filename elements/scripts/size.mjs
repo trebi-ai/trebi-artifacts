@@ -208,4 +208,22 @@ if (!existsSync(path.join(ssrDist, "chart.js"))) {
 	failed = true;
 } else report("ssr@1 chart.js", gz("chart.js", ssrDist), ssrLimit, 1);
 
+// The pack app@1. It imports elements@1 by URL, so its figure has its own code only.
+const appDist = path.join(root, "dist-app");
+const appBudgets = { "index.js": 24 * 1024 };
+for (const [entry, limit] of Object.entries(appBudgets)) {
+	if (!existsSync(path.join(appDist, entry))) {
+		console.log(`FAIL dist-app/${entry} is missing. Run pnpm build first.`);
+		failed = true;
+		continue;
+	}
+	const files = staticClosure(entry, appDist);
+	report(
+		`app@1 ${entry}`,
+		files.reduce((sum, f) => sum + gz(f, appDist), 0),
+		limit,
+		files.length,
+	);
+}
+
 process.exit(failed ? 1 : 0);

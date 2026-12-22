@@ -12,4 +12,5 @@ test-results/
 /vendor/
 elements/dist-react/
 elements/dist-ssr/
+elements/dist-app/
 elements/pack/

@@ -16,13 +16,15 @@
 		"noFallthroughCasesInSwitch": true,
 		"noUncheckedIndexedAccess": true,
 		"forceConsistentCasingInFileNames": true,
-		"jsx": "react-jsx"
+		"jsx": "react-jsx",
+		"paths": { "@trebi/elements": ["./src/index.ts"] }
 	},
 	"include": [
 		"src",
 		"test",
 		"scripts",
 		"kits",
+		"vite.app.config.ts",
 		"vite.config.ts",
 		"vite.react.config.ts",
 		"vite.ssr.config.ts",

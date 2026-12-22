@@ -12,6 +12,10 @@ import { TParam } from "./elements/t-param";
 import { TQuery } from "./elements/t-query";
 import { TTable } from "./elements/t-table";
 
+export { formatValue } from "./chart/format";
+export { resolveSource, TElement } from "./elements/base";
+export { TONES, type Tone, toneOf } from "./elements/tone";
+export { installDefaults } from "./runtime/theme";
 export * from "./runtime/trebi";
 export {
 	TAsk,
