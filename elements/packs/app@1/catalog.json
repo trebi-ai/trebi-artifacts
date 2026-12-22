@@ -1,0 +1,866 @@
+{
+	"v": 1,
+	"pack": "app@1",
+	"elements": [
+		{
+			"tag": "t-action",
+			"pack": "app@1",
+			"summary": "A plain action or link.",
+			"attributes": {
+				"href": "A relative path, a # link, or a web address. With it, the action is a link.",
+				"icon": "An icon name of the kit.",
+				"label": "The name for a screen reader, when the action shows only an icon.",
+				"disabled": "Present: the action is off.",
+				"variant": "The look of the action."
+			},
+			"events": [],
+			"slots": [
+				""
+			],
+			"parts": [
+				"control"
+			],
+			"example": {
+				"href": "#/history/new",
+				"icon": "plus",
+				"variant": "primary"
+			},
+			"schema": "schema/t-action.schema.json"
+		},
+		{
+			"tag": "t-app",
+			"pack": "app@1",
+			"summary": "The app shell: the navigation for three screen sizes, the header, and the detail pane. A hash #/<view>/<id> names the place.",
+			"attributes": {
+				"title": "The name of the app.",
+				"icon": "An icon name of the kit, before the name.",
+				"nav": "The views of the navigation.",
+				"theme": "The theme with no stored choice of the person."
+			},
+			"events": [
+				"route",
+				"theme"
+			],
+			"slots": [
+				"",
+				"actions",
+				"detail"
+			],
+			"parts": [
+				"skip",
+				"nav",
+				"nav-item",
+				"header",
+				"main",
+				"detail",
+				"back"
+			],
+			"example": {
+				"title": "Car care",
+				"nav": "[{\"id\":\"history\",\"label\":\"History\",\"icon\":\"list\"}]"
+			},
+			"schema": "schema/t-app.schema.json"
+		},
+		{
+			"tag": "t-board",
+			"pack": "app@1",
+			"summary": "Records by state: one column for each value of a choice field.",
+			"attributes": {
+				"records": "The record type.",
+				"where": "The filter of the records.",
+				"title-field": "The field of the title. The default is the title of the record.",
+				"subtitle-field": "The field of the second line.",
+				"href": "The link of one record. {id} stands for its id.",
+				"column-field": "A choice field.",
+				"columns": "The columns. The default is the options of the field.",
+				"sort": "The fields of the order. A leading - sorts down.",
+				"items": "Cards of the page itself, with no records."
+			},
+			"events": [
+				"open",
+				"move",
+				"moved"
+			],
+			"slots": [],
+			"parts": [
+				"board",
+				"column",
+				"column-heading",
+				"count",
+				"card",
+				"move"
+			],
+			"example": {
+				"records": "service",
+				"column-field": "kind",
+				"title-field": "car"
+			},
+			"schema": "schema/t-board.schema.json"
+		},
+		{
+			"tag": "t-calendar",
+			"pack": "app@1",
+			"summary": "Records by date: a month grid and an agenda by day.",
+			"attributes": {
+				"records": "The record type.",
+				"where": "The filter of the records.",
+				"title-field": "The field of the title. The default is the title of the record.",
+				"subtitle-field": "The field of the second line.",
+				"href": "The link of one record. {id} stands for its id.",
+				"date-field": "A date or datetime field.",
+				"end-field": "The field of the last day.",
+				"month": "The month that shows. The default is the month of today.",
+				"today": "The day of today, for tests.",
+				"mode": "auto shows only the agenda below 600 px of its own width.",
+				"week-start": "1 is Monday, 0 is Sunday.",
+				"items": "Entries of the page itself, with no records."
+			},
+			"events": [
+				"open",
+				"day",
+				"month"
+			],
+			"slots": [],
+			"parts": [
+				"header",
+				"prev",
+				"next",
+				"today-button",
+				"grid",
+				"row",
+				"weekday",
+				"day",
+				"item",
+				"agenda",
+				"agenda-day"
+			],
+			"example": {
+				"records": "service",
+				"date-field": "done_on",
+				"title-field": "kind",
+				"href": "#/service/{id}"
+			},
+			"schema": "schema/t-calendar.schema.json"
+		},
+		{
+			"tag": "t-cards",
+			"pack": "app@1",
+			"summary": "A grid of records as cards.",
+			"attributes": {
+				"records": "The record type.",
+				"where": "The filter of the records.",
+				"sort": "The fields of the order, with commas. A leading - sorts down.",
+				"term": "A search text.",
+				"title-field": "The field of the title. The default is the title of the record.",
+				"subtitle-field": "The field of the second line.",
+				"value-field": "The field at the end.",
+				"href": "The link of one record. {id} stands for its id.",
+				"page-size": "The records of one page.",
+				"empty-text": "The text with no record.",
+				"image-field": "The field of the picture.",
+				"min-width": "The least width of a card in pixels. Default 160."
+			},
+			"events": [
+				"open",
+				"load"
+			],
+			"slots": [],
+			"parts": [
+				"grid",
+				"card",
+				"image",
+				"title",
+				"subtitle",
+				"value",
+				"more"
+			],
+			"example": {
+				"records": "car",
+				"image-field": "photo",
+				"subtitle-field": "plate"
+			},
+			"schema": "schema/t-cards.schema.json"
+		},
+		{
+			"tag": "t-chat",
+			"pack": "app@1",
+			"summary": "The chat of an app. It needs capabilities.chat. Put it in t-app, outside the view sections, so that it stays when the view changes. --t-chat-height sets the height (default 600px; 100% to fill a view). Properties: data (any JSON value, sent with each message), busy (read only). Methods: send(text), stop(), newThread(). Events: chat-open {thread}, chat-turn {thread, turn, result}, chat-error {code, message}. Slots: empty (no message yet), header (before the pickers). The attribute title names a new thread.",
+			"attributes": {
+				"thread": "The id of a thread. Empty: the first message opens a new thread.",
+				"title": "The title of a new thread.",
+				"placeholder": "Default \"Ask a question\".",
+				"list": "Shows the list of threads.",
+				"harness": "The first choice of the AI.",
+				"model": "The first choice of the model.",
+				"effort": "The first choice of the effort.",
+				"pickers": "auto shows a picker when there is more than one choice. Default auto."
+			},
+			"events": [
+				"chat-open",
+				"chat-turn",
+				"chat-error"
+			],
+			"slots": [
+				"empty",
+				"header"
+			],
+			"parts": [],
+			"example": {
+				"list": "",
+				"placeholder": "Ask about your cars"
+			},
+			"schema": "schema/t-chat.schema.json"
+		},
+		{
+			"tag": "t-empty",
+			"pack": "app@1",
+			"summary": "The note of a place with nothing to show. The slot holds an action.",
+			"attributes": {
+				"icon": "An icon name of the kit.",
+				"heading": "The first line.",
+				"text": "The second line."
+			},
+			"events": [],
+			"slots": [
+				""
+			],
+			"parts": [
+				"box"
+			],
+			"example": {
+				"icon": "inbox",
+				"heading": "No cars yet"
+			},
+			"schema": "schema/t-empty.schema.json"
+		},
+		{
+			"tag": "t-list",
+			"pack": "app@1",
+			"summary": "A list of records, or of the items that the page gives.",
+			"attributes": {
+				"records": "The record type.",
+				"where": "The filter of the records.",
+				"sort": "The fields of the order, with commas. A leading - sorts down.",
+				"term": "A search text.",
+				"title-field": "The field of the title. The default is the title of the record.",
+				"subtitle-field": "The field of the second line.",
+				"value-field": "The field at the end.",
+				"href": "The link of one record. {id} stands for its id.",
+				"page-size": "The records of one page.",
+				"empty-text": "The text with no record.",
+				"meta-fields": "The fields of the small line.",
+				"group": "The field that groups the rows.",
+				"items": "Rows of the page itself, with no records."
+			},
+			"events": [
+				"open",
+				"load"
+			],
+			"slots": [],
+			"parts": [
+				"list",
+				"group",
+				"group-heading",
+				"row",
+				"title",
+				"subtitle",
+				"meta",
+				"value",
+				"more"
+			],
+			"example": {
+				"records": "service",
+				"sort": "-done_on",
+				"value-field": "cost",
+				"href": "#/history/{id}"
+			},
+			"schema": "schema/t-list.schema.json"
+		},
+		{
+			"tag": "t-record-form",
+			"pack": "app@1",
+			"summary": "A form that adds or changes one record. The field types give the inputs.",
+			"attributes": {
+				"records": "The record type.",
+				"record-id": "The record to change. With none, the form adds one.",
+				"fields": "The fields of the form, in order.",
+				"values": "Start values by field name.",
+				"submit-label": "The text of the save button. Default Save.",
+				"readonly": "Present: nothing changes.",
+				"ai": "Present: marks the start values as made by the AI."
+			},
+			"events": [
+				"saved",
+				"cancel",
+				"invalid"
+			],
+			"slots": [],
+			"parts": [
+				"form",
+				"field",
+				"label",
+				"input",
+				"hint",
+				"error",
+				"ai",
+				"actions"
+			],
+			"example": {
+				"records": "service",
+				"fields": "[\"car\",\"done_on\",{\"name\":\"cost\",\"label\":\"Price\"}]"
+			},
+			"schema": "schema/t-record-form.schema.json"
+		},
+		{
+			"tag": "t-record",
+			"pack": "app@1",
+			"summary": "The fields of one record.",
+			"attributes": {
+				"records": "The record type.",
+				"record-id": "The id of the record.",
+				"fields": "The fields that show. The default is all.",
+				"columns": "The columns. The default follows the width."
+			},
+			"events": [
+				"load",
+				"missing"
+			],
+			"slots": [],
+			"parts": [
+				"list",
+				"label",
+				"value"
+			],
+			"example": {
+				"records": "service",
+				"record-id": "rec_1"
+			},
+			"schema": "schema/t-record.schema.json"
+		},
+		{
+			"tag": "t-segment",
+			"pack": "app@1",
+			"summary": "A switch between a few values.",
+			"attributes": {
+				"items": "The choices.",
+				"value": "The value that is on.",
+				"label": "The name of the switch for a screen reader."
+			},
+			"events": [
+				"change"
+			],
+			"slots": [],
+			"parts": [
+				"group",
+				"item"
+			],
+			"example": {
+				"items": "[{\"value\":\"open\",\"label\":\"Open\"},{\"value\":\"done\",\"label\":\"Done\"}]",
+				"value": "open",
+				"label": "State"
+			},
+			"schema": "schema/t-segment.schema.json"
+		},
+		{
+			"tag": "t-sheet",
+			"pack": "app@1",
+			"summary": "A bottom sheet on a phone, and a centered dialog on a wider screen.",
+			"attributes": {
+				"open": "Present: the sheet shows.",
+				"heading": "The title of the sheet.",
+				"size": "full takes the full height."
+			},
+			"events": [
+				"close"
+			],
+			"slots": [
+				"",
+				"footer"
+			],
+			"parts": [
+				"dialog",
+				"header",
+				"close",
+				"body",
+				"footer"
+			],
+			"example": {
+				"heading": "Add a car"
+			},
+			"schema": "schema/t-sheet.schema.json"
+		},
+		{
+			"tag": "t-toast",
+			"pack": "app@1",
+			"summary": "One short message at a time. A script shows it: TToast.show(text, {tone, action, duration}).",
+			"attributes": {},
+			"events": [],
+			"slots": [],
+			"parts": [
+				"toast",
+				"action"
+			],
+			"example": {},
+			"schema": "schema/t-toast.schema.json"
+		},
+		{
+			"tag": "t-table",
+			"pack": "elements@1",
+			"summary": "The attributes of t-table: a table of a dataset, a query, the records of a type, or a route of an app. Set one of data, records, or src. The events are select {row}, and open {row, key} when the table has a key.",
+			"attributes": {
+				"data": "The name of a dataset or a query.",
+				"records": "The name of a record type of the app.",
+				"where": "The filter of the records.",
+				"src": "A relative URL of an app route. The table calls GET <src>?offset=&limit=&sort=&q= and expects {rows, total?, columns?}. A column is {name, type}.",
+				"columns": "A comma list of column names, or a JSON list of column objects. A value that starts with [ is JSON.",
+				"page-size": "The rows of one page. Default 100. Records and src allow at most 500.",
+				"search": "Shows the search box.",
+				"term": "The search text from outside the table.",
+				"sort": "A column name. A leading - sorts down.",
+				"key": "The column that names a row. Default id with records. It turns on keyboard open and data-row.",
+				"layout": "auto shows cards when the table is below 600 px wide. Default table.",
+				"name": "The name of the table for a t-param."
+			},
+			"events": [
+				"select",
+				"open",
+				"load"
+			],
+			"slots": [],
+			"parts": [
+				"content",
+				"state",
+				"skeleton",
+				"message",
+				"toolbar",
+				"scroll",
+				"head",
+				"body",
+				"row",
+				"cell",
+				"foot"
+			],
+			"example": {
+				"records": "service",
+				"columns": "done_on,kind,cost",
+				"layout": "auto"
+			},
+			"schema": "schema/t-table.schema.json"
+		},
+		{
+			"tag": "t-chart",
+			"pack": "elements@1",
+			"summary": "A chart of a dataset or of the records of an app. The spec is trebi-chart/1.",
+			"attributes": {
+				"data": "The name of a dataset or a query.",
+				"records": "The record type of an app. The rows are its records.",
+				"where": "Field or column to a value, a list of values, or {gte, lt}. It narrows the rows.",
+				"spec": "The chart spec. A child script of type application/json can hold it too.",
+				"option": "A raw ECharts option. It wins over the spec.",
+				"height": "A CSS height, or a number of pixels. Default 280px.",
+				"values": "The rows, in place of data."
+			},
+			"events": [
+				"draw"
+			],
+			"slots": [],
+			"parts": [
+				"frame",
+				"chart",
+				"state",
+				"skeleton",
+				"message"
+			],
+			"example": {
+				"records": "service",
+				"spec": "{\"mark\": \"bar\", \"x\": {\"field\": \"done_on\", \"timeUnit\": \"month\"}, \"y\": {\"field\": \"cost\", \"aggregate\": \"sum\"}}"
+			},
+			"schema": "schema/t-chart.schema.json"
+		},
+		{
+			"tag": "t-kpi",
+			"pack": "elements@1",
+			"summary": "One number of a dataset or of the records of an app. With no data and no records, the element text is the value.",
+			"attributes": {
+				"data": "The name of a dataset or a query.",
+				"records": "The record type of an app. The rows are its records.",
+				"where": "Field or column to a value, a list of values, or {gte, lt}. It narrows the rows.",
+				"value": "The aggregate, for example sum(cost). Default count().",
+				"value-of": "With trend: the newest period, or the sum of all periods. Default newest.",
+				"trend": "<time column>:<unit>. The unit is year, quarter, month, week, day or hour.",
+				"format": "money, pct, compact or number.",
+				"label": "The line above the value.",
+				"unit": "Smaller text after the value.",
+				"color": "The palette index or hex color of the trend line.",
+				"delta": "With a literal value: the change line.",
+				"tone": "With a literal value: the color of the change line.",
+				"spark": "With a literal value: the numbers of the trend line. A null is a gap."
+			},
+			"events": [
+				"draw"
+			],
+			"slots": [],
+			"parts": [
+				"content",
+				"state",
+				"skeleton",
+				"message",
+				"kpi",
+				"label",
+				"figure",
+				"value",
+				"unit",
+				"change",
+				"spark"
+			],
+			"example": {
+				"records": "service",
+				"value": "sum(cost)",
+				"value-of": "total",
+				"trend": "done_on:month",
+				"format": "money",
+				"label": "Spent this year"
+			},
+			"schema": "schema/t-kpi.schema.json"
+		}
+	],
+	"views": [
+		{
+			"type": "list",
+			"element": "t-list",
+			"summary": "A list of records. With columns, a table.",
+			"keys": {
+				"name": "The name in the navigation.",
+				"id": "The place in the address. Default: the name in lower case with -.",
+				"icon": "An icon of the kit.",
+				"record": "The record type.",
+				"sort": "The fields of the order, with commas. A leading - sorts down.",
+				"group": "The field that groups the rows. Not with columns.",
+				"columns": "The columns of a table.",
+				"where": "Field to a value, a list of values, or {gte, lt}."
+			},
+			"example": {
+				"type": "list",
+				"name": "History",
+				"record": "service",
+				"sort": "-done_on"
+			}
+		},
+		{
+			"type": "gallery",
+			"element": "t-cards",
+			"summary": "Records as cards with a picture.",
+			"keys": {
+				"name": "The name in the navigation.",
+				"id": "The place in the address. Default: the name in lower case with -.",
+				"icon": "An icon of the kit.",
+				"record": "The record type.",
+				"image": "The field of the picture.",
+				"sort": "The fields of the order, with commas. A leading - sorts down.",
+				"where": "Field to a value, a list of values, or {gte, lt}."
+			},
+			"example": {
+				"type": "gallery",
+				"name": "Cars",
+				"record": "car",
+				"image": "photo"
+			}
+		},
+		{
+			"type": "calendar",
+			"element": "t-calendar",
+			"summary": "Records by date.",
+			"keys": {
+				"name": "The name in the navigation.",
+				"id": "The place in the address. Default: the name in lower case with -.",
+				"icon": "An icon of the kit.",
+				"record": "The record type.",
+				"date": "The field of the day.",
+				"end": "The field of the last day.",
+				"where": "Field to a value, a list of values, or {gte, lt}."
+			},
+			"example": {
+				"type": "calendar",
+				"name": "Schedule",
+				"record": "service",
+				"date": "done_on"
+			}
+		},
+		{
+			"type": "board",
+			"element": "t-board",
+			"summary": "Records by state, with drag.",
+			"keys": {
+				"name": "The name in the navigation.",
+				"id": "The place in the address. Default: the name in lower case with -.",
+				"icon": "An icon of the kit.",
+				"record": "The record type.",
+				"column": "The choice field of the columns.",
+				"sort": "The fields of the order, with commas. A leading - sorts down.",
+				"where": "Field to a value, a list of values, or {gte, lt}."
+			},
+			"example": {
+				"type": "board",
+				"name": "Status",
+				"record": "service",
+				"column": "status"
+			}
+		},
+		{
+			"type": "chart",
+			"element": "t-chart",
+			"summary": "A chart of records, with number tiles.",
+			"keys": {
+				"name": "The name in the navigation.",
+				"id": "The place in the address. Default: the name in lower case with -.",
+				"icon": "An icon of the kit.",
+				"record": "The record type.",
+				"x": "A field, or <date field>:day|week|month|year.",
+				"y": "count(), or sum, avg, min, or max of a field.",
+				"series": "The field that splits the colors.",
+				"mark": "Default bar, and line for a date x with no unit of time.",
+				"kpis": "Number tiles above the chart.",
+				"where": "Field to a value, a list of values, or {gte, lt}."
+			},
+			"example": {
+				"type": "chart",
+				"name": "Spend",
+				"record": "service",
+				"x": "done_on:month",
+				"y": "sum(cost)"
+			}
+		},
+		{
+			"type": "form",
+			"element": "t-record-form",
+			"summary": "A form that adds one record.",
+			"keys": {
+				"name": "The name in the navigation.",
+				"id": "The place in the address. Default: the name in lower case with -.",
+				"icon": "An icon of the kit.",
+				"record": "The record type.",
+				"fields": "The fields of the form, in order."
+			},
+			"example": {
+				"type": "form",
+				"name": "New service",
+				"record": "service"
+			}
+		},
+		{
+			"type": "custom",
+			"element": "",
+			"summary": "A part of the app itself. The shell sets records and view on it.",
+			"keys": {
+				"name": "The name in the navigation.",
+				"id": "The place in the address. Default: the name in lower case with -.",
+				"icon": "An icon of the kit.",
+				"element": "The tag that the module defines.",
+				"module": "The relative path of the script in the app.",
+				"record": "The record type."
+			},
+			"example": {
+				"type": "custom",
+				"name": "Map",
+				"element": "car-map",
+				"module": "map.js"
+			}
+		}
+	],
+	"icons": [
+		"activity",
+		"alarm-clock",
+		"anchor",
+		"apple",
+		"armchair",
+		"award",
+		"baby",
+		"backpack",
+		"banknote",
+		"bath",
+		"battery-charging",
+		"bed",
+		"bell",
+		"bike",
+		"bird",
+		"book",
+		"book-open",
+		"bookmark",
+		"bot",
+		"boxes",
+		"brain",
+		"briefcase",
+		"brush",
+		"building",
+		"building-2",
+		"bus",
+		"cake",
+		"calculator",
+		"calendar",
+		"calendar-check",
+		"camera",
+		"car",
+		"carrot",
+		"cat",
+		"chart-column",
+		"chart-line",
+		"chart-pie",
+		"chef-hat",
+		"clipboard-check",
+		"clock",
+		"cloud-rain",
+		"coffee",
+		"cog",
+		"coins",
+		"compass",
+		"cooking-pot",
+		"credit-card",
+		"database",
+		"dog",
+		"dollar-sign",
+		"door-open",
+		"droplet",
+		"dumbbell",
+		"factory",
+		"file-text",
+		"film",
+		"fish",
+		"flag",
+		"flame",
+		"flask-conical",
+		"flower",
+		"folder",
+		"footprints",
+		"fuel",
+		"gamepad-2",
+		"gem",
+		"gift",
+		"globe",
+		"graduation-cap",
+		"guitar",
+		"hammer",
+		"hand-coins",
+		"handshake",
+		"headphones",
+		"heart",
+		"heart-pulse",
+		"hotel",
+		"house",
+		"inbox",
+		"key",
+		"lamp",
+		"landmark",
+		"laptop",
+		"layout-grid",
+		"leaf",
+		"library",
+		"lightbulb",
+		"list-todo",
+		"lock",
+		"luggage",
+		"mail",
+		"map",
+		"map-pin",
+		"medal",
+		"message-circle",
+		"moon",
+		"mountain",
+		"music",
+		"notebook-pen",
+		"package",
+		"paint-roller",
+		"palette",
+		"party-popper",
+		"paw-print",
+		"pencil",
+		"phone",
+		"piggy-bank",
+		"pill",
+		"pizza",
+		"plane",
+		"plug",
+		"receipt",
+		"recycle",
+		"refrigerator",
+		"repeat",
+		"rocket",
+		"salad",
+		"scale",
+		"school",
+		"scissors",
+		"shield",
+		"shield-check",
+		"ship",
+		"shirt",
+		"shopping-bag",
+		"shopping-basket",
+		"shopping-cart",
+		"shovel",
+		"smartphone",
+		"smile",
+		"snowflake",
+		"sofa",
+		"sprout",
+		"star",
+		"stethoscope",
+		"store",
+		"sun",
+		"tag",
+		"target",
+		"tent",
+		"thermometer",
+		"ticket",
+		"timer",
+		"tractor",
+		"train-front",
+		"trash-2",
+		"tree-deciduous",
+		"tree-palm",
+		"trophy",
+		"truck",
+		"tv",
+		"umbrella",
+		"user",
+		"users",
+		"utensils",
+		"video",
+		"wallet",
+		"warehouse",
+		"washing-machine",
+		"watch",
+		"waves",
+		"wheat",
+		"wifi",
+		"wine",
+		"wrench",
+		"zap",
+		"list",
+		"table",
+		"board",
+		"form",
+		"file",
+		"image",
+		"settings",
+		"search",
+		"plus",
+		"x",
+		"check",
+		"chevron-left",
+		"chevron-right",
+		"chevron-down",
+		"more",
+		"filter",
+		"sort",
+		"history",
+		"link",
+		"external-link",
+		"download",
+		"upload",
+		"refresh",
+		"info",
+		"warning",
+		"circle",
+		"circle-check",
+		"circle-x"
+	]
+}

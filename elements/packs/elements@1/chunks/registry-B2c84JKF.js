@@ -11,6 +11,11 @@ class h extends Error {
     super(`${e} at ${t}`), this.name = "ExprError", this.at = t;
   }
 }
+class D extends Error {
+  constructor() {
+    super("Too many records for this chart; add a where filter");
+  }
+}
 const S = {
   sum: "sum",
   count: "count",
@@ -20,22 +25,22 @@ const S = {
   max: "max",
   distinct: "distinct"
 }, E = /[A-Za-z_][A-Za-z0-9_.]*/y;
-function D(r) {
+function W(r) {
   let e = 0;
   const t = () => {
     for (; r[e] === " " || r[e] === "	"; ) e++;
-  }, n = (l) => {
+  }, n = (a) => {
     if (t(), r[e] === '"') {
       const c = r.indexOf('"', e + 1);
       if (c < 0) throw new h("The quote is not closed", e);
       const u = r.slice(e + 1, c);
-      if (u === "") throw new h(`Expected ${l}`, e);
+      if (u === "") throw new h(`Expected ${a}`, e);
       return e = c + 1, u;
     }
     E.lastIndex = e;
-    const a = E.exec(r);
-    if (!a) throw new h(`Expected ${l}`, e);
-    return e += a[0].length, a[0];
+    const l = E.exec(r);
+    if (!l) throw new h(`Expected ${a}`, e);
+    return e += l[0].length, l[0];
   }, s = n("a function name"), i = S[s.toLowerCase()];
   if (!i) throw new h(`Unknown function ${s}`, e - s.length);
   if (t(), r[e] !== "(") throw new h("Expected (", e);
@@ -44,13 +49,13 @@ function D(r) {
   if (r[e] !== ")" && (o.column = n("a column or )"), t()), r[e] !== ")") throw new h("Expected )", e);
   if (e++, !o.column && i !== "count") throw new h(`${i} needs a column`, e - 2);
   if (t(), e < r.length) {
-    const l = n("as");
-    if (l.toLowerCase() !== "as") throw new h("Expected as", e - l.length);
+    const a = n("as");
+    if (a.toLowerCase() !== "as") throw new h("Expected as", e - a.length);
     if (o.as = n("a name"), t(), e < r.length) throw new h("Unexpected text", e);
   }
   return o;
 }
-function W(r) {
+function P(r) {
   const e = [];
   let t = 0, n = !1, s = 0;
   for (let i = 0; i < r.length; i++) {
@@ -103,29 +108,29 @@ class F {
 }
 function M(r, e) {
   const t = e.groupBy ?? [], n = e.aggregates ?? [], s = /* @__PURE__ */ new Map(), i = (o) => {
-    const l = {};
-    for (const a of t) l[a] = o?.[a] ?? null;
-    return { keys: l, cells: n.map(() => new F()) };
+    const a = {};
+    for (const l of t) a[l] = o?.[l] ?? null;
+    return { keys: a, cells: n.map(() => new F()) };
   };
   for (const o of r) {
-    const l = JSON.stringify(t.map((c) => o[c] ?? null));
-    let a = s.get(l);
-    a || (a = i(o), s.set(l, a)), n.forEach((c, u) => {
-      a.cells[u]?.add(c.column ? o[c.column] : 1);
+    const a = JSON.stringify(t.map((c) => o[c] ?? null));
+    let l = s.get(a);
+    l || (l = i(o), s.set(a, l)), n.forEach((c, u) => {
+      l.cells[u]?.add(c.column ? o[c.column] : 1);
     });
   }
   return s.size === 0 && t.length === 0 && s.set("", i(void 0)), [...s.values()].map((o) => {
-    const l = { ...o.keys };
-    return n.forEach((a, c) => {
-      l[O(a)] = o.cells[c].result(a.fn, a.column);
-    }), l;
+    const a = { ...o.keys };
+    return n.forEach((l, c) => {
+      a[O(l)] = o.cells[c].result(l.fn, l.column);
+    }), a;
   });
 }
-const C = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})\.(\d+)(Z|[+-]\d{2}:\d{2})$/;
-function L(r) {
+const T = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})\.(\d+)(Z|[+-]\d{2}:\d{2})$/;
+function C(r) {
   if (typeof r == "number") return Number.isFinite(r) ? r * 1e3 : null;
   if (typeof r != "string") return null;
-  const e = C.exec(r);
+  const e = T.exec(r);
   if (e) {
     const n = Date.parse(`${e[1]}.${e[2].slice(0, 3).padEnd(3, "0")}${e[3]}`), s = Number(e[2].padEnd(6, "0").slice(3, 6));
     return Number.isNaN(n) ? null : n * 1e3 + s;
@@ -133,7 +138,7 @@ function L(r) {
   const t = Date.parse(r);
   return Number.isNaN(t) ? null : t * 1e3;
 }
-const I = /^(int64|float64|decimal\(\d+,\s*\d+\))$/;
+const L = /^(int64|float64|decimal\(\d+,\s*\d+\))$/;
 class $ {
   constructor(e) {
     this.columns = e;
@@ -151,10 +156,10 @@ class $ {
   key(e, t) {
     if (t == null) return null;
     const n = this.#e.get(e);
-    if (n === "date" || n === "timestamp") return L(t);
+    if (n === "date" || n === "timestamp") return C(t);
     if (n === "bool") return typeof t == "boolean" ? Number(t) : t === "true" ? 1 : 0;
     if (n === "string") return String(t);
-    if (n === void 0 || I.test(n)) {
+    if (n === void 0 || L.test(n)) {
       if (typeof t == "number") return t;
       if (typeof t == "boolean") return Number(t);
       const s = t.trim() === "" ? Number.NaN : Number(t);
@@ -179,7 +184,7 @@ class $ {
     return !0;
   }
 }
-function P(r, e) {
+function Q(r, e) {
   const t = new Set(Object.keys(r.where ?? {}));
   if (!!r.aggregates?.length || !!r.groupBy?.length) {
     for (const s of r.groupBy ?? []) t.add(s);
@@ -190,7 +195,7 @@ function P(r, e) {
   }
   return [...t];
 }
-function T(r, e) {
+function I(r, e) {
   const t = (n) => e.type(n) ?? "string";
   if (r.aggregates?.length || r.groupBy?.length) {
     const n = (r.groupBy ?? []).map((s) => ({ name: s, type: t(s) }));
@@ -206,18 +211,18 @@ function T(r, e) {
   }));
 }
 function U(r, e, t) {
-  let n = e.where ? r.filter((l) => t.matches(l, e.where)) : r;
+  let n = e.where ? r.filter((a) => t.matches(a, e.where)) : r;
   const s = !!e.aggregates?.length || !!e.groupBy?.length;
   if (s && (n = M(n, e)), e.orderBy?.length) {
-    const l = e.orderBy.map((a) => ({
-      name: a.replace(/^-/, ""),
-      sign: a.startsWith("-") ? -1 : 1
+    const a = e.orderBy.map((l) => ({
+      name: l.replace(/^-/, ""),
+      sign: l.startsWith("-") ? -1 : 1
     }));
-    n = [...n].sort((a, c) => {
-      for (const u of l) {
-        const b = +(t.key(u.name, a[u.name]) === null) - +(t.key(u.name, c[u.name]) === null);
+    n = [...n].sort((l, c) => {
+      for (const u of a) {
+        const b = +(t.key(u.name, l[u.name]) === null) - +(t.key(u.name, c[u.name]) === null);
         if (b !== 0) return b;
-        const N = t.compare(u.name, a[u.name], c[u.name]);
+        const N = t.compare(u.name, l[u.name], c[u.name]);
         if (N !== 0) return N * u.sign;
       }
       return 0;
@@ -226,7 +231,7 @@ function U(r, e, t) {
   const i = n.length;
   (e.offset || e.limit !== void 0) && (n = n.slice(e.offset ?? 0, e.limit === void 0 ? void 0 : (e.offset ?? 0) + e.limit));
   const o = e.columns;
-  return !s && o && (n = n.map((l) => Object.fromEntries(o.map((a) => [a, l[a] ?? null])))), { rows: n, total: i };
+  return !s && o && (n = n.map((a) => Object.fromEntries(o.map((l) => [l, a[l] ?? null])))), { rows: n, total: i };
 }
 const f = (r) => r !== null && typeof r == "object" && !Array.isArray(r);
 function m(r, e) {
@@ -241,7 +246,7 @@ const p = new $([]), w = (r) => Array.isArray(r) ? r : [r], k = (r) => r.length 
 function z(r, e, t) {
   if (f(e) && f(t)) {
     const n = {}, s = [e.gte, t.gte].filter((o) => o != null), i = [e.lt, t.lt].filter((o) => o != null);
-    return s.length && (n.gte = s.reduce((o, l) => p.compare(r, o, l) >= 0 ? o : l)), i.length && (n.lt = i.reduce((o, l) => p.compare(r, o, l) <= 0 ? o : l)), n;
+    return s.length && (n.gte = s.reduce((o, a) => p.compare(r, o, a) >= 0 ? o : a)), i.length && (n.lt = i.reduce((o, a) => p.compare(r, o, a) <= 0 ? o : a)), n;
   }
   if (f(e) || f(t)) {
     const [n, s] = f(e) ? [e, t] : [t, e];
@@ -301,7 +306,7 @@ class x extends B {
     this.#e.clear(), this.reader.forget?.(this.ds), this.dispatchEvent(new Event("change"));
   }
 }
-class Q extends B {
+class Z extends B {
   constructor(e) {
     super(), this.name = e;
   }
@@ -339,8 +344,8 @@ class Q extends B {
         orderBy: s.orderBy ?? u.orderBy
       });
     }
-    const o = await this.#o(), l = new $(o.columns), { rows: a, total: c } = U(o.rows, s, l);
-    return { ...o, columns: T(s, l), rows: a, total: c };
+    const o = await this.#o(), a = new $(o.columns), { rows: l, total: c } = U(o.rows, s, a);
+    return { ...o, columns: I(s, a), rows: l, total: c };
   }
   #o() {
     let e = this.#e.get("base");
@@ -354,7 +359,7 @@ class R {
   base;
   #e = null;
   #t() {
-    return this.#e ??= import("./hyparquet-DrVD8AnA.js").then((e) => new e.HyparquetReader(this.base)), this.#e;
+    return this.#e ??= import("./hyparquet-CmTdrH6E.js").then((e) => new e.HyparquetReader(this.base)), this.#e;
   }
   async index(e) {
     return (await this.#t()).index(e);
@@ -418,23 +423,25 @@ class g {
     };
   }
 }
-const Z = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
+const J = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
   __proto__: null,
   DataRegistry: g
 }, Symbol.toStringTag, { value: "Module" }));
 export {
   g as D,
   h as E,
-  Q,
+  Z as Q,
   _ as R,
   $ as S,
-  O as a,
-  M as b,
-  P as c,
+  D as T,
+  m as a,
+  O as b,
+  M as c,
   U as d,
-  T as o,
-  D as p,
-  Z as r,
-  W as s,
-  L as t
+  Q as e,
+  I as o,
+  W as p,
+  J as r,
+  P as s,
+  C as t
 };

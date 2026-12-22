@@ -1,4 +1,4 @@
-import { e as P, a as j, b as N, c as $, d as F, P as q, C as z, f as V, M as A, g as W } from "./protocol-DeqDdhyd.js";
+import { e as P, a as U, b as N, c as $, d as F, P as q, C as V, f as z, M as A, g as W } from "./protocol-DeqDdhyd.js";
 const J = ':root{--t-radius: 8px;--t-font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;--t-font-mono: ui-monospace, "SF Mono", Menlo, monospace}:root,:root[data-theme=dark]{color-scheme:dark;--t-background: oklch(.158 .007 258.4);--t-foreground: oklch(.944 .01 252.8);--t-panel: oklch(.19 .009 255.6);--t-muted: oklch(.216 .013 258.4);--t-muted-foreground: oklch(.668 .026 254);--t-text-faint: oklch(.61 .024 255);--t-accent: oklch(.246 .015 256.8);--t-accent-soft: oklch(.67 .174 270.6 / .2);--t-primary: oklch(.67 .174 270.6);--t-primary-foreground: oklch(.158 .007 258.4);--t-border: oklch(.237 .015 256.8);--t-border-strong: oklch(.282 .019 254.8);--t-border-soft: oklch(.198 .012 256.8);--t-run: oklch(.72 .15 235);--t-ok: oklch(.779 .165 157.3);--t-wait: oklch(.785 .146 73.8);--t-fail: oklch(.663 .193 22.3);--t-idle: oklch(.459 .025 252.7);--t-overlay-shadow: 0 8px 24px oklch(0 0 0 / .502);--t-chart-1: oklch(.7 .17 270);--t-chart-2: oklch(.8 .15 160);--t-chart-3: oklch(.72 .15 235);--t-chart-4: oklch(.82 .14 75);--t-chart-5: oklch(.68 .19 22);--t-chart-6: oklch(.8 .1 210);--t-chart-7: oklch(.7 .17 320);--t-chart-8: oklch(.82 .12 120)}:root[data-theme=light]{color-scheme:light;--t-background: oklch(.979 .003 264.5);--t-foreground: oklch(.206 .019 252.1);--t-panel: oklch(1 0 89.9);--t-muted: oklch(.963 .005 258.3);--t-muted-foreground: oklch(.505 .027 252.4);--t-text-faint: oklch(.54 .023 252.6);--t-accent: oklch(.933 .007 260.7);--t-accent-soft: oklch(.526 .199 268 / .133);--t-primary: oklch(.526 .199 268);--t-primary-foreground: oklch(1 0 89.9);--t-border: oklch(.941 .008 253.9);--t-border-strong: oklch(.911 .011 256.7);--t-border-soft: oklch(.955 .006 256);--t-run: oklch(.6 .16 240);--t-ok: oklch(.622 .133 162.3);--t-wait: oklch(.605 .135 65.7);--t-fail: oklch(.589 .197 22.3);--t-idle: oklch(.717 .021 250.5);--t-overlay-shadow: 0 8px 24px oklch(.208 .04 265.8 / .122);--t-chart-1: oklch(.52 .2 268);--t-chart-2: oklch(.62 .14 160);--t-chart-3: oklch(.55 .16 240);--t-chart-4: oklch(.64 .14 75);--t-chart-5: oklch(.57 .2 22);--t-chart-6: oklch(.62 .11 210);--t-chart-7: oklch(.55 .19 320);--t-chart-8: oklch(.63 .14 120)}@media(prefers-color-scheme:light){:root:not([data-theme=dark]){color-scheme:light;--t-background: oklch(.979 .003 264.5);--t-foreground: oklch(.206 .019 252.1);--t-panel: oklch(1 0 89.9);--t-muted: oklch(.963 .005 258.3);--t-muted-foreground: oklch(.505 .027 252.4);--t-text-faint: oklch(.54 .023 252.6);--t-accent: oklch(.933 .007 260.7);--t-accent-soft: oklch(.526 .199 268 / .133);--t-primary: oklch(.526 .199 268);--t-primary-foreground: oklch(1 0 89.9);--t-border: oklch(.941 .008 253.9);--t-border-strong: oklch(.911 .011 256.7);--t-border-soft: oklch(.955 .006 256);--t-run: oklch(.6 .16 240);--t-ok: oklch(.622 .133 162.3);--t-wait: oklch(.605 .135 65.7);--t-fail: oklch(.589 .197 22.3);--t-idle: oklch(.717 .021 250.5);--t-overlay-shadow: 0 8px 24px oklch(.208 .04 265.8 / .122);--t-chart-1: oklch(.52 .2 268);--t-chart-2: oklch(.62 .14 160);--t-chart-3: oklch(.55 .16 240);--t-chart-4: oklch(.64 .14 75);--t-chart-5: oklch(.57 .2 22);--t-chart-6: oklch(.62 .11 210);--t-chart-7: oklch(.55 .19 320);--t-chart-8: oklch(.63 .14 120)}}';
 function G(s, t = document.documentElement) {
   t.dataset.theme = s.mode, t.style.colorScheme = s.mode;
@@ -82,7 +82,7 @@ class K {
         e.timeoutMs
       ));
       const { transfer: g, keepalive: d } = e;
-      this.#e.send(j(t, r), { transfer: g, keepalive: d, signal: a.signal }).then(
+      this.#e.send(U(t, r), { transfer: g, keepalive: d, signal: a.signal }).then(
         (l) => this.#f(l),
         (l) => this.#g(r, (k) => k.reject(l))
       );
@@ -376,8 +376,8 @@ class ht {
     });
   }
 }
-const O = [1e3, 2e3, 4e3, 8e3, 15e3], lt = /* @__PURE__ */ new Set(["user", "assistant", "tool", "permission", "page_action"]);
-class dt {
+const O = [1e3, 2e3, 4e3, 8e3, 15e3], lt = /* @__PURE__ */ new Set(["user", "assistant", "tool", "permission", "page_action"]), dt = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (s) => s.toString(16)).join("-");
+class ut {
   constructor(t, e = w() ?? "") {
     this.bridge = t, this.base = e;
   }
@@ -394,7 +394,7 @@ class dt {
     return this.bridge.request({
       capability: "chat",
       method: "chat.send",
-      args: { thread: t, text: e, data: r.data, idempotency_key: r.key ?? crypto.randomUUID() }
+      args: { thread: t, text: e, data: r.data, idempotency_key: r.key ?? dt() }
     });
   }
   async interrupt(t) {
@@ -432,12 +432,12 @@ class dt {
       !i || !g() || (d(), n?.("closed"));
     }, k = () => {
       if (d(), u || g()) return;
-      const I = new URLSearchParams({ thread: t, after: String(c) }), m = new EventSource(`${this.base}${z}?${I}`);
+      const j = new URLSearchParams({ thread: t, after: String(c) }), m = new EventSource(`${this.base}${V}?${j}`);
       i = m, m.onopen = () => {
         a = 0, n?.("open");
-      }, m.addEventListener(V, (U) => {
+      }, m.addEventListener(z, (I) => {
         if (i !== m) return;
-        const b = JSON.parse(U.data);
+        const b = JSON.parse(I.data);
         b.seq > 0 && (c = b.seq), lt.has(b.type) ? h = !0 : (b.type === "result" || b.type === "error") && (h = !1), r(b), l();
       }), m.onerror = () => {
         i === m && (d(), n?.("retry"), o = setTimeout(k, O[Math.min(a++, O.length - 1)]));
@@ -495,7 +495,7 @@ class dt {
     });
   }
 }
-class ut {
+class gt {
   constructor(t) {
     this.bridge = t;
   }
@@ -509,7 +509,7 @@ class ut {
     });
   }
 }
-class gt {
+class pt {
   constructor(t) {
     this.bridge = t;
   }
@@ -529,7 +529,7 @@ class gt {
     })).assets;
   }
 }
-class pt {
+class ft {
   constructor(t) {
     this.bridge = t;
   }
@@ -549,7 +549,7 @@ class pt {
     });
   }
 }
-class ft {
+class mt {
   constructor(t) {
     this.bridge = t;
   }
@@ -564,9 +564,9 @@ function C(s) {
     t += String.fromCharCode(...s.subarray(e, e + 32768));
   return btoa(t);
 }
-const mt = 2e3, bt = 60, yt = 1024, wt = /password|secret|token|authorization|cookie|api[_-]?key/i;
+const bt = 2e3, yt = 60, wt = 1024, kt = /password|secret|token|authorization|cookie|api[_-]?key/i;
 let _ = null;
-const v = (s) => (t, e) => _?.write(s, t, e), kt = {
+const v = (s) => (t, e) => _?.write(s, t, e), vt = {
   debug: v("debug"),
   info: v("info"),
   warn: v("warn"),
@@ -575,17 +575,17 @@ const v = (s) => (t, e) => _?.write(s, t, e), kt = {
 function T(s) {
   return s.replace(/(_trebi\/records\/[^/]+\/)(?!aggregate$)[^/]+/, "$1:id").split("/").map((t) => /^(\d+|(?=.*\d).{8,})$/.test(t) ? ":id" : t).join("/");
 }
-function vt(s) {
+function Et(s) {
   try {
     const t = JSON.parse(
-      JSON.stringify(s, (e, r) => wt.test(e) ? "‹hidden›" : r)
+      JSON.stringify(s, (e, r) => kt.test(e) ? "‹hidden›" : r)
     );
-    return D(t) > yt ? { cut: !0 } : t;
+    return D(t) > wt ? { cut: !0 } : t;
   } catch {
     return { unreadable: !0 };
   }
 }
-function Et(s) {
+function _t(s) {
   for (const t of ["stack", "msg", "err", "url", "event"]) {
     let e = s[t];
     for (; e && D(s) > W; )
@@ -593,7 +593,7 @@ function Et(s) {
   }
   return s;
 }
-class _t {
+class Tt {
   // base is /apps/<name>/.
   constructor(t, e, r = window) {
     this.bridge = t, this.base = e, this.win = r;
@@ -634,7 +634,7 @@ class _t {
     typeof i == "string" ? a.msg = i : i !== void 0 && (o.msg = i);
     for (const [c, h] of Object.entries(o))
       h instanceof this.win.Error && (a.err = h.message, a.stack = h.stack, delete o[c]);
-    Object.keys(o).length > 0 && (a.fields = vt(o)), this.#c(a);
+    Object.keys(o).length > 0 && (a.fields = Et(o)), this.#c(a);
   }
   #n(t, e) {
     const { pathname: r, hash: n } = this.win.location, i = T(r) + T(n.split("?")[0] ?? "");
@@ -644,13 +644,13 @@ class _t {
   #i() {
     const t = Date.now();
     for (; this.#r.length > 0 && t - (this.#r[0] ?? t) >= 6e4; ) this.#r.shift();
-    return this.#r.length >= bt ? !1 : (this.#r.push(t), !0);
+    return this.#r.length >= yt ? !1 : (this.#r.push(t), !0);
   }
   #c(t) {
-    this.#t.push(Et(t)), this.#t.length >= A ? this.#a() : this.#o();
+    this.#t.push(_t(t)), this.#t.length >= A ? this.#a() : this.#o();
   }
   #o() {
-    this.#e ??= setTimeout(() => this.#a(), mt);
+    this.#e ??= setTimeout(() => this.#a(), bt);
   }
   #a(t = !1) {
     if (clearTimeout(this.#e), this.#e = void 0, this.#s > 0 && this.#i()) {
@@ -695,10 +695,10 @@ class _t {
     );
   }
 }
-const Tt = /^[a-z][a-z0-9_]{0,31}$/, y = /* @__PURE__ */ new Map(), Lt = {
+const Mt = /^[a-z][a-z0-9_]{0,31}$/, y = /* @__PURE__ */ new Map(), xt = {
   /** It returns a function that removes the action. */
   define(s, t) {
-    if (!Tt.test(s)) throw new Error(`bad page action name ${s}`);
+    if (!Mt.test(s)) throw new Error(`bad page action name ${s}`);
     if (y.has(s)) throw new Error(`the page action ${s} is already defined`);
     return y.set(s, t), () => {
       y.get(s) === t && y.delete(s);
@@ -719,7 +719,7 @@ const Tt = /^[a-z][a-z0-9_]{0,31}$/, y = /* @__PURE__ */ new Map(), Lt = {
     return { output: await e.run(t), undo: e.undo?.bind(e) };
   }
 };
-class Mt {
+class qt {
   protocol = q;
   #t;
   #r = /* @__PURE__ */ new Map();
@@ -764,7 +764,7 @@ class Mt {
   records(t) {
     const e = w();
     if (!e) return null;
-    const r = async () => (await import("./records-Xoqs8FpM.js")).recordsClient(e, t);
+    const r = async () => (await import("./records-BWQYvFhr.js")).recordsClient(e, t);
     return {
       list: async (n) => (await r()).list(n),
       get: async (n) => (await r()).get(n),
@@ -777,13 +777,13 @@ class Mt {
   async recordTypes() {
     const t = w();
     if (!t) throw new p("unavailable", "only an app page has records");
-    return (await import("./records-Xoqs8FpM.js")).recordTypes(t);
+    return (await import("./records-BWQYvFhr.js")).recordTypes(t);
   }
   live(t) {
     const e = w();
     if (!e) return null;
     let r = !1, n;
-    return import("./records-Xoqs8FpM.js").then((i) => {
+    return import("./records-BWQYvFhr.js").then((i) => {
       r || (n = i.live(e, t));
     }), {
       close() {
@@ -803,46 +803,46 @@ class Mt {
       case "ask":
         return new ht(e);
       case "downloads":
-        return new ut(e);
-      case "assets":
         return new gt(e);
-      case "comments":
+      case "assets":
         return new pt(e);
-      case "user":
+      case "comments":
         return new ft(e);
+      case "user":
+        return new mt(e);
       case "chat":
-        return new dt(e);
+        return new ut(e);
       case "log":
-        return kt;
+        return vt;
     }
     throw new p("not_declared", `unknown capability ${t}`);
   }
 }
-const qt = {
-  index: async (s) => (await import("./registry-BWO-glrF.js").then((t) => t.r)).DataRegistry.of().data.index(s),
-  rows: async (s, t) => (await import("./registry-BWO-glrF.js").then((e) => e.r)).DataRegistry.of().data.rows(s, t)
+const St = {
+  index: async (s) => (await import("./registry-B2c84JKF.js").then((t) => t.r)).DataRegistry.of().data.index(s),
+  rows: async (s, t) => (await import("./registry-B2c84JKF.js").then((e) => e.r)).DataRegistry.of().data.rows(s, t)
 };
-function St(s = window, t = {}) {
+function At(s = window, t = {}) {
   if (s.trebi) return s.trebi;
   H(s.document);
-  const e = new K(s), r = new Mt(e, { data: qt, ...t });
+  const e = new K(s), r = new qt(e, { data: St, ...t });
   s.trebi = r;
   const n = w();
-  n && new _t(e, n, s).start(), e.connect().catch(() => {
+  n && new Tt(e, n, s).start(), e.connect().catch(() => {
   });
   const i = () => {
     s.document.documentElement.getAttribute("data-trebi-ready") !== "manual" && r.ready();
   };
   return s.document.readyState === "complete" ? i() : s.addEventListener("load", i, { once: !0 }), r;
 }
-typeof window < "u" && St();
+typeof window < "u" && At();
 export {
   K as B,
-  Mt as T,
+  qt as T,
   p as a,
-  Lt as b,
+  xt as b,
   H as c,
   x as f,
-  St as i,
-  kt as l
+  At as i,
+  vt as l
 };

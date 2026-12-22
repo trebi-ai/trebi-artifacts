@@ -1,7 +1,7 @@
 {
 	"lib": "elements",
 	"major": "1",
-	"version": "1.32.0",
+	"version": "1.33.0",
 	"files": {
 		"assets/apple-touch-icon.png": {
 			"sha256": "fd3109714bf71bc8ef3d4c913de41059a1dd1bcd4077a24daf2eef9432f7a5dc",
@@ -122,11 +122,11 @@
 			"size": 3475,
 			"immutable": true
 		},
-		"chunks/duckdb-DFyWMofo.js": {
-			"sha256": "cc2ed158ebea4994a6e5958f6ca1bd47645c2c841ef061628145909a0f791a89",
-			"size": 57444,
+		"chunks/duckdb-wGvDUAvZ.js": {
+			"sha256": "ccdac12f2027334e050686d6515866ee08ffc92ced5132017440aa95e2ef3e47",
+			"size": 57445,
 			"immutable": true,
-			"raw_sha256": "0c18a0c40d09c5753f289c3b22c333cf3a003b1bd7c027e3b4d05bfb2d8a6d47",
+			"raw_sha256": "f697c853761cffbff942ea55280d065e99201e059766d146c3ba9420eacb899c",
 			"encoding": "gzip"
 		},
 		"chunks/el-CgTNz9X4.js": {
@@ -156,11 +156,18 @@
 			"size": 5924,
 			"immutable": true
 		},
-		"chunks/hyparquet-DrVD8AnA.js": {
-			"sha256": "9d3c6bc306c0780c3348adf4919a55ef7ae1672faef6f318d6fb523609043c15",
+		"chunks/hyparquet-CmTdrH6E.js": {
+			"sha256": "293191b858f161afb92335be8f9d93d3ae44f7675e5b94ae6937b71b8d1c5b0d",
 			"size": 25335,
 			"immutable": true,
-			"raw_sha256": "849ad27f443c77bf04133701bb0db7f810ee3566cca89746d9faa506a7b39fcc",
+			"raw_sha256": "39487162817466a2a221232af5e1209f94d024ae17d181d67ad03b77c96320fa",
+			"encoding": "gzip"
+		},
+		"chunks/index-SrEAi_Dk.js": {
+			"sha256": "8a7e3bab12f74b66bb0021d7381a6f3d00a0c4d9e39c6588ebb7277452927901",
+			"size": 42361,
+			"immutable": true,
+			"raw_sha256": "8c36a9415afae5158c058ba355d5ee872e9aec17c1bd03470c68c92eeb0069ad",
 			"encoding": "gzip"
 		},
 		"chunks/installSimple-Ba51iKHG.js": {
@@ -227,9 +234,14 @@
 			"size": 1175,
 			"immutable": true
 		},
-		"chunks/records-Xoqs8FpM.js": {
-			"sha256": "619a7b55dbad7e373995241341cd0d0159f00e312f11943bc1150ad3c0f8babd",
-			"size": 3072,
+		"chunks/records-BWQYvFhr.js": {
+			"sha256": "5ab2f0bc27981626bd6bab328666557572e5840d0ecef3fdd92b68486991ec53",
+			"size": 3088,
+			"immutable": true
+		},
+		"chunks/records-DmqvOpPG.js": {
+			"sha256": "e25424e4c1f94c2ee7ad658732bbdba6b88232cfe37f997e5ef988a9f1e386e9",
+			"size": 9584,
 			"immutable": true
 		},
 		"chunks/rect-DDkQ7HLJ.js": {
@@ -239,9 +251,9 @@
 			"raw_sha256": "b267f2558a2518aa6ef71405d5876dec4b226c33c4db90c6e5646c0debbd1052",
 			"encoding": "gzip"
 		},
-		"chunks/registry-BWO-glrF.js": {
-			"sha256": "5afebfaf86ad5ac4adb8f6eb8189e3756180c798ecf342573353a7346bc659ff",
-			"size": 14300,
+		"chunks/registry-B2c84JKF.js": {
+			"sha256": "3d3b7fc695cf79b72ba5a6330bedc314a02e6777a8905f35ba9051e01130d24b",
+			"size": 14439,
 			"immutable": true
 		},
 		"chunks/sectorHelper-Btf3MoaD.js": {
@@ -274,9 +286,9 @@
 			"size": 7029,
 			"immutable": true
 		},
-		"chunks/trebi-CGUn2O2O.js": {
-			"sha256": "44f5a3b57b4fd79dd6b87a2ae635a8efa5371dca7eeff7968b3097fc63e8f068",
-			"size": 29213,
+		"chunks/trebi-CGSO3P42.js": {
+			"sha256": "bf9eb94bfaecb198a34e2d99234320deb0007d78c97dc910e9d97b1083f432fc",
+			"size": 29298,
 			"immutable": true
 		},
 		"chunks/versions-DpqSsdhT.js": {
@@ -290,8 +302,8 @@
 			"immutable": false
 		},
 		"doc.js": {
-			"sha256": "2cce36196c8fbdabf612559f0db1552605ca8ea979452d182dccd0678ae5ba19",
-			"size": 6214,
+			"sha256": "02edb8a21e0a6c6595379cb206d05cbf15c93ac32892108431bbccba4a7789a2",
+			"size": 6230,
 			"immutable": false
 		},
 		"host.html": {
@@ -307,11 +319,9 @@
 			"encoding": "gzip"
 		},
 		"index.js": {
-			"sha256": "7332732da2746d9c1880776a7767a9b233539ae907432cea263ff9fad5326216",
-			"size": 37629,
-			"immutable": false,
-			"raw_sha256": "c3f705ac1a95e06431898a09c989bf4ad1a2421dbcc0582f3cc0e6c282da8faa",
-			"encoding": "gzip"
+			"sha256": "915174d877a86c41508e2a979d625637439dff7c534744f910097309cfb5faa9",
+			"size": 707,
+			"immutable": false
 		},
 		"live.js": {
 			"sha256": "68fa509ceb242ee03998eb3460799abe8c0ba4d519a7b8293cea93ecc462f987",
@@ -319,8 +329,8 @@
 			"immutable": false
 		},
 		"preload.json": {
-			"sha256": "5e8edd9d9a7592cd493a190558dfd44cbb63c5e36aaf7f31b879914d50bcd27b",
-			"size": 5286,
+			"sha256": "bacb48d6bc3551ccf6c52705a0f2146131225954ac3aa28b03e725e8da5f814d",
+			"size": 5333,
 			"immutable": false
 		},
 		"t-bars.schema.json": {
@@ -334,7 +344,7 @@
 			"immutable": false
 		},
 		"trebi.js": {
-			"sha256": "3397ef22fda396b2d2dfb3142f4a6f942ca8dbb9ed5830118632c08353e1fb66",
+			"sha256": "6ce6ab5d2cdf4a14d46c8623492133e36c43629ac6149f39db6bb4891b695cb8",
 			"size": 244,
 			"immutable": false
 		}

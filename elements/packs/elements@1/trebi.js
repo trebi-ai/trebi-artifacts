@@ -1,4 +1,4 @@
-import { B as s, a as o, T as e, b as t, i as l, l as g } from "./chunks/trebi-CGUn2O2O.js";
+import { B as s, a as o, T as e, b as t, i as l, l as g } from "./chunks/trebi-CGSO3P42.js";
 import "./chunks/protocol-DeqDdhyd.js";
 export {
   s as Bridge,

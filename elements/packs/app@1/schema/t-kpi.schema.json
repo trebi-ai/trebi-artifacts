@@ -1,0 +1,102 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://catalog.trebi.ai/schema/t-kpi.schema.json",
+	"title": "t-kpi",
+	"description": "One number of a dataset or of the records of an app. With no data and no records, the element text is the value.",
+	"type": "object",
+	"additionalProperties": false,
+	"properties": {
+		"data": {
+			"type": "string",
+			"description": "The name of a dataset or a query."
+		},
+		"records": {
+			"type": "string",
+			"description": "The record type of an app. The rows are its records."
+		},
+		"where": {
+			"type": "string",
+			"description": "Field or column to a value, a list of values, or {gte, lt}. It narrows the rows.",
+			"contentMediaType": "application/json",
+			"contentSchema": {
+				"type": "object"
+			}
+		},
+		"value": {
+			"type": "string",
+			"description": "The aggregate, for example sum(cost). Default count()."
+		},
+		"value-of": {
+			"type": "string",
+			"description": "With trend: the newest period, or the sum of all periods. Default newest.",
+			"enum": ["newest", "total"]
+		},
+		"trend": {
+			"type": "string",
+			"description": "<time column>:<unit>. The unit is year, quarter, month, week, day or hour."
+		},
+		"format": {
+			"type": "string",
+			"description": "money, pct, compact or number."
+		},
+		"label": {
+			"type": "string",
+			"description": "The line above the value."
+		},
+		"unit": {
+			"type": "string",
+			"description": "Smaller text after the value."
+		},
+		"color": {
+			"type": "string",
+			"description": "The palette index or hex color of the trend line."
+		},
+		"delta": {
+			"type": "string",
+			"description": "With a literal value: the change line."
+		},
+		"tone": {
+			"type": "string",
+			"description": "With a literal value: the color of the change line.",
+			"enum": ["good", "warn", "bad", "info", "neutral"]
+		},
+		"spark": {
+			"type": "string",
+			"description": "With a literal value: the numbers of the trend line. A null is a gap.",
+			"contentMediaType": "application/json",
+			"contentSchema": {
+				"type": "array",
+				"items": {
+					"type": ["number", "null"]
+				}
+			}
+		}
+	},
+	"examples": [
+		{
+			"records": "service",
+			"value": "sum(cost)",
+			"value-of": "total",
+			"trend": "done_on:month",
+			"format": "money",
+			"label": "Spent this year"
+		}
+	],
+	"x-events": {
+		"draw": "The number is on the screen."
+	},
+	"x-slots": [],
+	"x-parts": [
+		"content",
+		"state",
+		"skeleton",
+		"message",
+		"kpi",
+		"label",
+		"figure",
+		"value",
+		"unit",
+		"change",
+		"spark"
+	]
+}

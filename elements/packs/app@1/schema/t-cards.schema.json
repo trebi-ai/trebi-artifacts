@@ -1,0 +1,78 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://catalog.trebi.ai/schema/app/t-cards.schema.json",
+	"title": "t-cards",
+	"description": "A grid of records as cards.",
+	"type": "object",
+	"properties": {
+		"records": {
+			"type": "string",
+			"description": "The record type."
+		},
+		"where": {
+			"type": "string",
+			"description": "The filter of the records.",
+			"contentMediaType": "application/json",
+			"contentSchema": {
+				"type": "object"
+			}
+		},
+		"sort": {
+			"type": "string",
+			"description": "The fields of the order, with commas. A leading - sorts down."
+		},
+		"term": {
+			"type": "string",
+			"description": "A search text."
+		},
+		"title-field": {
+			"type": "string",
+			"description": "The field of the title. The default is the title of the record."
+		},
+		"subtitle-field": {
+			"type": "string",
+			"description": "The field of the second line."
+		},
+		"value-field": {
+			"type": "string",
+			"description": "The field at the end."
+		},
+		"href": {
+			"type": "string",
+			"description": "The link of one record. {id} stands for its id."
+		},
+		"page-size": {
+			"type": "string",
+			"description": "The records of one page.",
+			"pattern": "^[1-9][0-9]*$"
+		},
+		"empty-text": {
+			"type": "string",
+			"description": "The text with no record."
+		},
+		"image-field": {
+			"type": "string",
+			"description": "The field of the picture."
+		},
+		"min-width": {
+			"type": "string",
+			"description": "The least width of a card in pixels. Default 160.",
+			"pattern": "^[1-9][0-9]*$"
+		}
+	},
+	"additionalProperties": false,
+	"required": ["records"],
+	"examples": [
+		{
+			"records": "car",
+			"image-field": "photo",
+			"subtitle-field": "plate"
+		}
+	],
+	"x-events": {
+		"open": "{id, row}, cancelable",
+		"load": "{total}"
+	},
+	"x-slots": [],
+	"x-parts": ["grid", "card", "image", "title", "subtitle", "value", "more"]
+}

@@ -1,4 +1,4 @@
-import "./index.js";
+import "./chunks/index-SrEAi_Dk.js";
 const m = /\.(png|jpe?g|gif|webp|avif|svg|ico|bmp)$/i;
 class u {
   constructor(t, e) {

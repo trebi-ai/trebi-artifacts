@@ -1,0 +1,13 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://catalog.trebi.ai/schema/app/t-toast.schema.json",
+	"title": "t-toast",
+	"description": "One short message at a time. A script shows it: TToast.show(text, {tone, action, duration}).",
+	"type": "object",
+	"properties": {},
+	"additionalProperties": false,
+	"examples": [{}],
+	"x-events": {},
+	"x-slots": [],
+	"x-parts": ["toast", "action"]
+}

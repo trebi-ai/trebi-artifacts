@@ -1,0 +1,121 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "t-calendar",
+	"description": "Records by date: a month grid and an agenda by day.",
+	"type": "object",
+	"properties": {
+		"records": {
+			"type": "string",
+			"description": "The record type."
+		},
+		"where": {
+			"type": "string",
+			"description": "The filter of the records.",
+			"contentMediaType": "application/json",
+			"contentSchema": {
+				"type": "object"
+			}
+		},
+		"title-field": {
+			"type": "string",
+			"description": "The field of the title. The default is the title of the record."
+		},
+		"subtitle-field": {
+			"type": "string",
+			"description": "The field of the second line."
+		},
+		"href": {
+			"type": "string",
+			"description": "The link of one record. {id} stands for its id."
+		},
+		"date-field": {
+			"type": "string",
+			"description": "A date or datetime field."
+		},
+		"end-field": {
+			"type": "string",
+			"description": "The field of the last day."
+		},
+		"month": {
+			"type": "string",
+			"description": "The month that shows. The default is the month of today.",
+			"pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+		},
+		"today": {
+			"type": "string",
+			"description": "The day of today, for tests.",
+			"format": "date"
+		},
+		"mode": {
+			"type": "string",
+			"description": "auto shows only the agenda below 600 px of its own width.",
+			"enum": ["month", "agenda", "auto"],
+			"default": "auto"
+		},
+		"week-start": {
+			"type": "string",
+			"description": "1 is Monday, 0 is Sunday.",
+			"enum": ["0", "1"],
+			"default": "1"
+		},
+		"items": {
+			"type": "string",
+			"description": "Entries of the page itself, with no records.",
+			"contentMediaType": "application/json",
+			"contentSchema": {
+				"type": "array",
+				"items": {
+					"type": "object",
+					"properties": {
+						"key": {
+							"type": "string"
+						},
+						"date": {
+							"type": "string",
+							"format": "date"
+						},
+						"time": {
+							"type": "string"
+						},
+						"title": {
+							"type": "string"
+						},
+						"subtitle": {
+							"type": "string"
+						}
+					},
+					"required": ["key", "date", "title"],
+					"additionalProperties": false
+				}
+			}
+		}
+	},
+	"additionalProperties": false,
+	"examples": [
+		{
+			"records": "service",
+			"date-field": "done_on",
+			"title-field": "kind",
+			"href": "#/service/{id}"
+		}
+	],
+	"x-events": {
+		"open": "{id, row}",
+		"day": "{date}",
+		"month": "{month}"
+	},
+	"x-slots": [],
+	"x-parts": [
+		"header",
+		"prev",
+		"next",
+		"today-button",
+		"grid",
+		"row",
+		"weekday",
+		"day",
+		"item",
+		"agenda",
+		"agenda-day"
+	]
+}

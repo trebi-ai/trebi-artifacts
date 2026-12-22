@@ -11,9 +11,9 @@
 		],
 		"doc.js": [
 			"doc.js",
-			"index.js",
-			"chunks/registry-BWO-glrF.js",
-			"chunks/trebi-CGUn2O2O.js",
+			"chunks/index-SrEAi_Dk.js",
+			"chunks/registry-B2c84JKF.js",
+			"chunks/trebi-CGSO3P42.js",
 			"chunks/protocol-DeqDdhyd.js"
 		],
 		"host.js": [
@@ -22,8 +22,9 @@
 		],
 		"index.js": [
 			"index.js",
-			"chunks/registry-BWO-glrF.js",
-			"chunks/trebi-CGUn2O2O.js",
+			"chunks/index-SrEAi_Dk.js",
+			"chunks/registry-B2c84JKF.js",
+			"chunks/trebi-CGSO3P42.js",
 			"chunks/protocol-DeqDdhyd.js"
 		],
 		"live.js": [
@@ -32,7 +33,7 @@
 		],
 		"trebi.js": [
 			"trebi.js",
-			"chunks/trebi-CGUn2O2O.js",
+			"chunks/trebi-CGSO3P42.js",
 			"chunks/protocol-DeqDdhyd.js"
 		]
 	},
@@ -41,8 +42,8 @@
 			"chunks/markdown-jSTTYshm.js"
 		],
 		"data": [
-			"chunks/hyparquet-DrVD8AnA.js",
-			"chunks/registry-BWO-glrF.js"
+			"chunks/hyparquet-CmTdrH6E.js",
+			"chunks/registry-B2c84JKF.js"
 		],
 		"chart": [
 			"chunks/core-COOhmPC5.js",
@@ -56,8 +57,8 @@
 			"chunks/CoordinateSystem-DPDKRjj9.js"
 		],
 		"duckdb": [
-			"chunks/duckdb-DFyWMofo.js",
-			"chunks/registry-BWO-glrF.js"
+			"chunks/duckdb-wGvDUAvZ.js",
+			"chunks/registry-B2c84JKF.js"
 		],
 		"chart:line": [
 			"chunks/line-B51HKFPj.js",

@@ -1,0 +1,33 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://catalog.trebi.ai/schema/app/t-sheet.schema.json",
+	"title": "t-sheet",
+	"description": "A bottom sheet on a phone, and a centered dialog on a wider screen.",
+	"type": "object",
+	"properties": {
+		"open": {
+			"type": "string",
+			"description": "Present: the sheet shows."
+		},
+		"heading": {
+			"type": "string",
+			"description": "The title of the sheet."
+		},
+		"size": {
+			"type": "string",
+			"description": "full takes the full height.",
+			"enum": ["full"]
+		}
+	},
+	"additionalProperties": false,
+	"examples": [
+		{
+			"heading": "Add a car"
+		}
+	],
+	"x-events": {
+		"close": "{reason: button, escape, backdrop, or api}"
+	},
+	"x-slots": ["", "footer"],
+	"x-parts": ["dialog", "header", "close", "body", "footer"]
+}

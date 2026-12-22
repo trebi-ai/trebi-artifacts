@@ -1,0 +1,47 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://catalog.trebi.ai/schema/app/t-record.schema.json",
+	"title": "t-record",
+	"description": "The fields of one record.",
+	"type": "object",
+	"properties": {
+		"records": {
+			"type": "string",
+			"description": "The record type."
+		},
+		"record-id": {
+			"type": "string",
+			"description": "The id of the record."
+		},
+		"fields": {
+			"type": "string",
+			"description": "The fields that show. The default is all.",
+			"contentMediaType": "application/json",
+			"contentSchema": {
+				"type": "array",
+				"items": {
+					"type": "string"
+				}
+			}
+		},
+		"columns": {
+			"type": "string",
+			"description": "The columns. The default follows the width.",
+			"enum": ["1", "2"]
+		}
+	},
+	"additionalProperties": false,
+	"required": ["records", "record-id"],
+	"examples": [
+		{
+			"records": "service",
+			"record-id": "rec_1"
+		}
+	],
+	"x-events": {
+		"load": "{row}",
+		"missing": "The record is not there."
+	},
+	"x-slots": [],
+	"x-parts": ["list", "label", "value"]
+}

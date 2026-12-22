@@ -1,0 +1,41 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://catalog.trebi.ai/schema/app/t-action.schema.json",
+	"title": "t-action",
+	"description": "A plain action or link.",
+	"type": "object",
+	"properties": {
+		"href": {
+			"type": "string",
+			"description": "A relative path, a # link, or a web address. With it, the action is a link."
+		},
+		"icon": {
+			"type": "string",
+			"description": "An icon name of the kit."
+		},
+		"label": {
+			"type": "string",
+			"description": "The name for a screen reader, when the action shows only an icon."
+		},
+		"disabled": {
+			"type": "string",
+			"description": "Present: the action is off."
+		},
+		"variant": {
+			"type": "string",
+			"description": "The look of the action.",
+			"enum": ["primary", "ghost", "danger"]
+		}
+	},
+	"additionalProperties": false,
+	"examples": [
+		{
+			"href": "#/history/new",
+			"icon": "plus",
+			"variant": "primary"
+		}
+	],
+	"x-events": {},
+	"x-slots": [""],
+	"x-parts": ["control"]
+}
