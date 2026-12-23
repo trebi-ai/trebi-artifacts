@@ -16,7 +16,7 @@ import type { DataSource } from "../data/store";
 import type { Row, RowSet, Where } from "../data/types";
 import type { DataReader } from "../runtime/capabilities";
 import type { BlockImage } from "../runtime/protocol";
-import { allRows, dataTime, loadRecords, resolveSource } from "./base";
+import { allRows, dataTime, failureOf, loadRecords, resolveSource } from "./base";
 import { type Snapshottable, settled } from "./snapshot";
 
 type ChartInstance = Awaited<ReturnType<typeof initChart>>;
@@ -57,9 +57,6 @@ function json(text: string | null, what: string): unknown {
 /** The series form to load: the mark of the spec, or all forms for a raw option. */
 const formOf = (spec: ChartSpec | null, raw: unknown) =>
 	spec && !spec.option && !raw ? markOf(spec) : "all";
-
-const isOffline = (err: unknown) =>
-	err instanceof TypeError || (typeof navigator !== "undefined" && navigator.onLine === false);
 
 /**
  * A chart of a dataset. The spec is trebi-chart/1, in the spec attribute or in a child
@@ -254,8 +251,7 @@ export class TChart extends HTMLElement implements Snapshottable {
 			await this.#draw(gen);
 		} catch (err) {
 			if (gen !== this.#gen) return;
-			if (isOffline(err)) this.#show("offline", "You are offline");
-			else this.#show("error", err instanceof Error ? err.message : String(err));
+			this.#show(...failureOf(err));
 		}
 	}
 

@@ -242,7 +242,11 @@ describe("t-chart", () => {
 		expect(state?.textContent).toBe("Connection hubspot is not declared in trebi.json");
 	});
 
-	it("shows offline when the read fails on the network", async () => {
+	it.each([
+		[false, "offline", "You are offline", null],
+		[true, "error", "The page could not load its data.", "alert"],
+	])("shows a failed read with a network of %s as %s", async (online, state, text, role) => {
+		const spy = vi.spyOn(navigator, "onLine", "get").mockReturnValue(online);
 		const el = chartOf(exampleSpecs["bar-horizontal"], { data: "deals" });
 		el.reader = {
 			index: async () => ({}),
@@ -251,8 +255,11 @@ describe("t-chart", () => {
 			},
 		};
 		host.append(el);
-		await vi.waitFor(() => expect(stateOf(el)).toBe("offline"));
-		expect(el.shadowRoot?.querySelector('[part="state"]')?.getAttribute("role")).toBeNull();
+		await vi.waitFor(() => expect(stateOf(el)).toBe(state));
+		const shown = el.shadowRoot?.querySelector('[part="state"]');
+		expect(shown?.textContent).toBe(text);
+		expect(shown?.getAttribute("role")).toBe(role);
+		spy.mockRestore();
 	});
 
 	it("shows the errors of a bad spec", async () => {

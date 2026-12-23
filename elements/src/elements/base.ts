@@ -30,11 +30,14 @@ input, select { background: var(--t-background); border: 1px solid var(--t-borde
 :focus-visible { outline: 2px solid var(--t-primary); outline-offset: 1px; }
 `;
 
-export const isOffline = (err: unknown): boolean =>
-	err instanceof TypeError || (typeof navigator !== "undefined" && navigator.onLine === false);
-
 export const messageOf = (err: unknown): string =>
 	err instanceof Error ? err.message : String(err);
+
+/** The state and the text of a failed load. A failed request alone does not say offline. */
+export function failureOf(err: unknown): ["offline" | "error", string] {
+	if (navigator.onLine === false) return ["offline", "You are offline"];
+	return ["error", err instanceof TypeError ? "The page could not load its data." : messageOf(err)];
+}
 
 /** The time of the rows of a fast copy, when they are over a minute old. */
 export function dataTime(rs: RowSet): string {
@@ -203,8 +206,7 @@ export abstract class TElement extends HTMLElement {
 	}
 
 	protected fail(err: unknown): void {
-		if (isOffline(err)) this.show("offline", "You are offline");
-		else this.show("error", messageOf(err));
+		this.show(...failureOf(err));
 	}
 
 	protected show(state: State, message = ""): void {
