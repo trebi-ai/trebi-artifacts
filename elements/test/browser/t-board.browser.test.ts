@@ -57,6 +57,21 @@ describe("t-board", () => {
 		expect(all(el, "[part=count]").map((c) => c.textContent)).toEqual(["1", "1", "0"]);
 	});
 
+	it("a record with no value or an unknown value stays on the board", async () => {
+		server.items.service?.push(
+			record("service", "rec_2", { note: "Third" }),
+			record("service", "rec_3", { kind: "Wash", note: "Fourth" }),
+		);
+		const el = await board();
+		expect(columns(el).at(-1)).toEqual(["", ["rec_2", "rec_3"]]);
+		expect(all(el, "[part=column-heading]").at(-1)?.textContent).toContain("Not set");
+		(all(el, '[data-card="rec_2"] [part=move]')[0] as HTMLElement).click();
+		const offered = all(el, "button")
+			.filter((b) => b.closest("[popover]") || b.closest("t-sheet"))
+			.map((b) => b.textContent);
+		expect(offered).toEqual(["Oil", "Tires", "Brakes"]);
+	});
+
 	it("Move to… on a card changes the record and announces the move", async () => {
 		const el = await board();
 		const moved = new Promise<CustomEvent>((done) =>

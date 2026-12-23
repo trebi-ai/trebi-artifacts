@@ -404,6 +404,30 @@ describe("t-chart", () => {
 		}
 	});
 
+	it("records: a chart grouped by a link shows the titles", async () => {
+		const real = window.trebi;
+		const server = RecordsServer.start([
+			record("car", "c1", { name: "Civic" }),
+			record("car", "c2", { name: "Corolla" }),
+			record("service", "a", { kind: "Oil", car: "c1", cost: 100 }),
+			record("service", "b", { kind: "Oil", car: "c2", cost: 50 }),
+		]);
+		const spec = { mark: "bar", x: { field: "car" }, y: { field: "cost", aggregate: "sum" } };
+		let el: TChart | undefined;
+		try {
+			el = chartOf(spec, { records: "service" });
+			const done = drawn(el);
+			host.append(el);
+			await done;
+			const axis = instanceOf(el)?.getOption().xAxis as { data: string[] }[];
+			expect(axis[0]?.data).toEqual(["Civic", "Corolla"]);
+		} finally {
+			el?.remove();
+			server.stop();
+			window.trebi = real;
+		}
+	});
+
 	it("a legend of 9 items does not cover the plot at 390 px", async () => {
 		const values = Array.from({ length: 9 }, (_, i) => ({ k: `Category number ${i}`, v: i + 1 }));
 		for (const width of [390, 700]) {

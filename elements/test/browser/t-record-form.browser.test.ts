@@ -1,5 +1,5 @@
 import { userEvent } from "@vitest/browser/context";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../../src/app/index";
 import type { TRecordForm } from "../../src/app/t-record-form";
 import { cleanup, mount, ready, until } from "../helpers/page";
@@ -176,7 +176,7 @@ describe("t-record-form", () => {
 		const picker = await pickFile(el, "photo", photo());
 		expect([picker.accept, picker.getAttribute("capture")]).toEqual([
 			"image/jpeg,image/png,image/webp,image/gif",
-			"environment",
+			null,
 		]);
 		const src = await until(() => pictures[0]);
 		expect(src).toBe("_trebi/files/files/thing/01.jpg?thumb=256");
@@ -185,6 +185,22 @@ describe("t-record-form", () => {
 		expect(sent[0]?.init?.body).toHaveProperty("name", "my pump.jpg");
 		await el.submit();
 		expect(server.writes[0]?.body?.fields).toEqual({ photo: "files/thing/01.jpg" });
+	});
+
+	it("a phone takes a photo or chooses one", async () => {
+		const touch = vi
+			.spyOn(window, "matchMedia")
+			.mockReturnValue({ matches: true } as MediaQueryList);
+		const el = await form(`fields='["photo"]'`);
+		touch.mockRestore();
+		const box = input<HTMLElement>(el, "photo");
+		const picker = box.querySelector("input[type=file]") as HTMLInputElement;
+		const captures: (string | null)[] = [];
+		picker.click = () => void captures.push(picker.getAttribute("capture"));
+		const buttons = [...box.querySelectorAll("button")].filter((b) => !b.hidden);
+		for (const b of buttons) b.click();
+		expect(buttons.map((b) => b.textContent)).toEqual(["Take a photo", "Choose a photo"]);
+		expect(captures).toEqual(["environment", null]);
 	});
 
 	it("shows the 413 message", async () => {

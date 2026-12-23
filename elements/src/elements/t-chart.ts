@@ -1,5 +1,6 @@
 import {
 	CategoryColors,
+	CHANNELS,
 	type ChartSpec,
 	initChart,
 	loadChartModules,
@@ -15,7 +16,7 @@ import type { DataSource } from "../data/store";
 import type { Row, RowSet, Where } from "../data/types";
 import type { DataReader } from "../runtime/capabilities";
 import type { BlockImage } from "../runtime/protocol";
-import { allRows, dataTime, resolveSource } from "./base";
+import { allRows, dataTime, loadRecords, resolveSource } from "./base";
 import { type Snapshottable, settled } from "./snapshot";
 
 type ChartInstance = Awaited<ReturnType<typeof initChart>>;
@@ -279,7 +280,13 @@ export class TChart extends HTMLElement implements Snapshottable {
 		if (type) {
 			const source = resolveSource(this, type, { type, where });
 			this.#follow(source);
-			return allRows(await source.query({ ...queryFor(spec, true), copy: true }));
+			const rows = allRows(await source.query({ ...queryFor(spec, true), copy: true }));
+			const groups = CHANNELS.flatMap((c) => {
+				const e = spec[c];
+				return e && !e.aggregate ? [e.field] : [];
+			});
+			const { RecordsHub } = await loadRecords();
+			return RecordsHub.of(this.ownerDocument).named(type, rows, groups);
 		}
 		const name = this.getAttribute("data") ?? spec.data;
 		if (!name) throw new Error("The chart has no data: set the data attribute or data in the spec");

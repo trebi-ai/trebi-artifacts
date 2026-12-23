@@ -1,4 +1,4 @@
-import { b as _ } from "./index-DYf2EcIc.js";
+import { b as _ } from "./index-h1qMiwQU.js";
 import { d as k, f as B } from "./trebi-DcEavdlt.js";
 import { HyparquetReader as O } from "./hyparquet-bkZ-6zQv.js";
 import { S as R, d as x, o as $ } from "./registry-CERLozQD.js";

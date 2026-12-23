@@ -90,8 +90,8 @@
 			"raw_sha256": "33b5a687d1cf90a43e2f8f955505a8f87f0ace3987a8411843318fd47b83f10f",
 			"encoding": "gzip"
 		},
-		"chunks/copy-kI22Zxfc.js": {
-			"sha256": "b7b326bc58189e988efce77890307fda4b8937b4cc9a18243dbf4bff660515a4",
+		"chunks/copy-Dg70SHvI.js": {
+			"sha256": "547e081e5c781269ddec08f07be7860ab66749bf0888a9de16e0c39e9fcba852",
 			"size": 4111,
 			"immutable": true
 		},
@@ -168,11 +168,11 @@
 			"raw_sha256": "c18034c7d90b46d3b6824a3b010d74fafe34eefb3a64a34802583d5acaf9097b",
 			"encoding": "gzip"
 		},
-		"chunks/index-DYf2EcIc.js": {
-			"sha256": "79909f10cc855aa0054cf18dbe80461eb74dd16cdf9d32e4f6d1d68bc53724be",
-			"size": 42804,
+		"chunks/index-h1qMiwQU.js": {
+			"sha256": "b4d5f2dd8d9faaf86453db4ce8b7147b376eca830ecc00b55fcfa4ea43c239fc",
+			"size": 42889,
 			"immutable": true,
-			"raw_sha256": "81e5cc4962c036254ec34f8b985dab33d55c55ab47859639e79de82530f2c236",
+			"raw_sha256": "81787cef1be000b65493be79e29ec70f7e2b01c703e174742760ad29a9c23fb2",
 			"encoding": "gzip"
 		},
 		"chunks/installSimple-Ba51iKHG.js": {
@@ -239,9 +239,9 @@
 			"size": 1175,
 			"immutable": true
 		},
-		"chunks/records-K3FvSg_S.js": {
-			"sha256": "fb8ff977ecb8dcc2fed56ab50202aab4fec8236c3c579b3671d3e072da3ffaca",
-			"size": 10983,
+		"chunks/records-Dr9Ra5Sf.js": {
+			"sha256": "98848fd370ef50aa8d672567b6b130c327f0814514f8a7cd7b9afaa3f2ec1d21",
+			"size": 11716,
 			"immutable": true
 		},
 		"chunks/records-y2o9dxEs.js": {
@@ -307,7 +307,7 @@
 			"immutable": false
 		},
 		"doc.js": {
-			"sha256": "09896f35b728ff5bc68a69d901b884003f92a6020823642075614bcc7a705a26",
+			"sha256": "7e86994aee6c3667af97c7cee0103ee50202d2531af10244a5c7f3246e35b9b9",
 			"size": 6230,
 			"immutable": false
 		},
@@ -324,7 +324,7 @@
 			"encoding": "gzip"
 		},
 		"index.js": {
-			"sha256": "0cf804f58795a60dfb50e175c60f9743469f2500e23a0d1914ac76a8be30c392",
+			"sha256": "18237c4304406820e2bb62955b4baa417f4d3840bd3416cdeb544565f940ad61",
 			"size": 707,
 			"immutable": false
 		},
@@ -334,7 +334,7 @@
 			"immutable": false
 		},
 		"preload.json": {
-			"sha256": "98e2bc28ddbabaf0d92ad31ad1537eb8e27c56aa9000161255d8386626d8f7cc",
+			"sha256": "96cc3e660cc8970a067f485360b18656b186c2bcd39f0238d9346344c41adcd5",
 			"size": 5333,
 			"immutable": false
 		},

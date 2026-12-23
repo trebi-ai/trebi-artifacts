@@ -61,7 +61,7 @@
     "top": 40,
     "bottom": 8,
     "outerBoundsMode": "same",
-    "outerBoundsContain": "axisLabel"
+    "outerBoundsContain": "all"
   },
   "xAxis": {
     "axisLine": {

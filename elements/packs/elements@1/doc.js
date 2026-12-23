@@ -1,4 +1,4 @@
-import "./chunks/index-DYf2EcIc.js";
+import "./chunks/index-h1qMiwQU.js";
 const m = /\.(png|jpe?g|gif|webp|avif|svg|ico|bmp)$/i;
 class u {
   constructor(t, e) {

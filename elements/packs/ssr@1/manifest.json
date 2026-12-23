@@ -4,10 +4,10 @@
 	"version": "1.36.0",
 	"files": {
 		"chart.js": {
-			"sha256": "6a96d43b75b09cdd031dd05791fdb8cc0357f46f975249f257393f7e3187f273",
-			"size": 222602,
+			"sha256": "468e6e8ee16cce0efbe416802f5fbf6f7d68d76ea08fc8299aabf25d5afe618c",
+			"size": 222603,
 			"immutable": false,
-			"raw_sha256": "11eb2a16359ed192d63e8434a8068cb9a6d134ce767c2bd1672b49a8a7de3ea2",
+			"raw_sha256": "55e8dd6438ef92bed3a50287a7d11c594afb30f9ea9968637f324aea62d91adc",
 			"encoding": "gzip"
 		}
 	}

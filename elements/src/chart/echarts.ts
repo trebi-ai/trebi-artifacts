@@ -437,7 +437,7 @@ class OptionBuilder {
 			top: this.#top(legend) + extra,
 			bottom: 8,
 			outerBoundsMode: "same",
-			outerBoundsContain: "axisLabel",
+			outerBoundsContain: "all", // else an axis title is cut at the edge
 		};
 	}
 

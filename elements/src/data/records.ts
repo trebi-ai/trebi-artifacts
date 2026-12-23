@@ -135,6 +135,29 @@ export class RecordsHub extends EventTarget {
 		return out;
 	}
 
+	/** The rows with the title of its record in place of each link of these fields. */
+	async named(type: string, rs: RowSet, fields: string[]): Promise<RowSet> {
+		const links = (await this.type(type)).fields.filter(
+			(f) => f.type === "link" && f.to && fields.includes(f.name),
+		);
+		let rows = rs.rows;
+		for (const { name, to } of links) {
+			const ids = [...new Set(rows.flatMap((r) => (r[name] ? [String(r[name])] : [])))];
+			const found = await this.titles(to as string, ids);
+			// Two records with one title stay two values.
+			const names = new Map<string, string>();
+			const seen = new Map<string, number>();
+			for (const id of ids) {
+				const title = found.get(id) ?? id;
+				const n = (seen.get(title) ?? 0) + 1;
+				seen.set(title, n);
+				names.set(id, n > 1 ? `${title} (${n})` : title);
+			}
+			rows = rows.map((r) => (r[name] ? { ...r, [name]: names.get(String(r[name])) ?? null } : r));
+		}
+		return { ...rs, rows };
+	}
+
 	// The first listener opens the live connection of the page.
 	override addEventListener(
 		name: string,

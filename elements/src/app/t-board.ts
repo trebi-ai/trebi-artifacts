@@ -124,11 +124,18 @@ export class TBoard extends RecordsElement {
 		if (!this.current(gen)) return false;
 		this.watch(hub, [type.name, ...used.flatMap((f) => f.to ?? [])]);
 		const [title, subtitle] = names;
-		this.#columns = given ? JSON.parse(given) : by.options;
+		const options = by.options;
+		const column = (row: RecordRow) => {
+			const value = String(row[by.name] ?? "");
+			return options.includes(value) ? value : "";
+		};
+		this.#columns = given ? JSON.parse(given) : options;
+		// A record with no value, or with a value that the field does not have, still shows.
+		if (rows.some((row) => !column(row))) this.#columns = [...this.#columns, ""];
 		this.#rows = new Map(rows.map((r) => [r.id, r]));
 		this.#cards = rows.map((row) => ({
 			key: row.id,
-			column: String(row[by.name] ?? ""),
+			column: column(row),
 			title: (title && this.text(type, titles, row, title)) || row.title,
 			subtitle: subtitle ? this.text(type, titles, row, subtitle) : "",
 		}));
@@ -149,7 +156,7 @@ export class TBoard extends RecordsElement {
 				const heading = node(
 					"h3",
 					{ part: "column-heading", id: `column-${i}` },
-					`${name} `,
+					`${name || "Not set"} `,
 					this.span("count", String(mine.length)),
 				);
 				const list = node(
@@ -213,7 +220,7 @@ export class TBoard extends RecordsElement {
 	#choose(card: Card, button: HTMLElement): void {
 		const phone = matchMedia(`(max-width: ${PHONE_MAX}px)`).matches;
 		const choices = this.#columns
-			.filter((name) => name !== card.column)
+			.filter((name) => name && name !== card.column)
 			.map((name) => {
 				const b = node("button", { type: "button" }, name);
 				if (!phone) b.setAttribute("role", "menuitem");
@@ -362,7 +369,7 @@ export class TBoard extends RecordsElement {
 			const to = this.#dragging ? over?.dataset.column : undefined;
 			if (this.#dragging) this.#swallowClick();
 			drag.abort();
-			if (to !== undefined) void this.#move(card, to, false);
+			if (to) void this.#move(card, to, false); // "" is the column of no value
 		};
 		window.addEventListener("pointermove", move, { signal });
 		window.addEventListener("pointerup", up, { signal });

@@ -375,12 +375,22 @@ function upload(f: RecordFieldInfo, value: unknown, ctx: ControlContext): Contro
 		hidden: true,
 		accept: image ? IMAGES : (f.accept ?? []).map((k) => KINDS[k]).join(),
 	});
-	if (image) input.setAttribute("capture", "environment");
-	const verb = image && matchMedia(TOUCH).matches ? "Take" : "Choose";
-	const pick = el("button", {
-		type: "button",
-		textContent: image ? `${verb} a photo` : "Choose a file",
-	});
+	// With capture, a phone opens the camera and offers no photo library, so each gets a button.
+	const picker = (text: string, camera: boolean) => {
+		const button = el("button", { type: "button", textContent: text });
+		button.addEventListener("click", () => {
+			if (camera) input.setAttribute("capture", "environment");
+			else input.removeAttribute("capture");
+			input.click();
+		});
+		return button;
+	};
+	const pick = picker(image ? "Choose a photo" : "Choose a file", false);
+	const picks = image && matchMedia(TOUCH).matches ? [picker("Take a photo", true), pick] : [pick];
+	const lock = (on: boolean) => {
+		for (const b of picks) b.disabled = on;
+		busy = on;
+	};
 	const remove = el("button", { type: "button", textContent: "Remove" });
 	const progress = el("progress", { hidden: true });
 	progress.setAttribute("aria-label", "Upload");
@@ -397,7 +407,6 @@ function upload(f: RecordFieldInfo, value: unknown, ctx: ControlContext): Contro
 		draw();
 		box.dispatchEvent(new Event("input", { bubbles: true }));
 	};
-	pick.addEventListener("click", () => input.click());
 	remove.addEventListener("click", () => {
 		path = "";
 		changed();
@@ -408,7 +417,7 @@ function upload(f: RecordFieldInfo, value: unknown, ctx: ControlContext): Contro
 		// The same file can be picked again after a fault.
 		input.value = "";
 		if (!file) return;
-		busy = pick.disabled = true;
+		lock(true);
 		progress.hidden = false;
 		error.textContent = "";
 		try {
@@ -418,13 +427,13 @@ function upload(f: RecordFieldInfo, value: unknown, ctx: ControlContext): Contro
 		} catch (err) {
 			error.textContent = (err as Error).message;
 		} finally {
-			busy = pick.disabled = false;
+			lock(false);
 			progress.hidden = true;
 		}
 	});
 	draw();
 	box.append(shown);
-	if (!ctx.disabled) box.append(row(pick, remove), input, progress, error);
+	if (!ctx.disabled) box.append(row(...picks, remove), input, progress, error);
 	return {
 		node: box,
 		input: box,

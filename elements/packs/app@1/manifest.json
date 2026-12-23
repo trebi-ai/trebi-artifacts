@@ -22,11 +22,11 @@
 			"raw_sha256": "2b49ec5d163087df712fbb6091c8f9a39f8f6fe8c6b50d99c4589760a1f9fdec",
 			"encoding": "gzip"
 		},
-		"chunks/index-Bn7RE3Yg.js": {
-			"sha256": "2ea1995a89db9fbdf31d9513e2194a8c19cf7d4e5224dfce605f95248544864f",
-			"size": 34140,
+		"chunks/index-DqvKhJAI.js": {
+			"sha256": "0a55f08ed2c6cb47797ce035a2beb00941dfc1e16eafdb9377ed20e4638d5caf",
+			"size": 34243,
 			"immutable": true,
-			"raw_sha256": "b435c12cbf7177aab93011c79158203bbb15a4b7415456ed29d4f3345f38350d",
+			"raw_sha256": "0a21fbd51d6b8f2c1276dc9b37cb1d6304b4e1421cf34d0dcbf260c06a7a208a",
 			"encoding": "gzip"
 		},
 		"icons.json": {
@@ -37,7 +37,7 @@
 			"encoding": "gzip"
 		},
 		"index.js": {
-			"sha256": "9c567046d49930895252ae206a7764586ea0b8a72ca66f65e81548793dcefe86",
+			"sha256": "7de872703015ad95de413940d3381b9e5f7a3207efbcc1fe6835b4e6a25ce4df",
 			"size": 470,
 			"immutable": false
 		},
@@ -142,7 +142,7 @@
 			"immutable": false
 		},
 		"views.js": {
-			"sha256": "3757e4670be2feb0a14987619cb714724e571f98071bf11bbb98749eecdd1033",
+			"sha256": "ed284f4dc8df4ef7a0f6538347c1ef6a2ee20056905c44521850d41eabc4c6aa",
 			"size": 11684,
 			"immutable": false
 		}
