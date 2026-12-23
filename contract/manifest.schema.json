@@ -95,7 +95,20 @@
       "additionalProperties": false,
       "oneOf": [{"required": ["uv"]}, {"required": ["bun"]}],
       "properties": {
-        "bun": {"description": "Trebi runs its pinned Bun.", "type": "object", "additionalProperties": false},
+        "bun": {
+          "description": "Trebi runs its pinned Bun.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "recent": {
+              "description": "Package versions that the app needs before they are 3 days old.",
+              "type": "array",
+              "items": {"type": "string", "pattern": "^(@[a-z0-9._~-]+/)?[a-z0-9._~-]+@[0-9][0-9A-Za-z.+-]*$"},
+              "uniqueItems": true,
+              "maxItems": 10
+            }
+          }
+        },
         "uv": {
           "description": "The Python that uv installs for the app.",
           "type": "object",
