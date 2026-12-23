@@ -96,6 +96,8 @@ func TestParseManifest(t *testing.T) {
 		{"bad entry", `{"entry":"../x"}`, "manifest.entry"},
 		{"unknown field", `{"entry":"index.html","x":1}`, "manifest"},
 		{"not json", `{`, "manifest"},
+		{"an extra brace", `{"type":"doc"}}`, "manifest"},
+		{"a second value", `{"type":"doc"} {}`, "manifest"},
 		{"report", `{"type":"doc","report":{"subject":"Cars in {{.city}}","to":["ana@example.com"],"locale":"pt-BR","theme":{"accent":"#2563eb"}}}`, ""},
 		{"report on an app", `{"entry":"index.html","report":{}}`, "manifest.report"},
 		{"report bad to", `{"type":"doc","report":{"to":["not an address"]}}`, "manifest.report.to"},

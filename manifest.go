@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"mime"
 	"net/http"
@@ -116,6 +117,9 @@ func ParseManifest(data []byte) (*Manifest, []FieldError) {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&m); err != nil {
 		return nil, []FieldError{{Field: "manifest", Message: "is not valid: " + err.Error()}}
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return nil, []FieldError{{Field: "manifest", Message: "has text after the object"}}
 	}
 	// The keys that the manifest sets tell an absent block from an empty one.
 	var keys map[string]json.RawMessage
