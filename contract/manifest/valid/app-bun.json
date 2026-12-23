@@ -5,10 +5,17 @@
   "description": "Counts the pulses of the day",
   "entry": "web/index.html",
   "runtime": {
-    "deno": {}
+    "bun": {}
   },
+  "tools": [
+    {
+      "name": "pulse",
+      "script": "src/cli.ts",
+      "description": "Count one pulse"
+    }
+  ],
   "service": {
-    "script": "service/main.ts",
+    "script": "src/server.ts",
     "start": "always",
     "restart": "on-failure",
     "health": "/healthz",
