@@ -1,4 +1,4 @@
-import { C as r } from "./chunks/canvas-Yh7p5MAG.js";
+import { C as r } from "./chunks/canvas-Bi9aCJFF.js";
 export {
   r as CanvasViewer
 };
