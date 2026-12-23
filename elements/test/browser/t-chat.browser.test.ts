@@ -86,6 +86,31 @@ async function ask(el: TChat, text = "Which cars are late?") {
 }
 
 describe("t-chat", () => {
+	it("is hidden and starts nothing while the host has the agent panel", async () => {
+		let show = () => {};
+		const host = {
+			agent: true,
+			subscribe: (fn: () => void) => {
+				show = fn;
+				return () => {};
+			},
+		};
+		const fake = fakeChat({
+			"chat.options": () => ({ options: [option("claude", "Claude")], tools: "read" }),
+			"chat.open": () => thread,
+			"chat.history": () => ({ frames: history, next: 3 }),
+		});
+		fakeTrebi({ chat: fake.chat }, { host });
+		const el = mount('<t-chat thread="cth_1"></t-chat>').querySelector("t-chat") as TChat;
+		await new Promise((r) => setTimeout(r, 50));
+		expect(el.checkVisibility()).toBe(false);
+		expect(fake.sent).toEqual([]);
+		host.agent = false;
+		show();
+		await until(() => fake.sent.some((r) => r.method === "chat.history"));
+		expect(el.checkVisibility()).toBe(true);
+	});
+
 	it("shows the ready choices in the pickers, and none with pickers=none", async () => {
 		const el = await chat();
 		const selects = () => all(el, "select") as HTMLSelectElement[];

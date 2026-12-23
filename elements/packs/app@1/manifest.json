@@ -1,7 +1,7 @@
 {
 	"lib": "app",
 	"major": "1",
-	"version": "1.37.0",
+	"version": "1.38.0",
 	"files": {
 		"catalog.json": {
 			"sha256": "30c6286afd1660924c367cfb4a2d4c2b78088b5af22f8bd108c741708cc9d2b3",
@@ -22,11 +22,11 @@
 			"raw_sha256": "2b49ec5d163087df712fbb6091c8f9a39f8f6fe8c6b50d99c4589760a1f9fdec",
 			"encoding": "gzip"
 		},
-		"chunks/index-DqvKhJAI.js": {
-			"sha256": "0a55f08ed2c6cb47797ce035a2beb00941dfc1e16eafdb9377ed20e4638d5caf",
-			"size": 34243,
+		"chunks/index-3zak4SsN.js": {
+			"sha256": "2daffe6273b5158c51171781b73d2158b6cbd206391d69926d52ae80f1f02c0d",
+			"size": 34359,
 			"immutable": true,
-			"raw_sha256": "0a21fbd51d6b8f2c1276dc9b37cb1d6304b4e1421cf34d0dcbf260c06a7a208a",
+			"raw_sha256": "5951aecfb77cc7533deab0a564cf1cc6c8edc7df81c30ae4b28bc97529ef8c4c",
 			"encoding": "gzip"
 		},
 		"icons.json": {
@@ -37,7 +37,7 @@
 			"encoding": "gzip"
 		},
 		"index.js": {
-			"sha256": "7de872703015ad95de413940d3381b9e5f7a3207efbcc1fe6835b4e6a25ce4df",
+			"sha256": "44cb0252e2dfc8e7c12ff0f8fa2c470fe9e7a6d55f35b4d599fa0f3fccfab307",
 			"size": 470,
 			"immutable": false
 		},
@@ -142,7 +142,7 @@
 			"immutable": false
 		},
 		"views.js": {
-			"sha256": "ed284f4dc8df4ef7a0f6538347c1ef6a2ee20056905c44521850d41eabc4c6aa",
+			"sha256": "e11e818e985f01ad7d7fb0558381e343ac97cce545bb8937550d962eed308fdc",
 			"size": 11684,
 			"immutable": false
 		}

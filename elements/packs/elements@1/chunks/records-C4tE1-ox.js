@@ -1,5 +1,5 @@
-import { b as x } from "./index-h1qMiwQU.js";
-import { d as B, a as b } from "./trebi-DcEavdlt.js";
+import { b as x } from "./index-Dqday1FP.js";
+import { e as B, a as b } from "./trebi-B184cSWT.js";
 import { S as k, a as D, o as Y, T as $, d as T, b as C } from "./registry-CERLozQD.js";
 const I = "—", F = {
   DAILY: "day",
@@ -163,9 +163,9 @@ class v extends EventTarget {
     );
     let i = e.rows;
     for (const { name: o, to: u } of r) {
-      const d = [...new Set(i.flatMap((a) => a[o] ? [String(a[o])] : []))], h = await this.titles(u, d), p = /* @__PURE__ */ new Map(), m = /* @__PURE__ */ new Map();
-      for (const a of d) {
-        const g = h.get(a) ?? a, y = (m.get(g) ?? 0) + 1;
+      const h = [...new Set(i.flatMap((a) => a[o] ? [String(a[o])] : []))], d = await this.titles(u, h), p = /* @__PURE__ */ new Map(), m = /* @__PURE__ */ new Map();
+      for (const a of h) {
+        const g = d.get(a) ?? a, y = (m.get(g) ?? 0) + 1;
         m.set(g, y), p.set(a, y > 1 ? `${g} (${y})` : g);
       }
       i = i.map((a) => a[o] ? { ...a, [o]: p.get(String(a[o])) ?? null } : a);
@@ -249,31 +249,31 @@ class N extends EventTarget {
       ...s,
       { name: "created_at", type: "timestamp" },
       { name: "updated_at", type: "timestamp" }
-    ]), i = D(this.where, t.where), o = Z(i), u = { where: o ?? [], q: t.search }, d = (c, l, f) => ({
+    ]), i = D(this.where, t.where), o = Z(i), u = { where: o ?? [], q: t.search }, h = (c, l, f) => ({
       columns: f,
       rows: c,
       total: l,
       version: 0,
       asOf: (/* @__PURE__ */ new Date()).toISOString()
-    }), h = !!t.aggregates?.length || !!t.groupBy?.length, p = !h || !q(t) || Object.keys(t.buckets ?? {}).some(
+    }), d = !!t.aggregates?.length || !!t.groupBy?.length, p = !d || !q(t) || Object.keys(t.buckets ?? {}).some(
       (c) => !e.fields.some((l) => l.name === c && l.type === "date")
     );
     if (t.copy && p && o && e.count > z) {
-      this.#e ??= import("./copy-Dg70SHvI.js").then((l) => new l.RecordsCopy(e));
+      this.#e ??= import("./copy-8VT4p82y.js").then((l) => new l.RecordsCopy(e));
       const c = await (await this.#e).query({ ...t, where: i }, s);
       if (c) return c;
     }
-    if (!h) {
-      if (!o) return d([], 0, s);
+    if (!d) {
+      if (!o) return h([], 0, s);
       const c = t.orderBy?.slice(0, 3), { rows: l, total: f } = await this.#n({ ...u, sort: c }, t.offset ?? 0, t.limit);
-      return d(l, f, s);
+      return h(l, f, s);
     }
     const m = Y(t, r);
     if (!o || p) {
       const c = o ? await this.#n(u, 0) : { rows: [], more: !1 };
       if (c.more) throw new $();
       const l = x(c.rows, t.buckets), f = T(l, { ...t, where: void 0 }, r);
-      return d(f.rows, f.total, m);
+      return h(f.rows, f.total, m);
     }
     const a = t.aggregates ?? [], g = await this.hub.client(this.name).aggregate({
       ...u,
@@ -288,24 +288,24 @@ class N extends EventTarget {
         ...a.map((l) => [C(l), c.values[A(l)] ?? null])
       ])
     ), R = { orderBy: t.orderBy, limit: t.limit, offset: t.offset }, S = T(y, R, new k(m));
-    return d(S.rows, S.total, m);
+    return h(S.rows, S.total, m);
   }
   // The route has a cursor and no offset. An offset where the last read of this query stopped
   // goes on from there. Each other offset reads from the start.
   async #n(t, e, s = Q) {
-    const r = JSON.stringify(t), i = this.#t.get(r), o = e > 0 && i?.given === e ? i : null, u = this.hub.client(this.name), d = [];
-    let h = o?.cursor, p = o?.total, m = o ? 0 : e;
-    if (!o || h)
+    const r = JSON.stringify(t), i = this.#t.get(r), o = e > 0 && i?.given === e ? i : null, u = this.hub.client(this.name), h = [];
+    let d = o?.cursor, p = o?.total, m = o ? 0 : e;
+    if (!o || d)
       do {
         const a = await u.list({
           ...t,
-          limit: Math.min(H, m + s - d.length),
-          cursor: h,
-          count: !h
+          limit: Math.min(H, m + s - h.length),
+          cursor: d,
+          count: !d
         });
-        p ??= a.total, d.push(...a.items.slice(m).map(G)), m = Math.max(0, m - a.items.length), h = a.next_cursor;
-      } while (h && d.length < s);
-    return this.#t.set(r, { given: e + d.length, cursor: h, total: p }), { rows: d, total: p, more: !!h };
+        p ??= a.total, h.push(...a.items.slice(m).map(G)), m = Math.max(0, m - a.items.length), d = a.next_cursor;
+      } while (d && h.length < s);
+    return this.#t.set(r, { given: e + h.length, cursor: d, total: p }), { rows: h, total: p, more: !!d };
   }
   // A t-param does not filter records.
   setFilter() {

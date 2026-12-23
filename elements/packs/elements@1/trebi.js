@@ -1,10 +1,11 @@
-import { B as s, a as o, T as e, b as t, i as l, l as g } from "./chunks/trebi-DcEavdlt.js";
+import { B as i, a as o, T as t, b as e, c as n, i as c, l } from "./chunks/trebi-B184cSWT.js";
 import "./chunks/protocol-DeqDdhyd.js";
 export {
-  s as Bridge,
+  i as Bridge,
   o as BridgeError,
-  e as TrebiRuntime,
-  t as actions,
-  l as install,
-  g as log
+  t as TrebiRuntime,
+  e as actions,
+  n as connectHost,
+  c as install,
+  l as log
 };

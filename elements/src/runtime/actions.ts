@@ -11,6 +11,10 @@ export interface PageActionSpec {
 
 const NAME = /^[a-z][a-z0-9_]{0,31}$/;
 const defined = new Map<string, PageActionSpec>();
+const listeners = new Set<() => void>();
+const changed = () => {
+	for (const fn of listeners) fn();
+};
 
 export const actions = {
 	/** It returns a function that removes the action. */
@@ -18,9 +22,15 @@ export const actions = {
 		if (!NAME.test(name)) throw new Error(`bad page action name ${name}`);
 		if (defined.has(name)) throw new Error(`the page action ${name} is already defined`);
 		defined.set(name, action);
+		changed();
 		return () => {
-			if (defined.get(name) === action) defined.delete(name);
+			if (defined.get(name) === action && defined.delete(name)) changed();
 		};
+	},
+	/** Calls `fn` after each define and remove. It returns a function that stops it. */
+	subscribe(fn: () => void): () => void {
+		listeners.add(fn);
+		return () => listeners.delete(fn);
 	},
 	list(): PageActionDef[] {
 		return [...defined].map(([name, { title, description, input }]) => ({
