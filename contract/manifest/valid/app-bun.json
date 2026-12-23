@@ -5,7 +5,11 @@
   "description": "Counts the pulses of the day",
   "entry": "web/index.html",
   "runtime": {
-    "bun": {}
+    "bun": {
+      "recent": [
+        "hono@5.0.1"
+      ]
+    }
   },
   "tools": [
     {
