@@ -105,6 +105,8 @@ export class TChat extends KitElement {
 	#thread = "";
 	#busy = false;
 	#locked = false;
+	/** The host of the app page has its own chat. */
+	#away = false;
 	#stops: (() => void)[] = [];
 	#gen = 0;
 	#tools = new Map<string, HTMLElement>();
@@ -210,7 +212,18 @@ export class TChat extends KitElement {
 		this.#app()?.addEventListener("route", () => void this.#attach(), { signal });
 		this.#phone.addEventListener("change", () => delete this.dataset.dock, { signal });
 		this.#input.placeholder = this.getAttribute("placeholder") ?? "Ask a question";
-		void this.#start();
+		const host = window.trebi?.host;
+		const show = () => {
+			const was = this.#away;
+			this.#away = !!host?.agent;
+			// A page can hide its chat too, so change the attribute only for the host.
+			if (was || this.#away) this.hidden = this.#away;
+			if (this.#away) this.#reset();
+			else void this.#start();
+		};
+		const stop = host?.subscribe(show);
+		if (stop) signal.addEventListener("abort", stop);
+		show();
 	}
 
 	disconnectedCallback(): void {
@@ -228,7 +241,7 @@ export class TChat extends KitElement {
 
 	async send(text: string): Promise<void> {
 		const chat = this.#chat;
-		if (!chat || !text.trim() || this.#send.disabled) return;
+		if (!chat || this.#away || !text.trim() || this.#send.disabled) return;
 		const gen = this.#gen;
 		const bubble = this.#add(el("div", "user", text));
 		this.#sent.push(text);
@@ -312,6 +325,7 @@ export class TChat extends KitElement {
 
 	/** Shows the thread of the attribute, and follows it. */
 	async #load(): Promise<void> {
+		if (this.#away) return;
 		const chat = this.#chat as ChatCap;
 		const thread = this.getAttribute("thread") ?? "";
 		this.#reset();

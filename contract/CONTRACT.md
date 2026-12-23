@@ -168,6 +168,23 @@ Trebi serves a page of an app at the address of the app, `/apps/<name>/`. The pa
 - The page gets no host event: no `theme`, `params` or `access.changed`. The theme follows `prefers-color-scheme`. The events of the page reach nobody.
 - The runtime answers `downloads.save` with a download link. A file over 64 MiB gives `too_large`. Nobody can ask the person, so the fourth save in one minute gives `rate_limited`.
 
+### The app around an app page
+
+The compact app can frame an app page. The page then talks to its parent with `postMessage`. The `frame-ancestors` rule of the app page limits who the parent can be. Each message of the page has `trebi: "page"`, and each message of the host has `trebi: "host"`. The page takes a message from its parent only. The page sends to the origin `*`.
+
+| From | Message | Meaning |
+|---|---|---|
+| page | `{trebi: "page", type: "ready"}` | The page listens. The host answers with `hello` after each `ready`, also after a reload |
+| host | `{trebi: "host", type: "hello", agent}` | `agent` is true while the host shows its own chat with an agent. The host can send it again with a new value |
+| page | `{trebi: "page", type: "actions", view, actions}` | After each `hello`, each route change and each action change. `view` and `actions` have the shape of `chat.attach` |
+| host | `{trebi: "host", type: "run", call_id, name, input?}` | Run one page action |
+| page | `{trebi: "page", type: "result", call_id, ok, output?, error?, undo?}` | The answer of `run`. `undo` says that the page can undo the action. A failed action gives `ok: false` with `error` |
+| host | `{trebi: "host", type: "undo", call_id}` | Undo the action of that call. It has no answer |
+| host | `{trebi: "host", type: "reload"}` | The app has a new version. The page loads again and keeps its route. It waits while a `t-sheet` with a form is open |
+
+- While `agent` is true, `t-chat` is hidden. It starts no chat and no attach.
+- A reload removes the undo of the calls before it.
+
 ## Views page
 
 `views` shows an app with no page code. Trebi serves the static file `app@1/views.html` of the pack as the page of an app that has `views` and no `entry`. It puts the config at the marker `<!--trebi:app-->`, as one `<script type="application/json" id="trebi-app">` element. The text of the element escapes each `<` as `\u003c`. The config is `{title, icon?, views}`. `views` is the list of the description, and `app@1/schema/views.schema.json` owns its shape. A view has the id of its `id` key, or else its `name` in lower case with `-`. The page reads and writes records through the records routes of the app (see "App records").
