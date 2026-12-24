@@ -12,6 +12,7 @@ import {
 	type Capabilities,
 	type DataReader,
 } from "./capabilities";
+import { connectHost, type HostState } from "./host";
 import { log, PageLog } from "./log";
 import {
 	type CapabilityName,
@@ -27,6 +28,7 @@ import type { LiveHandle, LiveOptions, RecordsClient } from "./records";
 import { applyTheme, installDefaults, type ThemeRoot } from "./theme";
 
 export { actions, type PageActionSpec } from "./actions";
+export { connectHost, type HostState } from "./host";
 export type { LogCall } from "./log";
 export type {
 	ChatFrame,
@@ -53,6 +55,8 @@ export { Bridge, BridgeError, log };
 
 export interface Trebi {
 	readonly protocol: typeof PROTOCOL;
+	/** The app around an app page in a frame. Null on each other page. */
+	readonly host: HostState | null;
 	/** Returns null when the page did not declare the capability. */
 	use<N extends CapabilityName>(name: N): Promise<Capabilities[N] | null>;
 	theme(): ThemeEvent | null;
@@ -82,6 +86,7 @@ export interface TrebiOptions {
 
 export class TrebiRuntime implements Trebi {
 	readonly protocol = PROTOCOL;
+	host: HostState | null = null;
 	readonly #bridge: Bridge;
 	readonly #caps = new Map<CapabilityName, Capabilities[CapabilityName]>();
 	readonly #data?: DataReader;
@@ -227,7 +232,10 @@ export function install(win: Window = window, opts: TrebiOptions = {}): Trebi {
 	const trebi = new TrebiRuntime(bridge, { data: contentData, ...opts });
 	win.trebi = trebi;
 	const app = appBase();
-	if (app) new PageLog(bridge, app, win as Window & typeof globalThis).start();
+	if (app) {
+		new PageLog(bridge, app, win as Window & typeof globalThis).start();
+		if (win.parent !== win) trebi.host = connectHost(win);
+	}
 	// Start the handshake now, so the theme arrives before the first paint of most pages.
 	bridge.connect().catch(() => {});
 	const auto = () => {

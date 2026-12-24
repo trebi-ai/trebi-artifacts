@@ -358,10 +358,9 @@ export class CanvasViewer {
 		let res: Response;
 		try {
 			res = await fetch(new URL(src, this.#base));
-		} catch (err) {
-			if (err instanceof TypeError || navigator.onLine === false)
-				this.#setState("offline", "You are offline");
-			else this.#setState("error", String(err));
+		} catch {
+			if (navigator.onLine === false) this.#setState("offline", "You are offline");
+			else this.#setState("error", "The page could not load its data.");
 			return;
 		}
 		const text = await res.text();
