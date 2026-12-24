@@ -123,6 +123,7 @@
           "script": {"description": "The script of the tool: a TypeScript file under src/.", "type": "string", "pattern": "^src/[A-Za-z0-9_./-]+\\.ts$"},
           "description": {"description": "What the tool does, in at most 200 characters.", "type": "string", "minLength": 1, "maxLength": 200},
           "input": {"description": "The JSON Schema of the arguments of the tool.", "type": "object"},
+          "output": {"description": "The JSON Schema of what the tool gives back.", "type": "object"},
           "effect": {"description": "What the tool does to data. The default is write.", "enum": ["read", "write", "destructive"]}
         }
       }
