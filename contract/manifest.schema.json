@@ -93,7 +93,7 @@
       "description": "The runtime of the code of the app.",
       "type": "object",
       "additionalProperties": false,
-      "oneOf": [{"required": ["uv"]}, {"required": ["bun"]}],
+      "required": ["bun"],
       "properties": {
         "bun": {
           "description": "Trebi runs its pinned Bun.",
@@ -108,20 +108,11 @@
               "maxItems": 10
             }
           }
-        },
-        "uv": {
-          "description": "The Python that uv installs for the app.",
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["python"],
-          "properties": {
-            "python": {"description": "The major and minor version of Python, such as 3.12.", "type": "string", "pattern": "^3\\.[0-9]{1,2}$"}
-          }
         }
       }
     },
     "tools": {
-      "description": "The tools of the app. Each script is a TypeScript file under src/, or for Python an entry of [project.scripts] in pyproject.toml.",
+      "description": "The tools of the app. Each script is a TypeScript file under src/.",
       "type": "array",
       "items": {
         "type": "object",
@@ -129,7 +120,7 @@
         "required": ["name", "script", "description"],
         "properties": {
           "name": {"description": "The name of the tool: a to z, 0 to 9, and hyphens.", "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"},
-          "script": {"description": "The script of the tool: a TypeScript file under src/, or for Python an entry of [project.scripts].", "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_./-]{0,127}$"},
+          "script": {"description": "The script of the tool: a TypeScript file under src/.", "type": "string", "pattern": "^src/[A-Za-z0-9_./-]+\\.ts$"},
           "description": {"description": "What the tool does, in at most 200 characters.", "type": "string", "minLength": 1, "maxLength": 200},
           "input": {"description": "The JSON Schema of the arguments of the tool.", "type": "object"},
           "effect": {"description": "What the tool does to data. The default is write.", "enum": ["read", "write", "destructive"]}
@@ -142,7 +133,7 @@
       "additionalProperties": false,
       "required": ["script"],
       "properties": {
-        "script": {"description": "The script of the service: a TypeScript file under src/, or for Python an entry of [project.scripts].", "type": "string"},
+        "script": {"description": "The script of the service: a TypeScript file under src/.", "type": "string", "pattern": "^src/[A-Za-z0-9_./-]+\\.ts$"},
         "start": {"description": "always starts the service at the start of Trebi. on_demand starts it at the first request. The default is on_demand.", "enum": ["always", "on_demand"]},
         "idle_stop": {"description": "The wait before Trebi stops a service that nobody uses. The default is 30m.", "type": "string"},
         "restart": {"description": "When Trebi starts the service again after it stops. The default is on-failure.", "enum": ["on-failure", "always", "never"]},
