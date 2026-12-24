@@ -207,8 +207,26 @@ func (b *Browser) render(ctx context.Context, url string, shot func(*conn, strin
 // instance is one start of the browser, with its own profile.
 type instance struct {
 	c      *conn
-	stderr bytes.Buffer
+	stderr lockedText
 	close  func() // stops the browser and removes its profile
+}
+
+// lockedText is the text of a browser that can still write.
+type lockedText struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (l *lockedText) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.Write(p)
+}
+
+func (l *lockedText) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.String()
 }
 
 func (b *Browser) start(ctx context.Context) (*instance, error) {

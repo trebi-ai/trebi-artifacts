@@ -403,3 +403,15 @@ func TestInspectNoProbe(t *testing.T) {
 		t.Errorf("findings = %v, want %v: %+v", got, want, res.Pages)
 	}
 }
+
+// TestPDFReportsABrowserThatStops uses a script that still writes its errors when the pipe closes. Run it with -race.
+func TestPDFReportsABrowserThatStops(t *testing.T) {
+	script := filepath.Join(t.TempDir(), "browser")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\necho no display >&2\nsleep 0.2\nexec 3<&- 4>&-\nwhile :; do echo no display >&2; done\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, err := New(script, Options{}).PDF(t.Context(), "http://127.0.0.1:1/", artifacts.PrintOptions{})
+	if err == nil || !strings.Contains(err.Error(), "no display") {
+		t.Fatalf("err = %v, want the text of the browser", err)
+	}
+}
