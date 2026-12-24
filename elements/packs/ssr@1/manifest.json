@@ -1,7 +1,7 @@
 {
 	"lib": "ssr",
 	"major": "1",
-	"version": "1.38.0",
+	"version": "1.39.0",
 	"files": {
 		"chart.js": {
 			"sha256": "468e6e8ee16cce0efbe416802f5fbf6f7d68d76ea08fc8299aabf25d5afe618c",
