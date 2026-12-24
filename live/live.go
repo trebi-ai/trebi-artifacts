@@ -111,6 +111,19 @@ func scan(dir string) (map[string]fileState, error) {
 	return out, err
 }
 
+// tree gives the files of dir as JSON: path → a mark that changes with the file.
+func tree(dir string) ([]byte, error) {
+	files, err := scan(dir)
+	if err != nil {
+		return nil, err
+	}
+	marks := make(map[string]string, len(files))
+	for p, s := range files {
+		marks[filepath.ToSlash(p)] = fmt.Sprintf("%d-%d", s.size, s.mtime.UnixNano())
+	}
+	return json.Marshal(marks)
+}
+
 // frame is one event of a stream: its name and its data as JSON.
 type frame struct {
 	name string
@@ -118,21 +131,23 @@ type frame struct {
 }
 
 // Hub is the SSE stream of the changes of one folder. Each client gets each
-// Change and each timeline. A client that connects gets the last timeline first.
+// Change and each timeline. A client that connects gets the tree of the folder
+// and the last timeline first.
 type Hub struct {
+	dir     string
 	mu      sync.Mutex
 	clients map[chan frame]struct{}
 	// last is the JSON of the last timeline, or nil.
 	last []byte
 }
 
-// NewHub makes an empty hub.
-func NewHub() *Hub {
-	return &Hub{clients: map[chan frame]struct{}{}}
+// NewHub makes an empty hub of the folder dir.
+func NewHub(dir string) *Hub {
+	return &Hub{dir: dir, clients: map[chan frame]struct{}{}}
 }
 
-// ServeHTTP answers one SSE stream. It writes ": connected", then the last
-// timeline as "event: timeline" when the hub has one, then one event for each
+// ServeHTTP answers one SSE stream. It writes ": connected", then the files of
+// the folder as "event: tree" when it can read them, then the last timeline as "event: timeline" when the hub has one, then one event for each
 // Send and each SendTimeline. It ends when the request ends.
 func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)
@@ -159,6 +174,10 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}()
 	_, _ = fmt.Fprint(w, ": connected\n\n")
 	flusher.Flush()
+	if raw, err := tree(h.dir); err == nil {
+		_, _ = fmt.Fprintf(w, "event: tree\ndata: %s\n\n", raw)
+		flusher.Flush()
+	}
 	if last != nil {
 		_, _ = fmt.Fprintf(w, "event: timeline\ndata: %s\n\n", last)
 		flusher.Flush()

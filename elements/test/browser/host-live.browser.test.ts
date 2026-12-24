@@ -11,7 +11,7 @@ import {
 	waitFor,
 	writePage,
 } from "../helpers/live";
-import { pushFiles } from "../helpers/reload";
+import { pushFiles, setTree, streaming } from "../helpers/reload";
 
 // The public host page of the module with a change stream: a plain page keeps its place when its
 // files change, the Updated pill tells what changed, and a change of trebi.json loads the host
@@ -74,6 +74,28 @@ describe("host page live changes", () => {
 		await new Promise((r) => setTimeout(r, 1200));
 		expect(h.page()).toBe(first);
 		expect((await probe(h.win)).y).toBe(800);
+	});
+
+	it("a hidden page has no stream and patches what it missed when it shows", async () => {
+		const h = await open(two("Old pricing.", "Limits."));
+		const first = h.page();
+		const show = (hidden: boolean) => {
+			Object.defineProperty(h.doc, "hidden", { value: hidden, configurable: true });
+			h.doc.dispatchEvent(new Event("visibilitychange"));
+		};
+		// With no tree, the page cannot learn what it missed: it keeps the stream.
+		show(true);
+		await new Promise((r) => setTimeout(r, 300));
+		expect(await streaming(h.reload)).toBe(true);
+		await setTree(h.reload, { "index.html": "1" });
+		await waitFor(async () => !(await streaming(h.reload)), 10_000);
+		await writePage(h.pageId, { "index.html": two("New pricing.", "Limits.") });
+		await setTree(h.reload, { "index.html": "2" });
+		expect((await probe(h.win)).text).toBe("Old pricing.");
+		show(false);
+		await waitFor(async () => (await probe(h.win)).text === "New pricing.", 10_000);
+		expect(h.page()).toBe(first);
+		expect(await streaming(h.reload)).toBe(true);
 	});
 
 	it("trebi.json in files loads the host page again", async () => {

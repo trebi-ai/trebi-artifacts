@@ -3,11 +3,13 @@ package live
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -105,7 +107,7 @@ func (w *streamWriter) String() string {
 }
 
 func TestHubSendsFilesEvent(t *testing.T) {
-	h := NewHub()
+	h := NewHub("")
 	w := &streamWriter{flushed: make(chan struct{}, 4)}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -131,7 +133,7 @@ func TestHubSendsFilesEvent(t *testing.T) {
 }
 
 func TestHubSendsTimelineEvent(t *testing.T) {
-	h := NewHub()
+	h := NewHub("")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	// open answers one stream and waits for its ": connected".
@@ -171,5 +173,37 @@ func TestHubSendsTimelineEvent(t *testing.T) {
 	}
 	if h.Clients() != 0 {
 		t.Errorf("clients after the end %d", h.Clients())
+	}
+}
+
+func TestHubSendsTree(t *testing.T) {
+	dir := t.TempDir()
+	h := NewHub(dir)
+	// tree gives the tree event of a new stream.
+	tree := func() map[string]string {
+		t.Helper()
+		ctx, cancel := context.WithCancel(context.Background())
+		w := &streamWriter{flushed: make(chan struct{}, 4)}
+		done := make(chan struct{})
+		r := httptest.NewRequest(http.MethodGet, "/_reload", nil).WithContext(ctx)
+		go func() { h.ServeHTTP(w, r); close(done) }()
+		<-w.flushed // : connected
+		<-w.flushed // tree
+		cancel()
+		<-done
+		raw, ok := strings.CutPrefix(w.String(), ": connected\n\nevent: tree\ndata: ")
+		var got map[string]string
+		if err := json.Unmarshal([]byte(raw), &got); !ok || err != nil {
+			t.Fatalf("stream %q: %v", w.String(), err)
+		}
+		return got
+	}
+	write(t, dir, "a.html", "a")
+	write(t, dir, "b.html", "b")
+	first := tree()
+	write(t, dir, "a.html", "longer")
+	second := tree()
+	if len(first) != 2 || first["a.html"] == second["a.html"] || first["b.html"] != second["b.html"] {
+		t.Fatalf("trees %v and %v", first, second)
 	}
 }

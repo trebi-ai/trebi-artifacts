@@ -19,3 +19,14 @@ export async function pushTimeline(id: string, timeline: unknown): Promise<void>
 	});
 	if (!res.ok) throw new Error(`pushTimeline ${id}: ${res.status} ${await res.text()}`);
 }
+
+/** Sets the tree of `id`: an open stream gets it now, and each later stream gets it when it connects. */
+export async function setTree(id: string, tree: Record<string, string>): Promise<void> {
+	const res = await fetch(`${reloadURL(id)}/tree`, { method: "POST", body: JSON.stringify(tree) });
+	if (!res.ok) throw new Error(`setTree ${id}: ${res.status} ${await res.text()}`);
+}
+
+/** Tells if the host page of `id` has an open stream. */
+export async function streaming(id: string): Promise<boolean> {
+	return (await fetch(reloadURL(id), { method: "HEAD" })).ok;
+}
