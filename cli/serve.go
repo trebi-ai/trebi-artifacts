@@ -74,7 +74,7 @@ func (a *app) serveCommand() *cli.Command {
 				a.printErr(err)
 				return exit(1)
 			}
-			hub := live.NewHub()
+			hub := live.NewHub(dir)
 			mux := http.NewServeMux()
 			mux.Handle("/", h.Handler())
 			mux.Handle("/_reload", hub)

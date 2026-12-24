@@ -1124,14 +1124,19 @@ async function refreshComments(): Promise<void> {
 }
 
 function openTray(after?: () => void): void {
-	const url = cfg.comments?.url;
-	if (!url) return;
 	tray.hidden = false;
 	// Each frame of the stream reads the list again: the answer of an agent shows with no reload.
-	commentStream = new EventSource(`${url}/stream`);
+	commentStream = new EventSource(`${cfg.comments?.url}/stream`);
 	commentStream.addEventListener("comments", () => void refreshComments());
 	void refreshComments().then(after);
 }
+
+// A hidden page closes the stream of the comments, as it does with the change stream.
+document.addEventListener("visibilitychange", () => {
+	if (!commentOn) return;
+	commentStream?.close();
+	if (!document.hidden) openTray();
+});
 
 /** Comment mode on or off. On, the frame takes picks and the tray opens with the stream of the comments route. */
 function setComment(on: boolean): void {
@@ -1619,7 +1624,7 @@ if (sessionCfg) {
 	readSession();
 	// The link can change while the page is open: read it again while the tab shows.
 	const readWhenVisible = () => {
-		if (document.visibilityState === "visible") readSession();
+		if (!document.hidden) readSession();
 	};
 	setInterval(readWhenVisible, 20_000);
 	document.addEventListener("visibilitychange", readWhenVisible);
@@ -1682,37 +1687,71 @@ window.addEventListener("message", (ev: MessageEvent) => {
 
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", theme);
 
-if (cfg.reload) {
-	const source = new EventSource(cfg.reload);
-	// A plain message with no event name loads the frame again, as before. A fixed page never loads its frame again.
-	source.onmessage = () => {
-		if (!fixed) mountFrame();
-	};
-	// The change stream names the files that changed. A fixed page uses only the timeline events.
-	source.addEventListener("files", (ev) => {
-		if (fixed) return;
-		if (state === "waiting") {
-			// The first change of the files makes a waiting draft live.
-			state = "live";
-			applyState(document, view());
-		}
-		const paths = changedPaths(ev.data);
-		if (paths.includes("trebi.json")) {
-			// The kind of the page can change: the host page loads again in full.
-			location.reload();
-			return;
-		}
-		// A canvas and a page that can patch itself get the paths: they change in place.
-		if (canvas || liveReady) {
-			post(event("files.changed", { paths }));
-			return;
-		}
-		// A page that cannot patch loads again. A page still loading reads the new files itself.
-		dirty = true;
-		if (loading === "done") mountFrame();
-	});
-	// The stream sends the saved versions and the count of the changed files after each save.
-	source.addEventListener("timeline", (ev) => void showTimeline((ev as MessageEvent).data));
+/** Takes the paths that changed in the folder of the page. A fixed page uses only the timeline events. */
+function filesChanged(paths: string[]): void {
+	if (fixed || paths.length === 0) return;
+	if (state === "waiting") {
+		// The first change of the files makes a waiting draft live.
+		state = "live";
+		applyState(document, view());
+	}
+	if (paths.includes("trebi.json")) {
+		// The kind of the page can change: the host page loads again in full.
+		location.reload();
+		return;
+	}
+	// A canvas and a page that can patch itself get the paths: they change in place.
+	if (canvas || liveReady) {
+		post(event("files.changed", { paths }));
+		return;
+	}
+	// A page that cannot patch loads again. A page still loading reads the new files itself.
+	dirty = true;
+	if (loading === "done") mountFrame();
 }
+
+/** Follows the change stream. A browser permits six connections to one host for all its tabs, so a hidden page closes its stream. */
+function follow(): void {
+	let source: EventSource | null = null;
+	// The files at the last tree event. With no tree, a page cannot learn what it missed, so it keeps its stream.
+	let tree: Record<string, string> | null = null;
+	const rest = () => {
+		if (document.hidden && tree) {
+			source?.close();
+			source = null;
+		}
+	};
+	const open = () => {
+		source = new EventSource(cfg.reload as string);
+		// A plain message with no event name loads the frame again, as before. A fixed page never loads its frame again.
+		source.onmessage = () => {
+			if (!fixed) mountFrame();
+		};
+		// Each connection starts with the tree: the files that differ changed while there was no stream.
+		source.addEventListener("tree", (ev) => {
+			const next = JSON.parse((ev as MessageEvent<string>).data) as Record<string, string>;
+			const old = tree ?? next;
+			tree = next;
+			filesChanged(Object.keys({ ...old, ...next }).filter((p) => old[p] !== next[p]));
+			rest();
+		});
+		// The change stream names the files that changed.
+		source.addEventListener("files", (ev) => {
+			const paths = changedPaths((ev as MessageEvent).data);
+			// The marks of these files are old: the next tree names them again.
+			for (const p of paths) delete tree?.[p];
+			filesChanged(paths);
+		});
+		// The stream sends the saved versions and the count of the changed files after each save.
+		source.addEventListener("timeline", (ev) => void showTimeline((ev as MessageEvent).data));
+	};
+	document.addEventListener("visibilitychange", () => {
+		if (document.hidden) rest();
+		else if (!source) open();
+	});
+	open();
+}
+
+if (cfg.reload) follow();
 
 mountFrame();

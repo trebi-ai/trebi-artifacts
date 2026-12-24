@@ -73,6 +73,8 @@ export function hostPagesPlugin(): Plugin {
 	const hosts = new Map<string, HostTestConfig>();
 	// The reload stream of each host page that a test made, by id.
 	const streams = new Map<string, ServerResponse>();
+	// The tree that a stream gets when it connects, by id, as JSON.
+	const trees = new Map<string, string>();
 	// The bodies that the snapshot route of a test got.
 	const snapshotLog: string[] = [];
 	let serial = 0;
@@ -82,20 +84,33 @@ export function hostPagesPlugin(): Plugin {
 			server.middlewares.use((req, res, next) => {
 				const url = new URL(req.url ?? "/", "http://x");
 				// The change stream of a host page: GET keeps the SSE open, POST sends a files event,
-				// and POST <id>/timeline sends a timeline event.
+				// POST <id>/timeline sends a timeline event, and POST <id>/tree sets the tree of the
+				// next connection and sends it to an open stream. HEAD tells if a stream is open.
 				if (url.pathname.startsWith("/__reload/")) {
 					const [id, kind] = url.pathname.slice("/__reload/".length).split("/");
+					if (req.method === "HEAD") {
+						res.writeHead(streams.has(id as string) ? 200 : 404);
+						res.end();
+						return;
+					}
 					if (req.method === "POST") {
 						const chunks: Buffer[] = [];
 						req.on("data", (c: Buffer) => chunks.push(c));
 						req.on("end", () => {
 							const out = streams.get(id as string);
+							const body = Buffer.concat(chunks).toString("utf8");
+							if (kind === "tree") {
+								trees.set(id as string, body);
+								out?.write(`event: tree\ndata: ${body}\n\n`);
+								res.writeHead(200, { "Content-Type": "text/plain" });
+								res.end("ok");
+								return;
+							}
 							if (!out) {
 								res.writeHead(404, { "Content-Type": "text/plain" });
 								res.end("no stream");
 								return;
 							}
-							const body = Buffer.concat(chunks).toString("utf8");
 							if (kind === "timeline") out.write(`event: timeline\ndata: ${body}\n\n`);
 							else
 								out.write(
@@ -114,6 +129,8 @@ export function hostPagesPlugin(): Plugin {
 						"Access-Control-Allow-Origin": "*",
 					});
 					res.write(": connected\n\n");
+					const tree = trees.get(id as string);
+					if (tree) res.write(`event: tree\ndata: ${tree}\n\n`);
 					streams.set(id as string, res);
 					req.on("close", () => {
 						if (streams.get(id as string) === res) streams.delete(id as string);
