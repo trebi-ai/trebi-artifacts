@@ -1,12 +1,16 @@
 name: check
 
+# release.yml calls this workflow for each commit of main, so one commit gets one
+# check. A branch push alone does not run it.
 on:
-  push:
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
+# A push has its commit in the group, so the next push to main does not cancel
+# the check of the commit before it.
 concurrency:
-  group: check-${{ github.ref }}
+  group: check-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 permissions:

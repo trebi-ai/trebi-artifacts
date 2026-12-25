@@ -190,7 +190,7 @@ A wire type moves to the module only when `trebi` defines no method on it. Then 
 
 ## CI
 
-`.github/workflows/check.yml` runs on the self-hosted runners.
+`.github/workflows/check.yml` runs on the self-hosted runners, on a pull request and by hand. `release.yml` calls it one time for each commit of `main`. A branch push alone does not run it.
 
 - `go` runs `go test ./...` and golangci-lint at the root.
 - `js` runs lint, types, unit tests, build, the SSR check, and size in `elements/` on Linux.
@@ -204,5 +204,5 @@ A runner registers to one repository. See "CI runners" in the `AGENTS.md` at the
 
 1. Merge the change and run `pnpm check` in `elements/`.
 2. Bump `elements/package.json`, run `pnpm build && node scripts/pack.mjs`, and commit `elements/packs/`.
-3. Tag `vX.Y.Z` and push the tag. `release.yml` checks that the tag, `package.json`, and the manifests agree. Then it attaches `trebi-artifacts_X.Y.Z.tar.gz`, `SHA256SUMS`, and the four pack manifests. The release also holds the CLI tarballs of darwin and linux, and it updates the formula in `trebi-ai/homebrew-tap`.
+3. Push `main`. When the checks pass and `vX.Y.Z` has no release, `release.yml` checks that `package.json` and the manifests agree, and makes the tag and the release. The release holds `trebi-artifacts_X.Y.Z.tar.gz`, `SHA256SUMS`, the four pack manifests, and the CLI tarballs of darwin and linux. To bump `trebi` before that, push the tag `vX.Y.Z` on the same commit.
 4. In `trebi`, bump `require github.com/trebi-ai/trebi-artifacts vX.Y.Z` and release `trebi`.
