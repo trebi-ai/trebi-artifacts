@@ -508,8 +508,11 @@ class FetchTransport implements Transport {
 	}
 }
 
-/** The path of a page of an app: /apps/<name>/ and anything below it. */
-const APP_PAGE = /^\/apps\/[a-z0-9][a-z0-9-]*\//;
+/**
+ * The path of a page of an app: /apps/<name>/ and anything below it. The Trebi app
+ * opens an app of a paired machine at /m/<machine>/apps/<name>/.
+ */
+const APP_PAGE = /^(?:\/m\/[^/]+)?\/apps\/[a-z0-9][a-z0-9-]*\//;
 
 /** The base path of a page of an app, or null for any other page. */
 export function appBase(): string | null {

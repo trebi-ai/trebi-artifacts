@@ -1,5 +1,5 @@
-import { b as x } from "./index-Dqday1FP.js";
-import { e as B, a as b } from "./trebi-B184cSWT.js";
+import { b as x } from "./index-BX_ZbwXa.js";
+import { e as B, a as b } from "./trebi-D0ani3J_.js";
 import { S as k, a as D, o as Y, T as $, d as T, b as C } from "./registry-CERLozQD.js";
 const I = "—", F = {
   DAILY: "day",
@@ -259,7 +259,7 @@ class N extends EventTarget {
       (c) => !e.fields.some((l) => l.name === c && l.type === "date")
     );
     if (t.copy && p && o && e.count > z) {
-      this.#e ??= import("./copy-8VT4p82y.js").then((l) => new l.RecordsCopy(e));
+      this.#e ??= import("./copy-CK0t_kDD.js").then((l) => new l.RecordsCopy(e));
       const c = await (await this.#e).query({ ...t, where: i }, s);
       if (c) return c;
     }

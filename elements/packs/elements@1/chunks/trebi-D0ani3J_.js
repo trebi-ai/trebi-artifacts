@@ -275,7 +275,7 @@ class it {
     }
   }
 }
-const at = /^\/apps\/[a-z0-9][a-z0-9-]*\//;
+const at = /^(?:\/m\/[^/]+)?\/apps\/[a-z0-9][a-z0-9-]*\//;
 function v() {
   return typeof location > "u" ? null : at.exec(location.pathname)?.[0] ?? null;
 }
@@ -809,7 +809,7 @@ class xt {
   records(t) {
     const e = v();
     if (!e) return null;
-    const r = async () => (await import("./records-CA-_vof6.js")).recordsClient(e, t);
+    const r = async () => (await import("./records-C8-dRWya.js")).recordsClient(e, t);
     return {
       list: async (n) => (await r()).list(n),
       get: async (n) => (await r()).get(n),
@@ -822,13 +822,13 @@ class xt {
   async recordTypes() {
     const t = v();
     if (!t) throw new p("unavailable", "only an app page has records");
-    return (await import("./records-CA-_vof6.js")).recordTypes(t);
+    return (await import("./records-C8-dRWya.js")).recordTypes(t);
   }
   live(t) {
     const e = v();
     if (!e) return null;
     let r = !1, n;
-    return import("./records-CA-_vof6.js").then((o) => {
+    return import("./records-C8-dRWya.js").then((o) => {
       r || (n = o.live(e, t));
     }), {
       close() {

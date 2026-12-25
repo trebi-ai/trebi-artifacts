@@ -237,13 +237,16 @@ describe("Bridge on an app page", () => {
 
 	const idOf = (body: Record<string, unknown>) => (body.request as { id: string }).id;
 
-	it("uses the fetch transport under /apps/<name>/", async () => {
-		const fetchMock = appPage("/apps/shopping-list/items/3", () => reply(200, ready(["db"])));
+	it.each([
+		["/apps/shopping-list/items/3", "/apps/shopping-list/_trebi/bridge"],
+		// The Trebi app opens an app of a paired machine below the id of the machine.
+		["/m/01MAHG9KGA/apps/shopping-list/", "/m/01MAHG9KGA/apps/shopping-list/_trebi/bridge"],
+	])("uses the fetch transport on the app page %s", async (page, route) => {
+		const fetchMock = appPage(page, () => reply(200, ready(["db"])));
 		const win = new FakeWindow();
 		const bridge = new Bridge(win);
 		await expect(bridge.connect()).resolves.toEqual(ready(["db"]));
-		// The base is /apps/<name>/, also under a deeper path.
-		expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(["/apps/shopping-list/_trebi/bridge"]);
+		expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([route]);
 		// No frame goes to a parent, also not an event of the page.
 		bridge.emit("page.error", { message: "nobody listens" });
 		expect(win.parent.frames).toEqual([]);

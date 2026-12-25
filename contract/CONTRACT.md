@@ -159,7 +159,7 @@ Trebi serves a page of an app at the address of the app, `/apps/<name>/`. The pa
 | POST | `/apps/<name>/_trebi/bridge` | `{hello}` (`app-bridge-call.hello`) or `{request}` (`app-bridge-call.request`) | 200, a `ready` or a `response` frame |
 
 - The body has the shape of `bridge-call` with no `cap`. The app knows the person from the request, so the page needs no content link. The `Content-Type` is `application/json`. The route takes no other content type. It refuses a request whose `Sec-Fetch-Site` is set and is not `same-origin`.
-- The runtime uses this route when `location.pathname` starts with `/apps/<name>/`. Each other page keeps `postMessage`.
+- The runtime uses this route when `location.pathname` starts with `/apps/<name>/`, or with `/m/<machine>/apps/<name>/` when the Trebi app opens an app of a paired machine. Each other page keeps `postMessage`.
 - The answers are the ones of "Host to daemon": 202 for a held call, and the error envelope for a failure. The runtime makes the frames `error.held` and `error` from them.
 - `viewer.kind` is `network` for a person of the private network of the machine, and `viewer.id` is `tailnet:<login>` (`ready.network`). On the machine itself the viewer is `owner`. `user.get` gives the name, the role and the person of the viewer (`response.user.get.network`). `viewer.id` of a `user.get` on an app page can also be `person:<name>` or `guest:<login>`.
 - A page of an app description has `user` with no declaration, as a page of a doc has it. `trebi-app/1` admits only `connectors`, `ask`, `db` and `chat`, so `data`, `assets` and `comments` give `not_declared`.

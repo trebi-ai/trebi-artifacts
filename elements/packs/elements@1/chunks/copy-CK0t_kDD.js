@@ -1,5 +1,5 @@
-import { b as _ } from "./index-Dqday1FP.js";
-import { e as k, f as B } from "./trebi-B184cSWT.js";
+import { b as _ } from "./index-BX_ZbwXa.js";
+import { e as k, f as B } from "./trebi-D0ani3J_.js";
 import { HyparquetReader as O } from "./hyparquet-bkZ-6zQv.js";
 import { S as R, d as x, o as $ } from "./registry-CERLozQD.js";
 const C = 2e3;
